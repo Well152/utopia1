@@ -301,7 +301,7 @@ function PainelPage() {
                   )}
                 </div>
 
-                {(open || doneByUser.size > 0) && open && (
+                {(open || doneByUser.size > 0) && (
                   <ul className="mt-3 space-y-1.5">
                     {bKills
                       .slice()
