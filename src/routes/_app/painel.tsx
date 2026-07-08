@@ -162,9 +162,24 @@ function PainelPage() {
   const totalDone = kills.length;
   const uniqueBossesDone = new Set(kills.map((k) => k.boss_key)).size;
 
+  const upcomingSpawns = useMemo(() => {
+    const list: { boss: (typeof BOSSES)[number]; spawn: string; minutes: number; inMin: number }[] = [];
+    for (const b of BOSSES) {
+      for (const s of b.spawns) {
+        const m = parseSpawn(s);
+        if (m < 0) continue;
+        const diff = m - now;
+        if (diff >= 0 && diff <= 120) {
+          list.push({ boss: b, spawn: s, minutes: m, inMin: diff });
+        }
+      }
+    }
+    return list.sort((a, b) => a.minutes - b.minutes).slice(0, 8);
+  }, [now]);
+
   return (
     <main className="mx-auto max-w-7xl px-4 py-6">
-      <section className="grid gap-3 md:grid-cols-3 mb-6">
+      <section className="grid gap-3 md:grid-cols-3 mb-4">
         <StatCard icon={<Skull className="h-5 w-5" />} label="Bosses no painel" value={BOSSES.length} />
         <StatCard
           icon={<Check className="h-5 w-5" />}
@@ -173,6 +188,50 @@ function PainelPage() {
         />
         <StatCard icon={<Users2 className="h-5 w-5" />} label="Kills registradas hoje" value={totalDone} />
       </section>
+
+      <section className="panel p-4 mb-5">
+        <div className="flex items-center gap-2 mb-3">
+          <Clock3 className="h-4 w-4 text-primary" />
+          <h2 className="font-display text-sm uppercase tracking-widest gold-text">
+            Próximos bosses (2h)
+          </h2>
+        </div>
+        {upcomingSpawns.length === 0 ? (
+          <p className="text-xs text-muted-foreground italic">
+            Nenhum boss agendado nas próximas 2 horas.
+          </p>
+        ) : (
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {upcomingSpawns.map((u, i) => (
+              <button
+                key={`${u.boss.key}-${u.spawn}-${i}`}
+                onClick={() => {
+                  setQuery(u.boss.nome);
+                  setWorld("todos");
+                }}
+                className="shrink-0 rounded-lg border border-border bg-secondary/60 hover:border-primary/60 transition p-3 text-left min-w-[180px]"
+              >
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="chip !text-[10px]">{u.boss.mundo}</span>
+                  <span
+                    className={`text-[11px] font-bold ${
+                      u.inMin <= 15 ? "text-primary" : "text-muted-foreground"
+                    }`}
+                  >
+                    {u.inMin === 0 ? "agora" : `em ${u.inMin} min`}
+                  </span>
+                </div>
+                <div className="font-semibold text-sm truncate">{u.boss.nome}</div>
+                <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
+                  <Clock3 className="h-3 w-3" />
+                  {u.spawn}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
 
       <div className="panel p-4 mb-5 flex flex-col md:flex-row md:items-center gap-3">
         <div className="relative flex-1">
