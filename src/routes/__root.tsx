@@ -74,23 +74,26 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Boss Tracker — Painel de Spawns Semanais" },
+      { title: "Boss Tracker  Utiopia" },
       {
         name: "description",
         content:
           "Rastreador colaborativo de spawns de bosses semanais. Marque as kills, veja quem fez cada boss e organize a guilda.",
       },
-      { property: "og:title", content: "Boss Tracker — Painel de Spawns" },
+      { property: "og:title", content: "Boss Tracker  Utiopia" },
       {
         property: "og:description",
-        content: "Painel de guilda para acompanhar os spawns e kills dos bosses semanais.",
+        content: "Rastreador colaborativo de spawns de bosses semanais. Marque as kills, veja quem fez cada boss e organize a guilda.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Boss Tracker  Utiopia" },
+      { name: "twitter:description", content: "Rastreador colaborativo de spawns de bosses semanais. Marque as kills, veja quem fez cada boss e organize a guilda." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/932c46a7-68fa-4280-9a37-d53506f0dae8/id-preview-7f5cec92--6aad4606-8476-42fa-8cd6-e0cc7909e7bd.lovable.app-1783515797276.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/932c46a7-68fa-4280-9a37-d53506f0dae8/id-preview-7f5cec92--6aad4606-8476-42fa-8cd6-e0cc7909e7bd.lovable.app-1783515797276.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
