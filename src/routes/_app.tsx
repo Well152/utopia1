@@ -90,6 +90,8 @@ function AppLayout() {
         </div>
       </header>
       <Outlet />
+      <ChatPanel />
     </div>
   );
 }
+
