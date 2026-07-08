@@ -1,0 +1,372 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { BOSSES } from "@/data/bosses";
+import { toast } from "sonner";
+import { Check, Clock3, MapPin, Skull, Users2, Filter, Search } from "lucide-react";
+
+export const Route = createFileRoute("/_app/painel")({
+  head: () => ({
+    meta: [
+      { title: "Painel de Bosses — Boss Tracker" },
+      {
+        name: "description",
+        content: "Acompanhe os spawns semanais e marque quem fez cada boss em tempo real.",
+      },
+    ],
+  }),
+  component: PainelPage,
+});
+
+type Kill = {
+  id: string;
+  boss_key: string;
+  spawn_time: string;
+  kill_date: string;
+  user_id: string;
+  created_at: string;
+};
+type Profile = { id: string; nome: string; avatar_url: string | null };
+
+function todayBR() {
+  const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+  return fmt.format(new Date());
+}
+
+function parseSpawn(s: string): number {
+  // "01:30 PM" -> minutes since midnight
+  const m = s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (!m) return -1;
+  let h = parseInt(m[1], 10);
+  const min = parseInt(m[2], 10);
+  const p = m[3].toUpperCase();
+  if (p === "PM" && h !== 12) h += 12;
+  if (p === "AM" && h === 12) h = 0;
+  return h * 60 + min;
+}
+
+function nowSPMinutes() {
+  const d = new Date();
+  const s = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+  const [h, m] = s.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function PainelPage() {
+  const { user } = useAuth();
+  const [kills, setKills] = useState<Kill[]>([]);
+  const [profiles, setProfiles] = useState<Record<string, Profile>>({});
+  const [query, setQuery] = useState("");
+  const [world, setWorld] = useState<string>("todos");
+  const [now, setNow] = useState(nowSPMinutes());
+  const [openBoss, setOpenBoss] = useState<string | null>(null);
+  const date = todayBR();
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(nowSPMinutes()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    supabase
+      .from("boss_kills")
+      .select("*")
+      .eq("kill_date", date)
+      .then(({ data }) => data && setKills(data as Kill[]));
+    supabase
+      .from("profiles")
+      .select("id,nome,avatar_url")
+      .then(({ data }) => {
+        if (data) {
+          const map: Record<string, Profile> = {};
+          for (const p of data as Profile[]) map[p.id] = p;
+          setProfiles(map);
+        }
+      });
+
+    const ch = supabase
+      .channel("kills-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "boss_kills", filter: `kill_date=eq.${date}` },
+        (payload) => {
+          setKills((prev) => {
+            if (payload.eventType === "INSERT") return [...prev, payload.new as Kill];
+            if (payload.eventType === "DELETE")
+              return prev.filter((k) => k.id !== (payload.old as Kill).id);
+            return prev;
+          });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "profiles" },
+        (payload) => {
+          const p = payload.new as Profile;
+          if (p?.id) setProfiles((prev) => ({ ...prev, [p.id]: p }));
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [date]);
+
+  const worlds = useMemo(() => Array.from(new Set(BOSSES.map((b) => b.mundo))).sort(), []);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return BOSSES.filter((b) => {
+      if (world !== "todos" && b.mundo !== world) return false;
+      if (!q) return true;
+      return (
+        b.nome.toLowerCase().includes(q) ||
+        b.local.toLowerCase().includes(q) ||
+        b.mundo.toLowerCase().includes(q)
+      );
+    });
+  }, [query, world]);
+
+  const killsByBoss = useMemo(() => {
+    const g: Record<string, Kill[]> = {};
+    for (const k of kills) (g[k.boss_key] ||= []).push(k);
+    return g;
+  }, [kills]);
+
+  async function toggleKill(bossKey: string, spawnTime: string) {
+    if (!user) return;
+    const existing = kills.find(
+      (k) => k.boss_key === bossKey && k.spawn_time === spawnTime && k.user_id === user.id,
+    );
+    if (existing) {
+      const { error } = await supabase.from("boss_kills").delete().eq("id", existing.id);
+      if (error) return toast.error(error.message);
+      toast.success("Marca removida");
+    } else {
+      const { error } = await supabase.from("boss_kills").insert({
+        boss_key: bossKey,
+        spawn_time: spawnTime,
+        user_id: user.id,
+      });
+      if (error) return toast.error(error.message);
+      toast.success("Boss marcado como feito!");
+    }
+  }
+
+  const totalDone = kills.length;
+  const uniqueBossesDone = new Set(kills.map((k) => k.boss_key)).size;
+
+  return (
+    <main className="mx-auto max-w-7xl px-4 py-6">
+      <section className="grid gap-3 md:grid-cols-3 mb-6">
+        <StatCard icon={<Skull className="h-5 w-5" />} label="Bosses no painel" value={BOSSES.length} />
+        <StatCard
+          icon={<Check className="h-5 w-5" />}
+          label="Bosses feitos hoje"
+          value={`${uniqueBossesDone}/${BOSSES.length}`}
+        />
+        <StatCard icon={<Users2 className="h-5 w-5" />} label="Kills registradas hoje" value={totalDone} />
+      </section>
+
+      <div className="panel p-4 mb-5 flex flex-col md:flex-row md:items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar por boss, local, mundo..."
+            className="w-full rounded-md border border-border bg-input pl-9 pr-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </div>
+        <div className="flex items-center gap-2 overflow-x-auto">
+          <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
+          <button
+            onClick={() => setWorld("todos")}
+            className={`chip cursor-pointer whitespace-nowrap ${
+              world === "todos" ? "!text-primary !border-primary" : ""
+            }`}
+          >
+            Todos
+          </button>
+          {worlds.map((w) => (
+            <button
+              key={w}
+              onClick={() => setWorld(w)}
+              className={`chip cursor-pointer whitespace-nowrap ${
+                world === w ? "!text-primary !border-primary" : ""
+              }`}
+            >
+              {w}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {filtered.map((boss) => {
+          const bKills = killsByBoss[boss.key] ?? [];
+          const doneByUser = new Set(bKills.map((k) => k.user_id));
+          const myDoneSpawns = new Set(
+            bKills.filter((k) => k.user_id === user?.id).map((k) => k.spawn_time),
+          );
+
+          // find next spawn
+          const upcoming = boss.spawns
+            .map((s) => ({ s, m: parseSpawn(s) }))
+            .filter((x) => x.m >= now)
+            .sort((a, b) => a.m - b.m);
+          const nextSpawn = upcoming[0]?.s;
+
+          const open = openBoss === boss.key;
+
+          return (
+            <article key={boss.key} className="panel p-4 flex flex-col gap-3">
+              <header className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <span className="chip">{boss.mundo}</span>
+                    <span className="chip">Lv {boss.level}</span>
+                    <span className="chip">{boss.camada}</span>
+                  </div>
+                  <h3 className="font-display text-lg gold-text truncate">{boss.nome}</h3>
+                  <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                    <MapPin className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{boss.local}</span>
+                  </p>
+                </div>
+                <button
+                  onClick={() => setOpenBoss(open ? null : boss.key)}
+                  className={`grid place-items-center h-11 w-11 rounded-full border-2 transition shrink-0 ${
+                    doneByUser.size > 0
+                      ? "border-primary bg-primary/20 text-primary shadow-glow"
+                      : "border-border bg-secondary text-muted-foreground hover:border-primary/50"
+                  }`}
+                  aria-label={`Ver detalhes de ${boss.nome}`}
+                >
+                  <Check className="h-5 w-5" />
+                </button>
+              </header>
+
+              {boss.spawns.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {boss.spawns.map((s) => {
+                    const done = myDoneSpawns.has(s);
+                    const isNext = s === nextSpawn && !done;
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => toggleKill(boss.key, s)}
+                        className={`spawn-btn ${done ? "spawn-btn-done" : ""} ${
+                          isNext ? "spawn-btn-next" : ""
+                        }`}
+                        title={done ? "Clique para desmarcar" : "Marcar como feito"}
+                      >
+                        <Clock3 className="h-3 w-3" />
+                        {s}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-xs text-muted-foreground italic">
+                  Sem horários fixos definidos.
+                </div>
+              )}
+
+              <footer className="pt-2 border-t border-border/60">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground flex items-center gap-1.5">
+                    <Users2 className="h-3.5 w-3.5" />
+                    {doneByUser.size === 0
+                      ? "Ninguém marcou ainda"
+                      : `${doneByUser.size} ${doneByUser.size === 1 ? "membro fez" : "membros fizeram"}`}
+                  </span>
+                  {doneByUser.size > 0 && (
+                    <button
+                      onClick={() => setOpenBoss(open ? null : boss.key)}
+                      className="text-primary font-semibold hover:underline"
+                    >
+                      {open ? "Ocultar" : "Ver quem"}
+                    </button>
+                  )}
+                </div>
+
+                {(open || doneByUser.size > 0) && open && (
+                  <ul className="mt-3 space-y-1.5">
+                    {bKills
+                      .slice()
+                      .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+                      .map((k) => {
+                        const p = profiles[k.user_id];
+                        const initials = (p?.nome ?? "?").slice(0, 2).toUpperCase();
+                        const time = new Date(k.created_at).toLocaleTimeString("pt-BR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        });
+                        return (
+                          <li
+                            key={k.id}
+                            className="flex items-center gap-2 rounded-md bg-secondary/50 px-2 py-1.5 text-xs"
+                          >
+                            {p?.avatar_url ? (
+                              <img
+                                src={p.avatar_url}
+                                alt={p.nome}
+                                className="h-6 w-6 rounded-full object-cover"
+                              />
+                            ) : (
+                              <span className="grid place-items-center h-6 w-6 rounded-full bg-primary text-primary-foreground text-[10px] font-bold">
+                                {initials}
+                              </span>
+                            )}
+                            <span className="font-semibold flex-1 truncate">
+                              {p?.nome ?? "Jogador"}
+                            </span>
+                            <span className="chip !text-[10px]">{k.spawn_time}</span>
+                            <span className="text-muted-foreground">{time}</span>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                )}
+              </footer>
+            </article>
+          );
+        })}
+        {filtered.length === 0 && (
+          <div className="col-span-full panel p-10 text-center text-muted-foreground">
+            Nenhum boss encontrado com esse filtro.
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function StatCard({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string | number;
+}) {
+  return (
+    <div className="panel p-4 flex items-center gap-4">
+      <div className="grid place-items-center h-11 w-11 rounded-md bg-primary/10 border border-primary/30 text-primary">
+        {icon}
+      </div>
+      <div>
+        <div className="text-xs uppercase tracking-widest text-muted-foreground">{label}</div>
+        <div className="font-display text-2xl gold-text">{value}</div>
+      </div>
+    </div>
+  );
+}
