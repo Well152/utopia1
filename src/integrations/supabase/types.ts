@@ -14,7 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      boss_kills: {
+        Row: {
+          boss_key: string
+          created_at: string
+          id: string
+          kill_date: string
+          spawn_time: string
+          user_id: string
+        }
+        Insert: {
+          boss_key: string
+          created_at?: string
+          id?: string
+          kill_date?: string
+          spawn_time: string
+          user_id: string
+        }
+        Update: {
+          boss_key?: string
+          created_at?: string
+          id?: string
+          kill_date?: string
+          spawn_time?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          classe: string | null
+          created_at: string
+          id: string
+          nome: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          classe?: string | null
+          created_at?: string
+          id: string
+          nome?: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          classe?: string | null
+          created_at?: string
+          id?: string
+          nome?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
