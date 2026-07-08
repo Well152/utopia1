@@ -241,16 +241,20 @@ function PainelPage() {
                   </p>
                 </div>
                 <button
-                  onClick={() => setOpenBoss(open ? null : boss.key)}
+                  onClick={() => toggleKill(boss.key, "—")}
                   className={`grid place-items-center h-11 w-11 rounded-full border-2 transition shrink-0 ${
-                    doneByUser.size > 0
+                    myDoneSpawns.has("—") || doneByUser.has(user?.id ?? "")
                       ? "border-primary bg-primary/20 text-primary shadow-glow"
                       : "border-border bg-secondary text-muted-foreground hover:border-primary/50"
                   }`}
-                  aria-label={`Ver detalhes de ${boss.nome}`}
+                  aria-label={`Marcar ${boss.nome} como feito`}
+                  title={
+                    myDoneSpawns.has("—") ? "Clique para desmarcar" : "Marcar como feito por você"
+                  }
                 >
                   <Check className="h-5 w-5" />
                 </button>
+
               </header>
 
               {boss.spawns.length > 0 ? (
