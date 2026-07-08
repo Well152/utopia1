@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Swords, LogOut, UserCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { ChatPanel } from "@/components/ChatPanel";
+
 
 export const Route = createFileRoute("/_app")({
   component: AppLayout,
@@ -88,6 +90,8 @@ function AppLayout() {
         </div>
       </header>
       <Outlet />
+      <ChatPanel />
     </div>
   );
 }
+
