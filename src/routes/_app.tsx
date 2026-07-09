@@ -60,6 +60,15 @@ function AppLayout() {
           </Link>
 
           <div className="flex items-center gap-2">
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className="flex items-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-destructive hover:bg-destructive/20 transition"
+              >
+                <Shield className="h-4 w-4" />
+                <span className="text-xs font-bold hidden sm:inline">ADMIN</span>
+              </Link>
+            )}
             <Link
               to="/perfil"
               className="flex items-center gap-2 rounded-full border border-border bg-secondary/60 px-3 py-1.5 hover:bg-accent transition"
@@ -75,7 +84,10 @@ function AppLayout() {
                   {initials}
                 </span>
               )}
-              <span className="text-sm font-semibold hidden sm:inline">{profile?.nome ?? "Perfil"}</span>
+              <span className="text-sm font-semibold hidden sm:flex items-center gap-1.5">
+                {user && <UserBadge userId={user.id} />}
+                {profile?.nome ?? "Perfil"}
+              </span>
               <UserCircle2 className="h-4 w-4 text-muted-foreground sm:hidden" />
             </Link>
             <button
