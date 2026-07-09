@@ -145,9 +145,7 @@ function PainelPage() {
       (k) => k.boss_key === bossKey && k.spawn_time === spawnTime && k.user_id === user.id,
     );
     if (existing) {
-      const { error } = await supabase.from("boss_kills").delete().eq("id", existing.id);
-      if (error) return toast.error(error.message);
-      toast.success("Marca removida");
+      await deleteKill(existing.id);
     } else {
       const { error } = await supabase.from("boss_kills").insert({
         boss_key: bossKey,
@@ -157,6 +155,12 @@ function PainelPage() {
       if (error) return toast.error(error.message);
       toast.success("Boss marcado como feito!");
     }
+  }
+
+  async function deleteKill(id: string) {
+    const { error } = await supabase.from("boss_kills").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Marca removida");
   }
 
   const totalDone = kills.length;
