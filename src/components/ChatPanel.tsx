@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { MessageCircle, Users2, X, Send, Circle } from "lucide-react";
-import { UserBadge } from "@/components/RoleBadge";
 
 type Profile = { id: string; nome: string; avatar_url: string | null };
 type Msg = { id: string; user_id: string; content: string; created_at: string };
@@ -185,9 +184,8 @@ export function ChatPanel() {
                         </span>
                       )}
                       <div className={`max-w-[75%] ${mine ? "text-right" : ""}`}>
-                        <div className={`text-[10px] text-muted-foreground mb-0.5 flex items-center gap-1 ${mine ? "justify-end" : ""}`}>
-                          <UserBadge userId={m.user_id} />
-                          <span>{p?.nome ?? "Jogador"} · {time}</span>
+                        <div className="text-[10px] text-muted-foreground mb-0.5">
+                          {p?.nome ?? "Jogador"} · {time}
                         </div>
                         <div
                           className={`inline-block px-3 py-1.5 rounded-lg text-sm break-words ${
@@ -255,11 +253,10 @@ export function ChatPanel() {
                         )}
                         <Circle className="absolute -bottom-0.5 -right-0.5 h-3 w-3 fill-emerald-500 text-emerald-500" />
                       </div>
-                      <span className="text-sm font-semibold flex-1 truncate flex items-center gap-1.5">
-                        <UserBadge userId={p.id} />
-                        <span className="truncate">{p.nome}</span>
+                      <span className="text-sm font-semibold flex-1 truncate">
+                        {p.nome}
                         {p.id === user?.id && (
-                          <span className="text-[10px] text-muted-foreground">(você)</span>
+                          <span className="text-[10px] text-muted-foreground ml-1">(você)</span>
                         )}
                       </span>
                     </li>
