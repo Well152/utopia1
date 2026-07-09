@@ -17,6 +17,7 @@ function AppLayout() {
   const navigate = useNavigate();
   const { session, user, loading } = useAuth();
   const [profile, setProfile] = useState<{ nome: string; avatar_url: string | null } | null>(null);
+  const isAdmin = useIsAdmin();
 
   useEffect(() => {
     if (!loading && !session) navigate({ to: "/auth" });
