@@ -255,10 +255,11 @@ export function ChatPanel() {
                         )}
                         <Circle className="absolute -bottom-0.5 -right-0.5 h-3 w-3 fill-emerald-500 text-emerald-500" />
                       </div>
-                      <span className="text-sm font-semibold flex-1 truncate">
-                        {p.nome}
+                      <span className="text-sm font-semibold flex-1 truncate flex items-center gap-1.5">
+                        <UserBadge userId={p.id} />
+                        <span className="truncate">{p.nome}</span>
                         {p.id === user?.id && (
-                          <span className="text-[10px] text-muted-foreground ml-1">(você)</span>
+                          <span className="text-[10px] text-muted-foreground">(você)</span>
                         )}
                       </span>
                     </li>
