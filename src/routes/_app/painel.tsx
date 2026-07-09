@@ -397,6 +397,16 @@ function PainelPage() {
                             </span>
                             <span className="chip !text-[10px]">{k.spawn_time}</span>
                             <span className="text-muted-foreground">{time}</span>
+                            {k.user_id === user?.id && (
+                              <button
+                                onClick={() => deleteKill(k.id)}
+                                className="ml-1 grid place-items-center h-6 w-6 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition"
+                                aria-label="Remover marcação"
+                                title="Remover marcação"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </li>
                         );
                       })}
