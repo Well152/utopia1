@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { BOSSES } from "@/data/bosses";
 import { toast } from "sonner";
-import { Check, Clock3, MapPin, Skull, Users2, Filter, Search } from "lucide-react";
+import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_app/painel")({
   head: () => ({
@@ -145,9 +145,7 @@ function PainelPage() {
       (k) => k.boss_key === bossKey && k.spawn_time === spawnTime && k.user_id === user.id,
     );
     if (existing) {
-      const { error } = await supabase.from("boss_kills").delete().eq("id", existing.id);
-      if (error) return toast.error(error.message);
-      toast.success("Marca removida");
+      await deleteKill(existing.id);
     } else {
       const { error } = await supabase.from("boss_kills").insert({
         boss_key: bossKey,
@@ -157,6 +155,12 @@ function PainelPage() {
       if (error) return toast.error(error.message);
       toast.success("Boss marcado como feito!");
     }
+  }
+
+  async function deleteKill(id: string) {
+    const { error } = await supabase.from("boss_kills").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Marca removida");
   }
 
   const totalDone = kills.length;
@@ -393,6 +397,16 @@ function PainelPage() {
                             </span>
                             <span className="chip !text-[10px]">{k.spawn_time}</span>
                             <span className="text-muted-foreground">{time}</span>
+                            {k.user_id === user?.id && (
+                              <button
+                                onClick={() => deleteKill(k.id)}
+                                className="ml-1 grid place-items-center h-6 w-6 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition"
+                                aria-label="Remover marcação"
+                                title="Remover marcação"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </li>
                         );
                       })}
