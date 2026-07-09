@@ -2,9 +2,11 @@ import { Outlet, createFileRoute, useNavigate, Link } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { Swords, LogOut, UserCircle2, Loader2 } from "lucide-react";
+import { Swords, LogOut, UserCircle2, Loader2, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/ChatPanel";
+import { useIsAdmin } from "@/lib/roles";
+import { UserBadge } from "@/components/RoleBadge";
 
 
 export const Route = createFileRoute("/_app")({
