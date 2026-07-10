@@ -61,24 +61,62 @@ function AppLayout() {
           </Link>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={async () => {
+                if (!user) return;
+                if (!confirm("Remover TODAS as suas marcações de hoje?")) return;
+                const { error } = await supabase
+                  .from("boss_kills")
+                  .delete()
+                  .eq("user_id", user.id)
+                  .eq("kill_date", todayBR());
+                if (error) return toast.error(error.message);
+                toast.success("Suas marcações de hoje foram removidas");
+              }}
+              className="hidden sm:inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold hover:border-destructive/60 hover:text-destructive transition"
+              title="Limpar todas as suas marcações de hoje"
+            >
+              <Eraser className="h-3.5 w-3.5" />
+              Limpar marcações
+            </button>
             <Link
               to="/perfil"
               className="flex items-center gap-2 rounded-full border border-border bg-secondary/60 px-3 py-1.5 hover:bg-accent transition"
             >
-              {profile?.avatar_url ? (
-                <img
-                  src={profile.avatar_url}
-                  alt={profile.nome}
-                  className="h-6 w-6 rounded-full object-cover"
-                />
-              ) : (
-                <span className="grid place-items-center h-6 w-6 rounded-full bg-primary text-primary-foreground text-[10px] font-bold">
-                  {initials}
-                </span>
-              )}
+              <Avatar
+                url={profile?.avatar_url}
+                nome={profile?.nome ?? "?"}
+                className="h-6 w-6"
+                textClass="text-[10px]"
+              />
               <span className="text-sm font-semibold hidden sm:inline">{profile?.nome ?? "Perfil"}</span>
               <UserCircle2 className="h-4 w-4 text-muted-foreground sm:hidden" />
             </Link>
+            <button
+              onClick={async () => {
+                if (!user) return;
+                if (!confirm("Remover suas marcações de hoje?")) {
+                  /* skip */
+                }
+              }}
+              className="sm:hidden grid place-items-center h-9 w-9 rounded-md border border-border bg-secondary/60 hover:border-destructive/60 hover:text-destructive transition"
+              aria-label="Limpar marcações"
+              title="Limpar marcações"
+              onClickCapture={async (e) => {
+                e.preventDefault();
+                if (!user) return;
+                if (!confirm("Remover TODAS as suas marcações de hoje?")) return;
+                const { error } = await supabase
+                  .from("boss_kills")
+                  .delete()
+                  .eq("user_id", user.id)
+                  .eq("kill_date", todayBR());
+                if (error) return toast.error(error.message);
+                toast.success("Suas marcações de hoje foram removidas");
+              }}
+            >
+              <Eraser className="h-4 w-4" />
+            </button>
             <button
               onClick={async () => {
                 await supabase.auth.signOut();
