@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { MessageCircle, Users2, X, Send, Circle } from "lucide-react";
+import { Avatar } from "@/components/Avatar";
 
 type Profile = { id: string; nome: string; avatar_url: string | null };
 type Msg = { id: string; user_id: string; content: string; created_at: string };
@@ -162,7 +163,6 @@ export function ChatPanel() {
                 {messages.map((m) => {
                   const p = profiles[m.user_id];
                   const mine = m.user_id === user?.id;
-                  const initials = (p?.nome ?? "?").slice(0, 2).toUpperCase();
                   const time = new Date(m.created_at).toLocaleTimeString("pt-BR", {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -172,17 +172,12 @@ export function ChatPanel() {
                       key={m.id}
                       className={`flex gap-2 ${mine ? "flex-row-reverse" : ""}`}
                     >
-                      {p?.avatar_url ? (
-                        <img
-                          src={p.avatar_url}
-                          alt=""
-                          className="h-7 w-7 rounded-full object-cover shrink-0"
-                        />
-                      ) : (
-                        <span className="grid place-items-center h-7 w-7 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shrink-0">
-                          {initials}
-                        </span>
-                      )}
+                      <Avatar
+                        url={p?.avatar_url}
+                        nome={p?.nome ?? "?"}
+                        className="h-7 w-7"
+                        textClass="text-[10px]"
+                      />
                       <div className={`max-w-[75%] ${mine ? "text-right" : ""}`}>
                         <div className="text-[10px] text-muted-foreground mb-0.5">
                           {p?.nome ?? "Jogador"} · {time}
@@ -233,24 +228,13 @@ export function ChatPanel() {
               )}
               <ul className="space-y-1">
                 {onlineProfiles.map((p) => {
-                  const initials = (p.nome ?? "?").slice(0, 2).toUpperCase();
                   return (
                     <li
                       key={p.id}
                       className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-secondary/60"
                     >
                       <div className="relative">
-                        {p.avatar_url ? (
-                          <img
-                            src={p.avatar_url}
-                            alt={p.nome}
-                            className="h-8 w-8 rounded-full object-cover"
-                          />
-                        ) : (
-                          <span className="grid place-items-center h-8 w-8 rounded-full bg-primary text-primary-foreground text-xs font-bold">
-                            {initials}
-                          </span>
-                        )}
+                        <Avatar url={p.avatar_url} nome={p.nome} className="h-8 w-8" />
                         <Circle className="absolute -bottom-0.5 -right-0.5 h-3 w-3 fill-emerald-500 text-emerald-500" />
                       </div>
                       <span className="text-sm font-semibold flex-1 truncate">
