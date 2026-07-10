@@ -184,9 +184,12 @@ export function ChatPanel() {
                         textClass="text-[10px]"
                       />
                       <div className={`max-w-[75%] ${mine ? "text-right" : ""}`}>
-                        <div className="text-[10px] text-muted-foreground mb-0.5">
-                          {p?.nome ?? "Jogador"} · {time}
+                        <div className={`text-[10px] text-muted-foreground mb-0.5 flex items-center gap-1 ${mine ? "justify-end" : ""}`}>
+                          <span>{p?.nome ?? "Jogador"}</span>
+                          <RoleBadge role={topRole(m.user_id)} />
+                          <span>· {time}</span>
                         </div>
+
                         <div
                           className={`inline-block px-3 py-1.5 rounded-lg text-sm break-words ${
                             mine
