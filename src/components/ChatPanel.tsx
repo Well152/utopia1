@@ -228,24 +228,13 @@ export function ChatPanel() {
               )}
               <ul className="space-y-1">
                 {onlineProfiles.map((p) => {
-                  const initials = (p.nome ?? "?").slice(0, 2).toUpperCase();
                   return (
                     <li
                       key={p.id}
                       className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-secondary/60"
                     >
                       <div className="relative">
-                        {p.avatar_url ? (
-                          <img
-                            src={p.avatar_url}
-                            alt={p.nome}
-                            className="h-8 w-8 rounded-full object-cover"
-                          />
-                        ) : (
-                          <span className="grid place-items-center h-8 w-8 rounded-full bg-primary text-primary-foreground text-xs font-bold">
-                            {initials}
-                          </span>
-                        )}
+                        <Avatar url={p.avatar_url} nome={p.nome} className="h-8 w-8" />
                         <Circle className="absolute -bottom-0.5 -right-0.5 h-3 w-3 fill-emerald-500 text-emerald-500" />
                       </div>
                       <span className="text-sm font-semibold flex-1 truncate">
