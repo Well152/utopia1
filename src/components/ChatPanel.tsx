@@ -3,6 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { MessageCircle, Users2, X, Send, Circle } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
+import { useRoles } from "@/hooks/use-roles";
+import { RoleBadge } from "@/components/RoleBadge";
+
 
 type Profile = { id: string; nome: string; avatar_url: string | null };
 type Msg = { id: string; user_id: string; content: string; created_at: string };
