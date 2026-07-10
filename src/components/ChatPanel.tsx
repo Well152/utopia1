@@ -12,6 +12,8 @@ type Msg = { id: string; user_id: string; content: string; created_at: string };
 
 export function ChatPanel() {
   const { user } = useAuth();
+  const { topRole } = useRoles();
+
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"online" | "chat">("chat");
   const [online, setOnline] = useState<string[]>([]);
