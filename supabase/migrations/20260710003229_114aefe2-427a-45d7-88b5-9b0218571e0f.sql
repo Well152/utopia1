@@ -1,0 +1,1 @@
+CREATE POLICY "admins delete any kills" ON public.boss_kills FOR DELETE TO authenticated USING (public.is_admin(auth.uid()));
