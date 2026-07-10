@@ -80,12 +80,26 @@ function PerfilPage() {
 
       <div className="panel p-6">
         <div className="flex items-center gap-4 mb-6">
-          <div className="grid place-items-center h-16 w-16 rounded-full bg-primary/10 border border-primary/30">
-            {avatarUrl ? (
-              <img src={avatarUrl} alt="Preview" className="h-16 w-16 rounded-full object-cover" />
-            ) : (
-              <span className="font-display text-xl gold-text">{initials}</span>
-            )}
+          <div className="grid place-items-center h-16 w-16 rounded-full bg-primary/10 border border-primary/30 overflow-hidden">
+            {avatarUrl.trim() ? (
+              <img
+                src={avatarUrl.trim()}
+                alt="Preview"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                  e.currentTarget.parentElement?.querySelector("[data-fallback]")?.removeAttribute("hidden");
+                }}
+                referrerPolicy="no-referrer"
+                className="h-16 w-16 rounded-full object-cover"
+              />
+            ) : null}
+            <span
+              data-fallback
+              hidden={!!avatarUrl.trim()}
+              className="font-display text-xl gold-text"
+            >
+              {initials}
+            </span>
           </div>
           <div>
             <h1 className="font-display text-2xl gold-text">Meu Perfil</h1>
