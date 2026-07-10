@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { BOSSES } from "@/data/bosses";
 import { toast } from "sonner";
 import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2 } from "lucide-react";
+import { Avatar } from "@/components/Avatar";
 
 export const Route = createFileRoute("/_app/painel")({
   head: () => ({
