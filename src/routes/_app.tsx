@@ -21,7 +21,9 @@ export const Route = createFileRoute("/_app")({
 function AppLayout() {
   const navigate = useNavigate();
   const { session, user, loading } = useAuth();
+  const { topRole, meIsAdmin } = useRoles();
   const [profile, setProfile] = useState<{ nome: string; avatar_url: string | null } | null>(null);
+
 
   useEffect(() => {
     if (!loading && !session) navigate({ to: "/auth" });
