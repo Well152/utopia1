@@ -372,7 +372,6 @@ function PainelPage() {
                       .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
                       .map((k) => {
                         const p = profiles[k.user_id];
-                        const initials = (p?.nome ?? "?").slice(0, 2).toUpperCase();
                         const time = new Date(k.created_at).toLocaleTimeString("pt-BR", {
                           hour: "2-digit",
                           minute: "2-digit",
@@ -382,17 +381,12 @@ function PainelPage() {
                             key={k.id}
                             className="flex items-center gap-2 rounded-md bg-secondary/50 px-2 py-1.5 text-xs"
                           >
-                            {p?.avatar_url ? (
-                              <img
-                                src={p.avatar_url}
-                                alt={p.nome}
-                                className="h-6 w-6 rounded-full object-cover"
-                              />
-                            ) : (
-                              <span className="grid place-items-center h-6 w-6 rounded-full bg-primary text-primary-foreground text-[10px] font-bold">
-                                {initials}
-                              </span>
-                            )}
+                            <Avatar
+                              url={p?.avatar_url}
+                              nome={p?.nome ?? "?"}
+                              className="h-6 w-6"
+                              textClass="text-[10px]"
+                            />
                             <span className="font-semibold flex-1 truncate">
                               {p?.nome ?? "Jogador"}
                             </span>
