@@ -163,7 +163,6 @@ export function ChatPanel() {
                 {messages.map((m) => {
                   const p = profiles[m.user_id];
                   const mine = m.user_id === user?.id;
-                  const initials = (p?.nome ?? "?").slice(0, 2).toUpperCase();
                   const time = new Date(m.created_at).toLocaleTimeString("pt-BR", {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -173,17 +172,12 @@ export function ChatPanel() {
                       key={m.id}
                       className={`flex gap-2 ${mine ? "flex-row-reverse" : ""}`}
                     >
-                      {p?.avatar_url ? (
-                        <img
-                          src={p.avatar_url}
-                          alt=""
-                          className="h-7 w-7 rounded-full object-cover shrink-0"
-                        />
-                      ) : (
-                        <span className="grid place-items-center h-7 w-7 rounded-full bg-primary text-primary-foreground text-[10px] font-bold shrink-0">
-                          {initials}
-                        </span>
-                      )}
+                      <Avatar
+                        url={p?.avatar_url}
+                        nome={p?.nome ?? "?"}
+                        className="h-7 w-7"
+                        textClass="text-[10px]"
+                      />
                       <div className={`max-w-[75%] ${mine ? "text-right" : ""}`}>
                         <div className="text-[10px] text-muted-foreground mb-0.5">
                           {p?.nome ?? "Jogador"} · {time}
