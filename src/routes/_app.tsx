@@ -95,16 +95,6 @@ function AppLayout() {
             <button
               onClick={async () => {
                 if (!user) return;
-                if (!confirm("Remover suas marcações de hoje?")) {
-                  /* skip */
-                }
-              }}
-              className="sm:hidden grid place-items-center h-9 w-9 rounded-md border border-border bg-secondary/60 hover:border-destructive/60 hover:text-destructive transition"
-              aria-label="Limpar marcações"
-              title="Limpar marcações"
-              onClickCapture={async (e) => {
-                e.preventDefault();
-                if (!user) return;
                 if (!confirm("Remover TODAS as suas marcações de hoje?")) return;
                 const { error } = await supabase
                   .from("boss_kills")
@@ -114,6 +104,9 @@ function AppLayout() {
                 if (error) return toast.error(error.message);
                 toast.success("Suas marcações de hoje foram removidas");
               }}
+              className="sm:hidden grid place-items-center h-9 w-9 rounded-md border border-border bg-secondary/60 hover:border-destructive/60 hover:text-destructive transition"
+              aria-label="Limpar marcações"
+              title="Limpar marcações"
             >
               <Eraser className="h-4 w-4" />
             </button>
