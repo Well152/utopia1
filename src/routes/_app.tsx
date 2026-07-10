@@ -2,10 +2,14 @@ import { Outlet, createFileRoute, useNavigate, Link } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { Swords, LogOut, UserCircle2, Loader2 } from "lucide-react";
+import { Swords, LogOut, UserCircle2, Loader2, Eraser } from "lucide-react";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/ChatPanel";
+import { Avatar } from "@/components/Avatar";
 
+function todayBR() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+}
 
 export const Route = createFileRoute("/_app")({
   component: AppLayout,
