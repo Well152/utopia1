@@ -3,12 +3,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { MessageCircle, Users2, X, Send, Circle } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
+import { useRoles } from "@/hooks/use-roles";
+import { RoleBadge } from "@/components/RoleBadge";
+
 
 type Profile = { id: string; nome: string; avatar_url: string | null };
 type Msg = { id: string; user_id: string; content: string; created_at: string };
 
 export function ChatPanel() {
   const { user } = useAuth();
+  const { topRole } = useRoles();
+
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"online" | "chat">("chat");
   const [online, setOnline] = useState<string[]>([]);
@@ -179,9 +184,12 @@ export function ChatPanel() {
                         textClass="text-[10px]"
                       />
                       <div className={`max-w-[75%] ${mine ? "text-right" : ""}`}>
-                        <div className="text-[10px] text-muted-foreground mb-0.5">
-                          {p?.nome ?? "Jogador"} · {time}
+                        <div className={`text-[10px] text-muted-foreground mb-0.5 flex items-center gap-1 ${mine ? "justify-end" : ""}`}>
+                          <span>{p?.nome ?? "Jogador"}</span>
+                          <RoleBadge role={topRole(m.user_id)} />
+                          <span>· {time}</span>
                         </div>
+
                         <div
                           className={`inline-block px-3 py-1.5 rounded-lg text-sm break-words ${
                             mine
@@ -237,12 +245,14 @@ export function ChatPanel() {
                         <Avatar url={p.avatar_url} nome={p.nome} className="h-8 w-8" />
                         <Circle className="absolute -bottom-0.5 -right-0.5 h-3 w-3 fill-emerald-500 text-emerald-500" />
                       </div>
-                      <span className="text-sm font-semibold flex-1 truncate">
-                        {p.nome}
+                      <span className="text-sm font-semibold flex-1 truncate flex items-center gap-1.5 min-w-0">
+                        <span className="truncate">{p.nome}</span>
+                        <RoleBadge role={topRole(p.id)} />
                         {p.id === user?.id && (
-                          <span className="text-[10px] text-muted-foreground ml-1">(você)</span>
+                          <span className="text-[10px] text-muted-foreground">(você)</span>
                         )}
                       </span>
+
                     </li>
                   );
                 })}

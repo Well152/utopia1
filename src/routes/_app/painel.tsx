@@ -6,6 +6,9 @@ import { BOSSES } from "@/data/bosses";
 import { toast } from "sonner";
 import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
+import { useRoles } from "@/hooks/use-roles";
+import { RoleBadge } from "@/components/RoleBadge";
+
 
 export const Route = createFileRoute("/_app/painel")({
   head: () => ({
@@ -61,6 +64,8 @@ function nowSPMinutes() {
 
 function PainelPage() {
   const { user } = useAuth();
+  const { topRole, meIsAdmin } = useRoles();
+
   const [kills, setKills] = useState<Kill[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [query, setQuery] = useState("");
@@ -387,21 +392,23 @@ function PainelPage() {
                               className="h-6 w-6"
                               textClass="text-[10px]"
                             />
-                            <span className="font-semibold flex-1 truncate">
-                              {p?.nome ?? "Jogador"}
+                            <span className="font-semibold flex-1 truncate flex items-center gap-1.5 min-w-0">
+                              <span className="truncate">{p?.nome ?? "Jogador"}</span>
+                              <RoleBadge role={topRole(k.user_id)} />
                             </span>
                             <span className="chip !text-[10px]">{k.spawn_time}</span>
                             <span className="text-muted-foreground">{time}</span>
-                            {k.user_id === user?.id && (
+                            {(k.user_id === user?.id || meIsAdmin) && (
                               <button
                                 onClick={() => deleteKill(k.id)}
                                 className="ml-1 grid place-items-center h-6 w-6 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition"
                                 aria-label="Remover marcação"
-                                title="Remover marcação"
+                                title={k.user_id === user?.id ? "Remover marcação" : "Remover (admin)"}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
                             )}
+
                           </li>
                         );
                       })}
