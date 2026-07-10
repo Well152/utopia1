@@ -64,6 +64,8 @@ function nowSPMinutes() {
 
 function PainelPage() {
   const { user } = useAuth();
+  const { topRole, meIsAdmin } = useRoles();
+
   const [kills, setKills] = useState<Kill[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [query, setQuery] = useState("");
