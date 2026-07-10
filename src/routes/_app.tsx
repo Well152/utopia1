@@ -66,6 +66,24 @@ function AppLayout() {
           </Link>
 
           <div className="flex items-center gap-2">
+            {meIsAdmin && (
+              <button
+                onClick={async () => {
+                  if (!confirm("ADMIN: Remover TODAS as marcações de hoje de TODOS os jogadores?")) return;
+                  const { error } = await supabase
+                    .from("boss_kills")
+                    .delete()
+                    .eq("kill_date", todayBR());
+                  if (error) return toast.error(error.message);
+                  toast.success("Todas as marcações de hoje foram removidas");
+                }}
+                className="inline-flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/20 transition"
+                title="ADMIN: Limpar TODAS as marcações de hoje"
+              >
+                <ShieldAlert className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Limpar tudo (admin)</span>
+              </button>
+            )}
             <button
               onClick={async () => {
                 if (!user) return;
@@ -95,8 +113,10 @@ function AppLayout() {
                 textClass="text-[10px]"
               />
               <span className="text-sm font-semibold hidden sm:inline">{profile?.nome ?? "Perfil"}</span>
+              <RoleBadge role={topRole(user?.id)} className="hidden sm:inline-flex" />
               <UserCircle2 className="h-4 w-4 text-muted-foreground sm:hidden" />
             </Link>
+
             <button
               onClick={async () => {
                 if (!user) return;
