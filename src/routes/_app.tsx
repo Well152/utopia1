@@ -42,7 +42,7 @@ function AppLayout() {
     );
   }
 
-  const initials = (profile?.nome ?? "?").slice(0, 2).toUpperCase();
+
 
   return (
     <div className="min-h-screen">
