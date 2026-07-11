@@ -28,7 +28,7 @@ const ROLES: AppRole[] = ["owner", "admin", "gm", "mod", "vip"];
 
 function AdminPage() {
   const { user, loading: authLoading } = useAuth();
-  const { meIsAdmin, roles, topRole } = useRoles();
+  const { meIsAdmin, roles, topRole, loaded: rolesLoaded } = useRoles();
   const navigate = useNavigate();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,11 +36,11 @@ function AdminPage() {
   const [filter, setFilter] = useState("");
 
   useEffect(() => {
-    if (!authLoading && user && !meIsAdmin) {
+    if (!authLoading && rolesLoaded && user && !meIsAdmin) {
       toast.error("Acesso restrito a administradores");
       navigate({ to: "/painel" });
     }
-  }, [authLoading, user, meIsAdmin, navigate]);
+  }, [authLoading, rolesLoaded, user, meIsAdmin, navigate]);
 
   useEffect(() => {
     supabase
