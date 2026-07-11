@@ -67,22 +67,14 @@ function AppLayout() {
 
           <div className="flex items-center gap-2">
             {meIsAdmin && (
-              <button
-                onClick={async () => {
-                  if (!confirm("ADMIN: Remover TODAS as marcações de hoje de TODOS os jogadores?")) return;
-                  const { error } = await supabase
-                    .from("boss_kills")
-                    .delete()
-                    .eq("kill_date", todayBR());
-                  if (error) return toast.error(error.message);
-                  toast.success("Todas as marcações de hoje foram removidas");
-                }}
-                className="inline-flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/20 transition"
-                title="ADMIN: Limpar TODAS as marcações de hoje"
+              <Link
+                to="/admin"
+                className="inline-flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20 transition"
+                title="Painel Admin"
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Limpar tudo (admin)</span>
-              </button>
+                <span className="hidden sm:inline">Admin</span>
+              </Link>
             )}
             <button
               onClick={async () => {
