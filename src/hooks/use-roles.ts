@@ -44,5 +44,5 @@ export function useRoles() {
     return order.find((r) => rs.includes(r)) ?? null;
   };
 
-  return { roles, isAdmin, topRole, meIsAdmin: isAdmin(user?.id) };
+  return { roles, loaded, isAdmin, topRole, meIsAdmin: isAdmin(user?.id) };
 }
