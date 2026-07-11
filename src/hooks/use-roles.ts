@@ -22,8 +22,8 @@ export function useRoles() {
     load();
     const ch = supabase
       .channel("roles-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "user_roles" }, () => load())
-      .subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "user_roles" }, () => load());
+    ch.subscribe();
     return () => {
       active = false;
       supabase.removeChannel(ch);
