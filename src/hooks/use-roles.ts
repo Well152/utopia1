@@ -21,7 +21,7 @@ export function useRoles() {
     }
     load();
     const ch = supabase
-      .channel("roles-live")
+      .channel(`roles-live-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "user_roles" }, () => load());
     ch.subscribe();
     return () => {
