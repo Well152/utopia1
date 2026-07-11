@@ -7,17 +7,19 @@ export type AppRole = "owner" | "admin" | "gm" | "mod" | "vip" | "member";
 export function useRoles() {
   const { user } = useAuth();
   const [roles, setRoles] = useState<Record<string, AppRole[]>>({});
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
     async function load() {
       const { data } = await supabase.from("user_roles").select("user_id,role");
-      if (!active || !data) return;
+      if (!active) return;
       const map: Record<string, AppRole[]> = {};
-      for (const r of data as { user_id: string; role: AppRole }[]) {
+      for (const r of (data ?? []) as { user_id: string; role: AppRole }[]) {
         (map[r.user_id] ||= []).push(r.role);
       }
       setRoles(map);
+      setLoaded(true);
     }
     load();
     const ch = supabase
@@ -42,5 +44,5 @@ export function useRoles() {
     return order.find((r) => rs.includes(r)) ?? null;
   };
 
-  return { roles, isAdmin, topRole, meIsAdmin: isAdmin(user?.id) };
+  return { roles, loaded, isAdmin, topRole, meIsAdmin: isAdmin(user?.id) };
 }
