@@ -83,7 +83,6 @@ function PainelPage() {
     supabase
       .from("boss_kills")
       .select("*")
-      .eq("kill_date", date)
       .then(({ data }) => data && setKills(data as Kill[]));
     supabase
       .from("profiles")
@@ -100,7 +99,7 @@ function PainelPage() {
       .channel("kills-live")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "boss_kills", filter: `kill_date=eq.${date}` },
+        { event: "*", schema: "public", table: "boss_kills" },
         (payload) => {
           setKills((prev) => {
             if (payload.eventType === "INSERT") return [...prev, payload.new as Kill];
