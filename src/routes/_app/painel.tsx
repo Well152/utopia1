@@ -83,7 +83,6 @@ function PainelPage() {
     supabase
       .from("boss_kills")
       .select("*")
-      .eq("kill_date", date)
       .then(({ data }) => data && setKills(data as Kill[]));
     supabase
       .from("profiles")
@@ -100,7 +99,7 @@ function PainelPage() {
       .channel("kills-live")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "boss_kills", filter: `kill_date=eq.${date}` },
+        { event: "*", schema: "public", table: "boss_kills" },
         (payload) => {
           setKills((prev) => {
             if (payload.eventType === "INSERT") return [...prev, payload.new as Kill];
@@ -179,12 +178,12 @@ function PainelPage() {
         const m = parseSpawn(s);
         if (m < 0) continue;
         const diff = m - now;
-        if (diff >= 0 && diff <= 120) {
+        if (diff >= 0) {
           list.push({ boss: b, spawn: s, minutes: m, inMin: diff });
         }
       }
     }
-    return list.sort((a, b) => a.minutes - b.minutes).slice(0, 8);
+    return list.sort((a, b) => a.minutes - b.minutes);
   }, [now]);
 
   return (
@@ -193,22 +192,22 @@ function PainelPage() {
         <StatCard icon={<Skull className="h-5 w-5" />} label="Bosses no painel" value={BOSSES.length} />
         <StatCard
           icon={<Check className="h-5 w-5" />}
-          label="Bosses feitos hoje"
+          label="Bosses feitos"
           value={`${uniqueBossesDone}/${BOSSES.length}`}
         />
-        <StatCard icon={<Users2 className="h-5 w-5" />} label="Kills registradas hoje" value={totalDone} />
+        <StatCard icon={<Users2 className="h-5 w-5" />} label="Kills registradas" value={totalDone} />
       </section>
 
       <section className="panel p-4 mb-5">
         <div className="flex items-center gap-2 mb-3">
           <Clock3 className="h-4 w-4 text-primary" />
           <h2 className="font-display text-sm uppercase tracking-widest gold-text">
-            Próximos bosses (2h)
+            Próximos bosses (hoje)
           </h2>
         </div>
         {upcomingSpawns.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">
-            Nenhum boss agendado nas próximas 2 horas.
+            Nenhum boss agendado para o restante do dia.
           </p>
         ) : (
           <div className="flex gap-2 overflow-x-auto pb-1">
