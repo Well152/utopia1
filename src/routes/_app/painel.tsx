@@ -202,12 +202,12 @@ function PainelPage() {
         <div className="flex items-center gap-2 mb-3">
           <Clock3 className="h-4 w-4 text-primary" />
           <h2 className="font-display text-sm uppercase tracking-widest gold-text">
-            Próximos bosses (2h)
+            Próximos bosses (hoje)
           </h2>
         </div>
         {upcomingSpawns.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">
-            Nenhum boss agendado nas próximas 2 horas.
+            Nenhum boss agendado para o restante do dia.
           </p>
         ) : (
           <div className="flex gap-2 overflow-x-auto pb-1">
