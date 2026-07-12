@@ -178,12 +178,12 @@ function PainelPage() {
         const m = parseSpawn(s);
         if (m < 0) continue;
         const diff = m - now;
-        if (diff >= 0 && diff <= 120) {
+        if (diff >= 0) {
           list.push({ boss: b, spawn: s, minutes: m, inMin: diff });
         }
       }
     }
-    return list.sort((a, b) => a.minutes - b.minutes).slice(0, 8);
+    return list.sort((a, b) => a.minutes - b.minutes);
   }, [now]);
 
   return (
