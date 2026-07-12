@@ -14,11 +14,13 @@ export function Avatar({
   const [broken, setBroken] = useState(false);
   const initials = (nome ?? "?").slice(0, 2).toUpperCase();
   const raw = (url ?? "").trim();
-  // Normaliza links do Imgur: página (imgur.com/abc) → imagem direta (i.imgur.com/abc.jpg)
-  const src = raw.replace(
-    /^https?:\/\/(?:www\.)?imgur\.com\/([a-zA-Z0-9]+)(?:\.[a-z]+)?(?:\?.*)?$/,
-    "https://i.imgur.com/$1.jpg",
+  // Normaliza links do Imgur: qualquer variante (imgur.com/abc, imgur.com/gallery/abc,
+  // i.imgur.com/abc sem extensão) → imagem direta i.imgur.com/{id}.jpg
+  let src = raw;
+  const imgurMatch = raw.match(
+    /^https?:\/\/(?:www\.|i\.|m\.)?imgur\.com\/(?:a\/|gallery\/|album\/)?([a-zA-Z0-9]{5,})(?:\.[a-zA-Z0-9]+)?(?:\?.*)?$/,
   );
+  if (imgurMatch) src = `https://i.imgur.com/${imgurMatch[1]}.jpg`;
 
   if (!src || broken) {
     return (
