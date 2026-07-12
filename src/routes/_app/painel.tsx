@@ -192,10 +192,10 @@ function PainelPage() {
         <StatCard icon={<Skull className="h-5 w-5" />} label="Bosses no painel" value={BOSSES.length} />
         <StatCard
           icon={<Check className="h-5 w-5" />}
-          label="Bosses feitos hoje"
+          label="Bosses feitos"
           value={`${uniqueBossesDone}/${BOSSES.length}`}
         />
-        <StatCard icon={<Users2 className="h-5 w-5" />} label="Kills registradas hoje" value={totalDone} />
+        <StatCard icon={<Users2 className="h-5 w-5" />} label="Kills registradas" value={totalDone} />
       </section>
 
       <section className="panel p-4 mb-5">
