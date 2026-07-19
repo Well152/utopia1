@@ -2,7 +2,7 @@ import { Outlet, createFileRoute, useNavigate, Link } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { Swords, LogOut, UserCircle2, Loader2, Eraser, ShieldAlert } from "lucide-react";
+import { Swords, LogOut, UserCircle2, Loader2, Eraser, ShieldAlert, Gem } from "lucide-react";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Avatar } from "@/components/Avatar";
@@ -66,6 +66,14 @@ function AppLayout() {
           </Link>
 
           <div className="flex items-center gap-2">
+            <Link
+              to="/nft"
+              className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold hover:border-primary/60 hover:text-primary transition"
+              title="Ver personagens NFT Mir4 à venda"
+            >
+              <Gem className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">NFT Mir4</span>
+            </Link>
             {meIsAdmin && (
               <Link
                 to="/admin"
