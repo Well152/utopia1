@@ -281,21 +281,59 @@ function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; va
 }
 
 type Skill = { skillLevel: string; skillName: string };
+type InvenItem = {
+  itemUID: string;
+  itemName: string;
+  itemPath: string;
+  grade: string;
+  enhance: number;
+  stack: number;
+  tabCategory: number;
+};
+type Spirit = { petName: string; petOrigin: string; iconPath: string; grade: number; transcend: number };
+
+const CLASS_GRADIENTS: Record<number, string> = {
+  1: "from-red-900 via-red-700 to-orange-600",
+  2: "from-blue-900 via-blue-700 to-cyan-500",
+  3: "from-emerald-900 via-emerald-700 to-teal-500",
+  4: "from-amber-900 via-amber-700 to-yellow-500",
+  5: "from-purple-900 via-purple-700 to-fuchsia-500",
+  6: "from-pink-900 via-pink-700 to-rose-500",
+};
+const GRADE_COLORS: Record<string, string> = {
+  "1": "border-slate-500",
+  "2": "border-emerald-500",
+  "3": "border-blue-500",
+  "4": "border-purple-500",
+  "5": "border-amber-500",
+  "6": "border-rose-500",
+};
 
 function DetailModal({ item, onClose }: { item: NftItem; onClose: () => void }) {
+  const [tab, setTab] = useState<"stats" | "items" | "skills" | "spirits">("stats");
   const [skills, setSkills] = useState<Skill[] | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [inven, setInven] = useState<InvenItem[] | null>(null);
+  const [spirits, setSpirits] = useState<Spirit[] | null>(null);
+  const [invenFilter, setInvenFilter] = useState<number | "all">("all");
+
   const cls = CLASSES[item.class] ?? { name: `#${item.class}`, color: "text-muted-foreground" };
+  const gradient = CLASS_GRADIENTS[item.class] ?? "from-slate-800 to-slate-600";
 
   useEffect(() => {
-    setLoading(true);
-    fetch(
-      `https://webapi.mir4global.com/nft/character/skills?transportID=${item.transportID}&class=${item.class}&languageCode=en`,
-    )
+    const base = `https://webapi.mir4global.com/nft/character`;
+    const q = `transportID=${item.transportID}&class=${item.class}&languageCode=en`;
+    fetch(`${base}/skills?${q}`).then((r) => r.json()).then((j) => setSkills(j?.data ?? []));
+    fetch(`${base}/inven?${q}`).then((r) => r.json()).then((j) => setInven(j?.data ?? []));
+    fetch(`${base}/spirit?${q}`)
       .then((r) => r.json())
-      .then((j) => setSkills(j?.data ?? []))
-      .catch(() => setSkills([]))
-      .finally(() => setLoading(false));
+      .then((j) => {
+        const equip = j?.data?.equip ?? {};
+        const list: Spirit[] = [];
+        for (const g of Object.values(equip) as Record<string, Spirit>[]) {
+          for (const s of Object.values(g)) list.push(s);
+        }
+        setSpirits(list);
+      });
   }, [item]);
 
   const iconFor = (name: string) => {
@@ -305,89 +343,230 @@ function DetailModal({ item, onClose }: { item: NftItem; onClose: () => void }) 
     return <Sparkles className="h-3.5 w-3.5" />;
   };
 
+  const invenCategories = useMemo(() => {
+    if (!inven) return [] as number[];
+    return Array.from(new Set(inven.map((i) => i.tabCategory))).sort();
+  }, [inven]);
+  const invenFiltered = useMemo(() => {
+    if (!inven) return [];
+    if (invenFilter === "all") return inven;
+    return inven.filter((i) => i.tabCategory === invenFilter);
+  }, [inven, invenFilter]);
+  const catName = (c: number) =>
+    ({ 1: "Equipamento", 2: "Materiais", 3: "Consumíveis", 4: "Diversos", 5: "Especial" } as Record<number, string>)[c] ??
+    `Cat ${c}`;
+
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-black/70 backdrop-blur-sm p-4"
       onClick={onClose}
     >
       <div
-        className="panel w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5"
+        className="panel w-full max-w-3xl max-h-[90vh] overflow-y-auto p-0"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 mb-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className={`chip ${cls.color}`}>{cls.name}</span>
-              <span className="chip">Lv {item.lv}</span>
-              <span className="chip">NFT #{item.nftID}</span>
-            </div>
-            <h2 className="font-display text-2xl gold-text">{item.characterName}</h2>
-          </div>
+        {/* Portrait Header */}
+        <div className={`relative bg-gradient-to-br ${gradient} p-5 pb-6`}>
           <button
             onClick={onClose}
-            className="grid place-items-center h-8 w-8 rounded-md border border-border hover:border-destructive/60 hover:text-destructive transition"
+            className="absolute right-3 top-3 grid place-items-center h-8 w-8 rounded-md bg-black/40 border border-white/20 text-white hover:bg-black/60 transition"
           >
             <X className="h-4 w-4" />
           </button>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 mb-4">
-          <Big label="Preço" value={`$${fmt(item.price)}`} accent />
-          <Big label="Poder" value={fmt(item.powerScore)} />
-          <Big label="Mirage" value={fmt(item.MirageScore)} />
-        </div>
-
-        <div className="mb-4">
-          <h3 className="text-xs uppercase tracking-widest text-muted-foreground mb-2">Stats</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-            {item.stat.map((s) => (
-              <div
-                key={s.statName}
-                className="flex items-center gap-2 rounded-md bg-secondary/50 px-2 py-1.5 text-xs"
-              >
-                <span className="text-primary">{iconFor(s.statName)}</span>
-                <span className="text-muted-foreground flex-1">{s.statName}</span>
-                <span className="font-semibold">{fmt(s.statValue)}</span>
+          <div className="flex flex-col items-center text-center">
+            <div className="relative mb-3">
+              <div className="h-32 w-32 rotate-45 rounded-lg bg-black/40 border-2 border-white/30 shadow-xl grid place-items-center overflow-hidden">
+                <div className="-rotate-45 font-display text-4xl text-white/90 drop-shadow-lg">
+                  {cls.name[0]}
+                </div>
               </div>
-            ))}
+              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 chip !bg-black/60 !border-white/30 !text-white uppercase tracking-widest">
+                {cls.name}
+              </span>
+            </div>
+            <div className="text-white/80 text-sm mt-3">LV.{item.lv}</div>
+            <div className="font-display text-3xl text-white drop-shadow">${fmt(item.price)}</div>
+            <div className="text-white/90 font-semibold mt-1">{item.characterName}</div>
+            <div className="text-[10px] text-white/60 mt-1">NFT #{item.nftID} · Seq {item.seq}</div>
           </div>
         </div>
 
-        <div className="mb-4">
-          <h3 className="text-xs uppercase tracking-widest text-muted-foreground mb-2">Skills</h3>
-          {loading ? (
-            <div className="grid place-items-center py-4">
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
-            </div>
-          ) : skills && skills.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {skills.map((s) => (
-                <span
-                  key={s.skillName}
-                  className="rounded-md border border-border bg-secondary/50 px-2 py-1 text-xs"
+        <div className="p-5">
+          <div className="grid grid-cols-3 gap-2 mb-4">
+            <Big label="Poder" value={fmt(item.powerScore)} accent />
+            <Big label="Mirage" value={fmt(item.MirageScore)} />
+            <Big label="MiraX" value={fmt(item.MiraX)} />
+          </div>
+
+          {/* Tabs */}
+          <div className="flex gap-1 mb-3 border-b border-border">
+            {(["stats", "items", "skills", "spirits"] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={`px-3 py-2 text-xs font-semibold uppercase tracking-widest transition border-b-2 -mb-px ${
+                  tab === t
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t === "stats" ? "Stats" : t === "items" ? "Itens" : t === "skills" ? "Skills" : "Espíritos"}
+              </button>
+            ))}
+          </div>
+
+          {tab === "stats" && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {item.stat.map((s) => (
+                <div
+                  key={s.statName}
+                  className="flex items-center gap-2 rounded-md bg-secondary/50 px-2 py-1.5 text-xs"
                 >
-                  {s.skillName} <span className="text-primary font-semibold">Lv{s.skillLevel}</span>
-                </span>
+                  <span className="text-primary">{iconFor(s.statName)}</span>
+                  <span className="text-muted-foreground flex-1">{s.statName}</span>
+                  <span className="font-semibold">{fmt(s.statValue)}</span>
+                </div>
               ))}
             </div>
-          ) : (
-            <p className="text-xs text-muted-foreground italic">Sem skills disponíveis.</p>
           )}
-        </div>
 
-        <a
-          href={`https://xdraco.com/nft/trade/${item.seq}`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/20 transition"
-        >
-          <ExternalLink className="h-3.5 w-3.5" />
-          Ver no XDRACO
-        </a>
+          {tab === "items" && (
+            <div>
+              {inven === null ? (
+                <div className="grid place-items-center py-6">
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                </div>
+              ) : inven.length === 0 ? (
+                <p className="text-xs text-muted-foreground italic">Sem itens no inventário.</p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap gap-1 mb-3">
+                    <button
+                      onClick={() => setInvenFilter("all")}
+                      className={`chip cursor-pointer ${invenFilter === "all" ? "!text-primary !border-primary" : ""}`}
+                    >
+                      Todos ({inven.length})
+                    </button>
+                    {invenCategories.map((c) => (
+                      <button
+                        key={c}
+                        onClick={() => setInvenFilter(c)}
+                        className={`chip cursor-pointer ${invenFilter === c ? "!text-primary !border-primary" : ""}`}
+                      >
+                        {catName(c)} ({inven.filter((i) => i.tabCategory === c).length})
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-[400px] overflow-y-auto">
+                    {invenFiltered.map((it) => (
+                      <div
+                        key={it.itemUID}
+                        className={`relative aspect-square rounded-md border-2 ${
+                          GRADE_COLORS[it.grade] ?? "border-border"
+                        } bg-secondary/50 p-1 group`}
+                        title={`${it.itemName}${it.enhance ? ` +${it.enhance}` : ""}`}
+                      >
+                        <img
+                          src={it.itemPath}
+                          alt={it.itemName}
+                          loading="lazy"
+                          className="w-full h-full object-contain"
+                          referrerPolicy="no-referrer"
+                        />
+                        {it.enhance > 0 && (
+                          <span className="absolute top-0 right-0.5 text-[10px] font-bold text-amber-400 drop-shadow">
+                            +{it.enhance}
+                          </span>
+                        )}
+                        {it.stack > 1 && (
+                          <span className="absolute bottom-0 right-0.5 text-[10px] font-bold text-white drop-shadow">
+                            {it.stack}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {tab === "skills" && (
+            <div>
+              {skills === null ? (
+                <div className="grid place-items-center py-6">
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                </div>
+              ) : skills.length === 0 ? (
+                <p className="text-xs text-muted-foreground italic">Sem skills.</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {skills.map((s) => (
+                    <span
+                      key={s.skillName}
+                      className="rounded-md border border-border bg-secondary/50 px-2 py-1 text-xs"
+                    >
+                      {s.skillName}{" "}
+                      <span className="text-primary font-semibold">Lv{s.skillLevel}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "spirits" && (
+            <div>
+              {spirits === null ? (
+                <div className="grid place-items-center py-6">
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                </div>
+              ) : spirits.length === 0 ? (
+                <p className="text-xs text-muted-foreground italic">Sem espíritos equipados.</p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {spirits.map((sp, i) => (
+                    <div
+                      key={i}
+                      className={`flex items-center gap-2 rounded-md border-2 ${
+                        GRADE_COLORS[String(sp.grade)] ?? "border-border"
+                      } bg-secondary/50 p-2`}
+                    >
+                      <img
+                        src={sp.iconPath}
+                        alt={sp.petName}
+                        loading="lazy"
+                        className="h-10 w-10 object-contain"
+                        referrerPolicy="no-referrer"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold truncate">{sp.petName}</div>
+                        <div className="text-[10px] text-muted-foreground truncate">
+                          {sp.petOrigin}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <a
+            href={`https://xdraco.com/nft/trade/${item.seq}`}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-5 inline-flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/20 transition"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Ver no XDRACO
+          </a>
+        </div>
       </div>
     </div>
   );
 }
+
 
 function Big({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
