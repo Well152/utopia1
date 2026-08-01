@@ -297,6 +297,15 @@ function PainelPage() {
         <div className="flex items-center gap-2 overflow-x-auto">
           <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
           <button
+            onClick={() => setOnlyPending((v) => !v)}
+            className={`chip cursor-pointer whitespace-nowrap ${
+              onlyPending ? "!text-destructive !border-destructive" : ""
+            }`}
+            title="Mostrar só os bosses que você ainda não fez"
+          >
+            Só faltando ({pendingCount})
+          </button>
+          <button
             onClick={() => setWorld("todos")}
             className={`chip cursor-pointer whitespace-nowrap ${
               world === "todos" ? "!text-primary !border-primary" : ""
