@@ -163,6 +163,11 @@ function AppLayout() {
           </div>
         </div>
       </header>
+      {settings.announcement?.trim() && (
+        <div className="border-b border-primary/30 bg-primary/10 px-4 py-2 text-center text-sm font-semibold text-primary">
+          {settings.announcement}
+        </div>
+      )}
       <Outlet />
       <ChatPanel />
     </div>
