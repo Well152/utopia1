@@ -200,15 +200,44 @@ function PainelPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6">
-      <section className="grid gap-3 md:grid-cols-3 mb-4">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 mb-4">
         <StatCard icon={<Skull className="h-5 w-5" />} label="Bosses no painel" value={BOSSES.length} />
         <StatCard
           icon={<Check className="h-5 w-5" />}
           label="Bosses feitos"
           value={`${uniqueBossesDone}/${BOSSES.length}`}
         />
+        <StatCard
+          icon={<AlertTriangle className="h-5 w-5" />}
+          label="Faltam você fazer"
+          value={pendingCount}
+        />
         <StatCard icon={<Users2 className="h-5 w-5" />} label="Kills registradas" value={totalDone} />
       </section>
+
+      <div className="panel p-3 mb-5 flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground">
+          <Globe2 className="h-4 w-4 text-primary" /> Fuso / Servidor
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {regions.map((r) => (
+            <button
+              key={r.key}
+              onClick={() => setRegion(r.key)}
+              className={`chip cursor-pointer whitespace-nowrap ${
+                region === r.key ? "!text-primary !border-primary" : ""
+              }`}
+              title={r.tz}
+            >
+              {r.flag} {r.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-[11px] text-muted-foreground ml-auto">
+          Horários exibidos em {regions.find((r) => r.key === region)?.tz}
+          {shift !== 0 && ` (${shift > 0 ? "+" : ""}${Math.round(shift / 60)}h vs BR)`}
+        </span>
+      </div>
 
       <section className="panel p-4 mb-5">
         <div className="flex items-center gap-2 mb-3">
@@ -217,6 +246,7 @@ function PainelPage() {
             Próximos bosses (hoje)
           </h2>
         </div>
+
         {upcomingSpawns.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">
             Nenhum boss agendado para o restante do dia.
