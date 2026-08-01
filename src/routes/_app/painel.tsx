@@ -4,10 +4,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { BOSSES } from "@/data/bosses";
 import { toast } from "sonner";
-import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2 } from "lucide-react";
+import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2, Globe2, AlertTriangle } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
+import { useRegion, formatMinutes } from "@/hooks/use-region";
 
 
 export const Route = createFileRoute("/_app/painel")({
