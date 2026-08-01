@@ -66,14 +66,17 @@ function nowSPMinutes() {
 function PainelPage() {
   const { user } = useAuth();
   const { topRole, meIsAdmin } = useRoles();
+  const { region, setRegion, shift, regions } = useRegion();
 
   const [kills, setKills] = useState<Kill[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [query, setQuery] = useState("");
   const [world, setWorld] = useState<string>("todos");
+  const [onlyPending, setOnlyPending] = useState(false);
   const [now, setNow] = useState(nowSPMinutes());
   const [openBoss, setOpenBoss] = useState<string | null>(null);
   const date = todayBR();
+
 
   useEffect(() => {
     const t = setInterval(() => setNow(nowSPMinutes()), 30_000);
