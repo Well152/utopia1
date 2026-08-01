@@ -1,12 +1,14 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useRoles, type AppRole } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { Avatar } from "@/components/Avatar";
 import { toast } from "sonner";
-import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser } from "lucide-react";
+import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser, Palette, Save, Upload } from "lucide-react";
+import { useSiteSettings, DEFAULT_SETTINGS, type SiteSettings } from "@/hooks/use-site-settings";
+import { fileToAvatarDataUrl } from "@/lib/image";
 
 export const Route = createFileRoute("/_app/admin")({
   head: () => ({
