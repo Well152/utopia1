@@ -52,7 +52,18 @@ function AppLayout() {
 
 
   return (
-    <div className="min-h-screen">
+    <div
+      className="min-h-screen bg-cover bg-center bg-fixed"
+      style={
+        {
+          "--primary": `oklch(0.78 0.16 ${settings.accent_hue})`,
+          "--accent": `oklch(0.32 0.06 ${settings.accent_hue})`,
+          backgroundImage: settings.background_url
+            ? `linear-gradient(color-mix(in oklch, var(--background) 82%, transparent), color-mix(in oklch, var(--background) 92%, transparent)), url(${settings.background_url})`
+            : undefined,
+        } as React.CSSProperties
+      }
+    >
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-lg">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <Link to="/painel" className="flex items-center gap-3 group">
@@ -60,12 +71,13 @@ function AppLayout() {
               <Swords className="h-5 w-5 text-primary" />
             </div>
             <div className="leading-tight">
-              <div className="font-display text-lg gold-text">Boss Tracker</div>
+              <div className="font-display text-lg gold-text">{settings.site_name}</div>
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                Painel de spawns semanais
+                {settings.tagline}
               </div>
             </div>
           </Link>
+
 
           <div className="flex items-center gap-2">
             <Link
