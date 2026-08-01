@@ -115,7 +115,10 @@ function AdminPage() {
         </div>
       </div>
 
+      <SiteCustomization />
+
       <section className="panel p-4 mb-6">
+
         <h2 className="font-semibold mb-1">Marcações de boss</h2>
         <p className="text-xs text-muted-foreground mb-3">
           Limpe as marcações de todos os jogadores de uma vez.
