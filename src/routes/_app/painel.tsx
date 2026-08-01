@@ -409,7 +409,10 @@ function PainelPage() {
                         title={done ? "Clique para desmarcar" : "Marcar como feito"}
                       >
                         <Clock3 className="h-3 w-3" />
-                        {s}
+                        {(() => {
+                          const m = parseSpawn(s);
+                          return m < 0 ? s : formatMinutes(m, shift);
+                        })()}
                       </button>
                     );
                   })}
