@@ -131,17 +131,58 @@ function PerfilPage() {
             />
           </Field>
 
-          <Field label="URL do avatar (opcional)">
+          <Field label="Foto de perfil">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.currentTarget.value = "";
+                  if (!f) return;
+                  setUploading(true);
+                  try {
+                    setAvatarUrl(await fileToAvatarDataUrl(f));
+                    toast.success("Foto carregada — clique em Salvar");
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Falha ao carregar imagem");
+                  } finally {
+                    setUploading(false);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={uploading}
+                className="inline-flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/20 transition disabled:opacity-50"
+              >
+                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                Importar do computador
+              </button>
+              {avatarUrl.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setAvatarUrl("")}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary/60 px-3 py-2 text-sm hover:border-destructive/60 hover:text-destructive transition"
+                >
+                  <X className="h-4 w-4" /> Remover foto
+                </button>
+              )}
+            </div>
             <input
-              value={avatarUrl}
+              value={avatarUrl.startsWith("data:") ? "" : avatarUrl}
               onChange={(e) => setAvatarUrl(e.target.value)}
-              placeholder="https://..."
-              className="w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+              placeholder="…ou cole um link https://..."
+              className="mt-2 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              Cole o link de uma imagem (Discord, Imgur, etc.).
+              A imagem importada é recortada em quadrado e otimizada automaticamente.
             </p>
           </Field>
+
 
           <div className="flex items-center justify-between pt-2">
             <div className="text-xs text-muted-foreground flex items-center gap-1.5">
