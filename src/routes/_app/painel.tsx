@@ -4,10 +4,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { BOSSES } from "@/data/bosses";
 import { toast } from "sonner";
-import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2 } from "lucide-react";
+import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2, Globe2, AlertTriangle } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
+import { useRegion, formatMinutes } from "@/hooks/use-region";
 
 
 export const Route = createFileRoute("/_app/painel")({
@@ -65,14 +66,17 @@ function nowSPMinutes() {
 function PainelPage() {
   const { user } = useAuth();
   const { topRole, meIsAdmin } = useRoles();
+  const { region, setRegion, shift, regions } = useRegion();
 
   const [kills, setKills] = useState<Kill[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [query, setQuery] = useState("");
   const [world, setWorld] = useState<string>("todos");
+  const [onlyPending, setOnlyPending] = useState(false);
   const [now, setNow] = useState(nowSPMinutes());
   const [openBoss, setOpenBoss] = useState<string | null>(null);
   const date = todayBR();
+
 
   useEffect(() => {
     const t = setInterval(() => setNow(nowSPMinutes()), 30_000);
@@ -125,10 +129,20 @@ function PainelPage() {
 
   const worlds = useMemo(() => Array.from(new Set(BOSSES.map((b) => b.mundo))).sort(), []);
 
+  const killsByBoss = useMemo(() => {
+    const g: Record<string, Kill[]> = {};
+    for (const k of kills) (g[k.boss_key] ||= []).push(k);
+    return g;
+  }, [kills]);
+
+  const myPending = (bossKey: string) =>
+    !(killsByBoss[bossKey] ?? []).some((k) => k.user_id === user?.id);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return BOSSES.filter((b) => {
       if (world !== "todos" && b.mundo !== world) return false;
+      if (onlyPending && !myPending(b.key)) return false;
       if (!q) return true;
       return (
         b.nome.toLowerCase().includes(q) ||
@@ -136,13 +150,11 @@ function PainelPage() {
         b.mundo.toLowerCase().includes(q)
       );
     });
-  }, [query, world]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, world, onlyPending, killsByBoss, user?.id]);
 
-  const killsByBoss = useMemo(() => {
-    const g: Record<string, Kill[]> = {};
-    for (const k of kills) (g[k.boss_key] ||= []).push(k);
-    return g;
-  }, [kills]);
+  const pendingCount = BOSSES.filter((b) => myPending(b.key)).length;
+
 
   async function toggleKill(bossKey: string, spawnTime: string) {
     if (!user) return;
@@ -188,15 +200,44 @@ function PainelPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6">
-      <section className="grid gap-3 md:grid-cols-3 mb-4">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 mb-4">
         <StatCard icon={<Skull className="h-5 w-5" />} label="Bosses no painel" value={BOSSES.length} />
         <StatCard
           icon={<Check className="h-5 w-5" />}
           label="Bosses feitos"
           value={`${uniqueBossesDone}/${BOSSES.length}`}
         />
+        <StatCard
+          icon={<AlertTriangle className="h-5 w-5" />}
+          label="Faltam você fazer"
+          value={pendingCount}
+        />
         <StatCard icon={<Users2 className="h-5 w-5" />} label="Kills registradas" value={totalDone} />
       </section>
+
+      <div className="panel p-3 mb-5 flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground">
+          <Globe2 className="h-4 w-4 text-primary" /> Fuso / Servidor
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {regions.map((r) => (
+            <button
+              key={r.key}
+              onClick={() => setRegion(r.key)}
+              className={`chip cursor-pointer whitespace-nowrap ${
+                region === r.key ? "!text-primary !border-primary" : ""
+              }`}
+              title={r.tz}
+            >
+              {r.flag} {r.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-[11px] text-muted-foreground ml-auto">
+          Horários exibidos em {regions.find((r) => r.key === region)?.tz}
+          {shift !== 0 && ` (${shift > 0 ? "+" : ""}${Math.round(shift / 60)}h vs BR)`}
+        </span>
+      </div>
 
       <section className="panel p-4 mb-5">
         <div className="flex items-center gap-2 mb-3">
@@ -205,6 +246,7 @@ function PainelPage() {
             Próximos bosses (hoje)
           </h2>
         </div>
+
         {upcomingSpawns.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">
             Nenhum boss agendado para o restante do dia.
@@ -233,7 +275,7 @@ function PainelPage() {
                 <div className="font-semibold text-sm truncate">{u.boss.nome}</div>
                 <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                   <Clock3 className="h-3 w-3" />
-                  {u.spawn}
+                  {formatMinutes(u.minutes, shift)}
                 </div>
               </button>
             ))}
@@ -254,6 +296,15 @@ function PainelPage() {
         </div>
         <div className="flex items-center gap-2 overflow-x-auto">
           <Filter className="h-4 w-4 text-muted-foreground shrink-0" />
+          <button
+            onClick={() => setOnlyPending((v) => !v)}
+            className={`chip cursor-pointer whitespace-nowrap ${
+              onlyPending ? "!text-destructive !border-destructive" : ""
+            }`}
+            title="Mostrar só os bosses que você ainda não fez"
+          >
+            Só faltando ({pendingCount})
+          </button>
           <button
             onClick={() => setWorld("todos")}
             className={`chip cursor-pointer whitespace-nowrap ${
@@ -292,17 +343,35 @@ function PainelPage() {
           const nextSpawn = upcoming[0]?.s;
 
           const open = openBoss === boss.key;
+          const pending = myPending(boss.key);
 
           return (
-            <article key={boss.key} className="panel p-4 flex flex-col gap-3">
+            <article
+              key={boss.key}
+              className={`panel p-4 flex flex-col gap-3 transition ${
+                pending
+                  ? "border-destructive/50 ring-1 ring-destructive/30 bg-destructive/[0.04]"
+                  : "opacity-95"
+              }`}
+            >
               <header className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
                     <span className="chip">{boss.mundo}</span>
                     <span className="chip">Lv {boss.level}</span>
                     <span className="chip">{boss.camada}</span>
+                    {pending ? (
+                      <span className="chip !text-destructive !border-destructive/60 inline-flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" /> Falta fazer
+                      </span>
+                    ) : (
+                      <span className="chip !text-primary !border-primary/60 inline-flex items-center gap-1">
+                        <Check className="h-3 w-3" /> Feito
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-display text-lg gold-text truncate">{boss.nome}</h3>
+
                   <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                     <MapPin className="h-3 w-3 shrink-0" />
                     <span className="truncate">{boss.local}</span>
@@ -340,7 +409,10 @@ function PainelPage() {
                         title={done ? "Clique para desmarcar" : "Marcar como feito"}
                       >
                         <Clock3 className="h-3 w-3" />
-                        {s}
+                        {(() => {
+                          const m = parseSpawn(s);
+                          return m < 0 ? s : formatMinutes(m, shift);
+                        })()}
                       </button>
                     );
                   })}
