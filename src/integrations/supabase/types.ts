@@ -89,6 +89,39 @@ export type Database = {
         }
         Relationships: []
       }
+      site_settings: {
+        Row: {
+          accent_hue: number
+          announcement: string | null
+          background_url: string | null
+          default_region: string
+          id: boolean
+          site_name: string
+          tagline: string
+          updated_at: string
+        }
+        Insert: {
+          accent_hue?: number
+          announcement?: string | null
+          background_url?: string | null
+          default_region?: string
+          id?: boolean
+          site_name?: string
+          tagline?: string
+          updated_at?: string
+        }
+        Update: {
+          accent_hue?: number
+          announcement?: string | null
+          background_url?: string | null
+          default_region?: string
+          id?: boolean
+          site_name?: string
+          tagline?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
