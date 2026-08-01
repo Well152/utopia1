@@ -212,3 +212,170 @@ function AdminPage() {
     </main>
   );
 }
+
+function SiteCustomization() {
+  const { settings, loaded } = useSiteSettings();
+  const [form, setForm] = useState<SiteSettings>(DEFAULT_SETTINGS);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const touched = useRef(false);
+
+  useEffect(() => {
+    if (loaded && !touched.current) setForm(settings);
+  }, [loaded, settings]);
+
+  function set<K extends keyof SiteSettings>(key: K, value: SiteSettings[K]) {
+    touched.current = true;
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  async function save() {
+    setSaving(true);
+    const { error } = await supabase
+      .from("site_settings")
+      .update({
+        site_name: form.site_name.trim() || DEFAULT_SETTINGS.site_name,
+        tagline: form.tagline.trim(),
+        accent_hue: Number(form.accent_hue) || DEFAULT_SETTINGS.accent_hue,
+        announcement: form.announcement?.trim() || null,
+        background_url: form.background_url?.trim() || null,
+      })
+      .eq("id", true);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    touched.current = false;
+    toast.success("Aparência do site atualizada!");
+  }
+
+  return (
+    <section className="panel p-4 mb-6">
+      <div className="flex items-center gap-2 mb-1">
+        <Palette className="h-4 w-4 text-primary" />
+        <h2 className="font-semibold">Personalizar o site</h2>
+      </div>
+      <p className="text-xs text-muted-foreground mb-3">
+        Nome, subtítulo, cor de destaque, aviso no topo e imagem de fundo. Visível para todos.
+      </p>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Nome do site
+          </span>
+          <input
+            value={form.site_name}
+            onChange={(e) => set("site_name", e.target.value)}
+            maxLength={40}
+            className="mt-1 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </label>
+        <label className="block">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Subtítulo
+          </span>
+          <input
+            value={form.tagline}
+            onChange={(e) => set("tagline", e.target.value)}
+            maxLength={80}
+            className="mt-1 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </label>
+
+        <label className="block sm:col-span-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Cor de destaque ({form.accent_hue}°)
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={360}
+            value={form.accent_hue}
+            onChange={(e) => set("accent_hue", Number(e.target.value))}
+            className="mt-2 w-full accent-primary"
+          />
+          <div
+            className="mt-2 h-6 rounded-md border border-border"
+            style={{ background: `oklch(0.78 0.16 ${form.accent_hue})` }}
+          />
+        </label>
+
+        <label className="block sm:col-span-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Aviso no topo (deixe vazio para esconder)
+          </span>
+          <input
+            value={form.announcement ?? ""}
+            onChange={(e) => set("announcement", e.target.value)}
+            maxLength={160}
+            placeholder="Ex.: Evento de boss hoje às 21h!"
+            className="mt-1 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </label>
+
+        <div className="sm:col-span-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Imagem de fundo
+          </span>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <input
+              value={(form.background_url ?? "").startsWith("data:") ? "" : form.background_url ?? ""}
+              onChange={(e) => set("background_url", e.target.value)}
+              placeholder="https://..."
+              className="flex-1 min-w-[200px] rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+            />
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.currentTarget.value = "";
+                if (!f) return;
+                setUploading(true);
+                try {
+                  set("background_url", await fileToAvatarDataUrl(f, 1280, 0.72));
+                  toast.success("Fundo carregado — clique em Salvar");
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Falha ao carregar imagem");
+                } finally {
+                  setUploading(false);
+                }
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={uploading}
+              className="inline-flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/20 disabled:opacity-50"
+            >
+              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              Importar
+            </button>
+            {form.background_url && (
+              <button
+                type="button"
+                onClick={() => set("background_url", null)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary/60 px-3 py-2 text-sm hover:border-destructive/60 hover:text-destructive"
+              >
+                <X className="h-4 w-4" /> Remover
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 flex justify-end">
+        <button
+          onClick={save}
+          disabled={saving}
+          className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          Salvar aparência
+        </button>
+      </div>
+    </section>
+  );
+}
