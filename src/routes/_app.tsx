@@ -23,6 +23,7 @@ function AppLayout() {
   const navigate = useNavigate();
   const { session, user, loading } = useAuth();
   const { topRole, meIsAdmin } = useRoles();
+  const { settings } = useSiteSettings();
   const [profile, setProfile] = useState<{ nome: string; avatar_url: string | null } | null>(null);
 
 
