@@ -8,6 +8,7 @@ import { ChatPanel } from "@/components/ChatPanel";
 import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
+import { useSiteSettings } from "@/hooks/use-site-settings";
 
 
 function todayBR() {
