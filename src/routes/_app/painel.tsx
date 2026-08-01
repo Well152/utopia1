@@ -129,10 +129,20 @@ function PainelPage() {
 
   const worlds = useMemo(() => Array.from(new Set(BOSSES.map((b) => b.mundo))).sort(), []);
 
+  const killsByBoss = useMemo(() => {
+    const g: Record<string, Kill[]> = {};
+    for (const k of kills) (g[k.boss_key] ||= []).push(k);
+    return g;
+  }, [kills]);
+
+  const myPending = (bossKey: string) =>
+    !(killsByBoss[bossKey] ?? []).some((k) => k.user_id === user?.id);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return BOSSES.filter((b) => {
       if (world !== "todos" && b.mundo !== world) return false;
+      if (onlyPending && !myPending(b.key)) return false;
       if (!q) return true;
       return (
         b.nome.toLowerCase().includes(q) ||
@@ -140,13 +150,11 @@ function PainelPage() {
         b.mundo.toLowerCase().includes(q)
       );
     });
-  }, [query, world]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, world, onlyPending, killsByBoss, user?.id]);
 
-  const killsByBoss = useMemo(() => {
-    const g: Record<string, Kill[]> = {};
-    for (const k of kills) (g[k.boss_key] ||= []).push(k);
-    return g;
-  }, [kills]);
+  const pendingCount = BOSSES.filter((b) => myPending(b.key)).length;
+
 
   async function toggleKill(bossKey: string, spawnTime: string) {
     if (!user) return;
