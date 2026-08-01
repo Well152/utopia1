@@ -1,9 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { Save, ArrowLeft, User, Loader2 } from "lucide-react";
+import { Save, ArrowLeft, User, Loader2, Upload, X } from "lucide-react";
+import { fileToAvatarDataUrl } from "@/lib/image";
 
 export const Route = createFileRoute("/_app/perfil")({
   head: () => ({
