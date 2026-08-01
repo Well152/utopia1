@@ -343,17 +343,35 @@ function PainelPage() {
           const nextSpawn = upcoming[0]?.s;
 
           const open = openBoss === boss.key;
+          const pending = myPending(boss.key);
 
           return (
-            <article key={boss.key} className="panel p-4 flex flex-col gap-3">
+            <article
+              key={boss.key}
+              className={`panel p-4 flex flex-col gap-3 transition ${
+                pending
+                  ? "border-destructive/50 ring-1 ring-destructive/30 bg-destructive/[0.04]"
+                  : "opacity-95"
+              }`}
+            >
               <header className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
                     <span className="chip">{boss.mundo}</span>
                     <span className="chip">Lv {boss.level}</span>
                     <span className="chip">{boss.camada}</span>
+                    {pending ? (
+                      <span className="chip !text-destructive !border-destructive/60 inline-flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" /> Falta fazer
+                      </span>
+                    ) : (
+                      <span className="chip !text-primary !border-primary/60 inline-flex items-center gap-1">
+                        <Check className="h-3 w-3" /> Feito
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-display text-lg gold-text truncate">{boss.nome}</h3>
+
                   <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                     <MapPin className="h-3 w-3 shrink-0" />
                     <span className="truncate">{boss.local}</span>
