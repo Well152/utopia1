@@ -92,14 +92,16 @@ function AppLayout() {
 
 
           <div className="flex items-center gap-2">
-            <Link
-              to="/nft"
-              className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold hover:border-primary/60 hover:text-primary transition"
-              title="Ver personagens NFT Mir4 à venda"
-            >
-              <Gem className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">NFT Mir4</span>
-            </Link>
+            {settings.show_nft && (
+              <Link
+                to="/nft"
+                className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold hover:border-primary/60 hover:text-primary transition"
+                title="Ver personagens NFT Mir4 à venda"
+              >
+                <Gem className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">NFT Mir4</span>
+              </Link>
+            )}
             {meIsAdmin && (
               <Link
                 to="/admin"
