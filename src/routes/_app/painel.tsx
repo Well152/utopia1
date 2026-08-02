@@ -83,6 +83,13 @@ function PainelPage() {
   const [openBoss, setOpenBoss] = useState<string | null>(null);
   const date = todayBR();
 
+  const [clock, setClock] = useState(0);
+
+  useEffect(() => {
+    setClock(nowSecondsInRegion(region));
+    const t = setInterval(() => setClock(nowSecondsInRegion(region)), 1000);
+    return () => clearInterval(t);
+  }, [region]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(nowSPMinutes()), 30_000);
