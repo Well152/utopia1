@@ -6,9 +6,11 @@ import { useRoles, type AppRole } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { Avatar } from "@/components/Avatar";
 import { toast } from "sonner";
-import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser, Palette, Save, Upload } from "lucide-react";
+import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser, Palette, Save, Upload, Tags } from "lucide-react";
 import { useSiteSettings, DEFAULT_SETTINGS, type SiteSettings } from "@/hooks/use-site-settings";
 import { fileToAvatarDataUrl } from "@/lib/image";
+import { useCustomRoles, type CustomRole } from "@/hooks/use-custom-roles";
+import { CustomRoleBadge, ROLE_ICONS } from "@/components/CustomRoleBadge";
 
 export const Route = createFileRoute("/_app/admin")({
   head: () => ({
@@ -116,6 +118,8 @@ function AdminPage() {
       </div>
 
       <SiteCustomization />
+
+      <CustomRolesManager profiles={profiles} />
 
       <section className="panel p-4 mb-6">
 
@@ -240,6 +244,10 @@ function SiteCustomization() {
         accent_hue: Number(form.accent_hue) || DEFAULT_SETTINGS.accent_hue,
         announcement: form.announcement?.trim() || null,
         background_url: form.background_url?.trim() || null,
+        logo_url: form.logo_url?.trim() || null,
+        footer_text: form.footer_text?.trim() || null,
+        show_chat: form.show_chat,
+        show_nft: form.show_nft,
       })
       .eq("id", true);
     setSaving(false);
