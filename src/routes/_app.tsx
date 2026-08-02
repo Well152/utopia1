@@ -142,6 +142,9 @@ function AppLayout() {
               />
               <span className="text-sm font-semibold hidden sm:inline">{profile?.nome ?? "Perfil"}</span>
               <RoleBadge role={topRole(user?.id)} className="hidden sm:inline-flex" />
+              {rolesOf(user?.id).map((r) => (
+                <CustomRoleBadge key={r.id} role={r} className="hidden sm:inline-flex" />
+              ))}
               <UserCircle2 className="h-4 w-4 text-muted-foreground sm:hidden" />
             </Link>
 
