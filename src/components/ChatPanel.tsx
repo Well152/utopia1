@@ -5,6 +5,8 @@ import { MessageCircle, Users2, X, Send, Circle } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
+import { useCustomRoles } from "@/hooks/use-custom-roles";
+import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 
 
 type Profile = { id: string; nome: string; avatar_url: string | null };
@@ -187,6 +189,9 @@ export function ChatPanel() {
                         <div className={`text-[10px] text-muted-foreground mb-0.5 flex items-center gap-1 ${mine ? "justify-end" : ""}`}>
                           <span>{p?.nome ?? "Jogador"}</span>
                           <RoleBadge role={topRole(m.user_id)} />
+                          {rolesOf(m.user_id).map((cr) => (
+                            <CustomRoleBadge key={cr.id} role={cr} />
+                          ))}
                           <span>· {time}</span>
                         </div>
 
@@ -248,6 +253,9 @@ export function ChatPanel() {
                       <span className="text-sm font-semibold flex-1 truncate flex items-center gap-1.5 min-w-0">
                         <span className="truncate">{p.nome}</span>
                         <RoleBadge role={topRole(p.id)} />
+                        {rolesOf(p.id).map((cr) => (
+                          <CustomRoleBadge key={cr.id} role={cr} />
+                        ))}
                         {p.id === user?.id && (
                           <span className="text-[10px] text-muted-foreground">(você)</span>
                         )}

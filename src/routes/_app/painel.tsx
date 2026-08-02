@@ -8,6 +8,8 @@ import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2, Globe2, A
 import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
+import { useCustomRoles } from "@/hooks/use-custom-roles";
+import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import {
   useRegion,
   formatMinutes24,
@@ -72,6 +74,7 @@ function nowSPMinutes() {
 function PainelPage() {
   const { user } = useAuth();
   const { topRole, meIsAdmin } = useRoles();
+  const { rolesOf } = useCustomRoles();
   const { region, setRegion, shift, regions } = useRegion();
 
   const [kills, setKills] = useState<Kill[]>([]);
@@ -483,6 +486,9 @@ function PainelPage() {
                             <span className="font-semibold flex-1 truncate flex items-center gap-1.5 min-w-0">
                               <span className="truncate">{p?.nome ?? "Jogador"}</span>
                               <RoleBadge role={topRole(k.user_id)} />
+                              {rolesOf(k.user_id).map((cr) => (
+                                <CustomRoleBadge key={cr.id} role={cr} />
+                              ))}
                             </span>
                             <span className="chip !text-[10px]">{k.spawn_time}</span>
                             <span className="text-muted-foreground">{time}</span>
