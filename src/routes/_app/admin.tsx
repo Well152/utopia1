@@ -6,9 +6,11 @@ import { useRoles, type AppRole } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { Avatar } from "@/components/Avatar";
 import { toast } from "sonner";
-import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser, Palette, Save, Upload } from "lucide-react";
+import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser, Palette, Save, Upload, Tags } from "lucide-react";
 import { useSiteSettings, DEFAULT_SETTINGS, type SiteSettings } from "@/hooks/use-site-settings";
 import { fileToAvatarDataUrl } from "@/lib/image";
+import { useCustomRoles, type CustomRole } from "@/hooks/use-custom-roles";
+import { CustomRoleBadge, ROLE_ICONS } from "@/components/CustomRoleBadge";
 
 export const Route = createFileRoute("/_app/admin")({
   head: () => ({
@@ -116,6 +118,8 @@ function AdminPage() {
       </div>
 
       <SiteCustomization />
+
+      <CustomRolesManager profiles={profiles} />
 
       <section className="panel p-4 mb-6">
 
@@ -240,6 +244,10 @@ function SiteCustomization() {
         accent_hue: Number(form.accent_hue) || DEFAULT_SETTINGS.accent_hue,
         announcement: form.announcement?.trim() || null,
         background_url: form.background_url?.trim() || null,
+        logo_url: form.logo_url?.trim() || null,
+        footer_text: form.footer_text?.trim() || null,
+        show_chat: form.show_chat,
+        show_nft: form.show_nft,
       })
       .eq("id", true);
     setSaving(false);
@@ -364,6 +372,50 @@ function SiteCustomization() {
             )}
           </div>
         </div>
+
+        <label className="block sm:col-span-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Logo (URL da imagem)
+          </span>
+          <input
+            value={form.logo_url ?? ""}
+            onChange={(e) => set("logo_url", e.target.value)}
+            placeholder="https://... (vazio = ícone padrão)"
+            className="mt-1 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </label>
+
+        <label className="block sm:col-span-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Texto do rodapé
+          </span>
+          <input
+            value={form.footer_text ?? ""}
+            onChange={(e) => set("footer_text", e.target.value)}
+            maxLength={160}
+            placeholder="Ex.: Guild XYZ — todos os direitos reservados"
+            className="mt-1 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </label>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={form.show_chat}
+            onChange={(e) => set("show_chat", e.target.checked)}
+            className="accent-primary h-4 w-4"
+          />
+          Mostrar chat flutuante
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={form.show_nft}
+            onChange={(e) => set("show_nft", e.target.checked)}
+            className="accent-primary h-4 w-4"
+          />
+          Mostrar aba NFT Mir4
+        </label>
       </div>
 
       <div className="mt-4 flex justify-end">
@@ -375,6 +427,236 @@ function SiteCustomization() {
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           Salvar aparência
         </button>
+      </div>
+    </section>
+  );
+}
+
+const ICON_KEYS = Object.keys(ROLE_ICONS);
+
+function CustomRolesManager({ profiles }: { profiles: Profile[] }) {
+  const { customRoles, assignments, rolesOf } = useCustomRoles();
+  const [name, setName] = useState("");
+  const [color, setColor] = useState("#f5b942");
+  const [icon, setIcon] = useState("shield");
+  const [priority, setPriority] = useState(100);
+  const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
+
+  async function createRole() {
+    if (!name.trim()) return toast.error("Dê um nome ao cargo");
+    setBusy(true);
+    const { error } = await supabase
+      .from("custom_roles")
+      .insert({ name: name.trim(), color, icon, priority: Number(priority) || 100 });
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    setName("");
+    toast.success("Cargo criado!");
+  }
+
+  async function updateRole(r: CustomRole, patch: Partial<CustomRole>) {
+    const { error } = await supabase.from("custom_roles").update(patch).eq("id", r.id);
+    if (error) toast.error(error.message);
+  }
+
+  async function deleteRole(r: CustomRole) {
+    if (!confirm(`Excluir o cargo "${r.name}"? Ele será removido de todos os jogadores.`)) return;
+    const { error } = await supabase.from("custom_roles").delete().eq("id", r.id);
+    if (error) return toast.error(error.message);
+    toast.success("Cargo excluído");
+  }
+
+  async function assign(uid: string, roleId: string) {
+    const { error } = await supabase
+      .from("user_role_assignments")
+      .insert({ user_id: uid, role_id: roleId });
+    if (error) return toast.error(error.message);
+    toast.success("Cargo atribuído");
+  }
+
+  async function unassign(uid: string, roleId: string) {
+    const { error } = await supabase
+      .from("user_role_assignments")
+      .delete()
+      .eq("user_id", uid)
+      .eq("role_id", roleId);
+    if (error) return toast.error(error.message);
+    toast.success("Cargo removido");
+  }
+
+  const filtered = profiles.filter((p) => p.nome.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <section className="panel p-4 mb-6">
+      <div className="flex items-center gap-2 mb-1">
+        <Tags className="h-4 w-4 text-primary" />
+        <h2 className="font-semibold">Cargos personalizados</h2>
+      </div>
+      <p className="text-xs text-muted-foreground mb-3">
+        Crie seus próprios cargos com nome, cor e ícone, e atribua aos jogadores.
+      </p>
+
+      <div className="grid gap-2 sm:grid-cols-5 items-end mb-4">
+        <label className="block sm:col-span-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Nome
+          </span>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={24}
+            placeholder="Ex.: Recrutador"
+            className="mt-1 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </label>
+        <label className="block">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Cor
+          </span>
+          <input
+            type="color"
+            value={color}
+            onChange={(e) => setColor(e.target.value)}
+            className="mt-1 h-10 w-full rounded-md border border-border bg-input"
+          />
+        </label>
+        <label className="block">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Ícone
+          </span>
+          <select
+            value={icon}
+            onChange={(e) => setIcon(e.target.value)}
+            className="mt-1 w-full rounded-md border border-border bg-input px-2 py-2 text-sm outline-none focus:border-primary"
+          >
+            {ICON_KEYS.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Prioridade
+          </span>
+          <input
+            type="number"
+            value={priority}
+            onChange={(e) => setPriority(Number(e.target.value))}
+            className="mt-1 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </label>
+      </div>
+      <button
+        onClick={createRole}
+        disabled={busy}
+        className="mb-4 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+        Criar cargo
+      </button>
+
+      <div className="space-y-2 mb-5">
+        {customRoles.length === 0 && (
+          <p className="text-xs text-muted-foreground italic">Nenhum cargo criado ainda.</p>
+        )}
+        {customRoles.map((r) => (
+          <div
+            key={r.id}
+            className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 bg-secondary/30 p-2"
+          >
+            <CustomRoleBadge role={r} />
+            <input
+              defaultValue={r.name}
+              onBlur={(e) =>
+                e.target.value.trim() && e.target.value !== r.name
+                  ? updateRole(r, { name: e.target.value.trim() })
+                  : undefined
+              }
+              className="min-w-[120px] flex-1 rounded-md border border-border bg-background/60 px-2 py-1 text-sm"
+            />
+            <input
+              type="color"
+              defaultValue={r.color}
+              onChange={(e) => updateRole(r, { color: e.target.value })}
+              className="h-8 w-10 rounded-md border border-border bg-background/60"
+            />
+            <select
+              defaultValue={r.icon}
+              onChange={(e) => updateRole(r, { icon: e.target.value })}
+              className="rounded-md border border-border bg-background/60 px-2 py-1 text-xs"
+            >
+              {ICON_KEYS.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={() => deleteRole(r)}
+              className="grid place-items-center h-8 w-8 rounded-md border border-border hover:border-destructive/60 hover:text-destructive"
+              title="Excluir cargo"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <h3 className="font-semibold text-sm mb-2">Atribuir cargos aos jogadores</h3>
+      <input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Buscar jogador…"
+        className="mb-3 w-full rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm outline-none focus:border-primary/60"
+      />
+      <div className="space-y-2">
+        {filtered.map((p) => {
+          const mine = rolesOf(p.id);
+          const available = customRoles.filter(
+            (r) => !assignments.some((a) => a.user_id === p.id && a.role_id === r.id),
+          );
+          return (
+            <div
+              key={p.id}
+              className="flex flex-wrap items-center gap-2 rounded-md border border-border/60 bg-secondary/30 p-2"
+            >
+              <Avatar url={p.avatar_url} nome={p.nome} className="h-8 w-8" />
+              <span className="font-medium truncate min-w-0 flex-1">{p.nome}</span>
+              <div className="flex flex-wrap items-center gap-1">
+                {mine.map((r) => (
+                  <button
+                    key={r.id}
+                    onClick={() => unassign(p.id, r.id)}
+                    title={`Remover ${r.name}`}
+                    className="inline-flex items-center gap-1"
+                  >
+                    <CustomRoleBadge role={r} className="hover:opacity-70" />
+                  </button>
+                ))}
+                {available.length > 0 && (
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      if (e.target.value) assign(p.id, e.target.value);
+                      e.currentTarget.value = "";
+                    }}
+                    className="rounded-md border border-border bg-background/60 px-2 py-1 text-[10px] font-semibold uppercase"
+                  >
+                    <option value="">+ Cargo</option>
+                    {available.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

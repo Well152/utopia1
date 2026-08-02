@@ -9,6 +9,8 @@ import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { useSiteSettings } from "@/hooks/use-site-settings";
+import { useCustomRoles } from "@/hooks/use-custom-roles";
+import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 
 
 function todayBR() {
@@ -24,6 +26,7 @@ function AppLayout() {
   const { session, user, loading } = useAuth();
   const { topRole, meIsAdmin } = useRoles();
   const { settings } = useSiteSettings();
+  const { rolesOf } = useCustomRoles();
   const [profile, setProfile] = useState<{ nome: string; avatar_url: string | null } | null>(null);
 
 
@@ -67,9 +70,17 @@ function AppLayout() {
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-lg">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <Link to="/painel" className="flex items-center gap-3 group">
-            <div className="grid place-items-center h-9 w-9 rounded-md bg-primary/10 border border-primary/30 group-hover:shadow-glow transition">
-              <Swords className="h-5 w-5 text-primary" />
-            </div>
+            {settings.logo_url ? (
+              <img
+                src={settings.logo_url}
+                alt={settings.site_name}
+                className="h-9 w-9 rounded-md border border-primary/30 object-cover"
+              />
+            ) : (
+              <div className="grid place-items-center h-9 w-9 rounded-md bg-primary/10 border border-primary/30 group-hover:shadow-glow transition">
+                <Swords className="h-5 w-5 text-primary" />
+              </div>
+            )}
             <div className="leading-tight">
               <div className="font-display text-lg gold-text">{settings.site_name}</div>
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -79,15 +90,18 @@ function AppLayout() {
           </Link>
 
 
+
           <div className="flex items-center gap-2">
-            <Link
-              to="/nft"
-              className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold hover:border-primary/60 hover:text-primary transition"
-              title="Ver personagens NFT Mir4 à venda"
-            >
-              <Gem className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">NFT Mir4</span>
-            </Link>
+            {settings.show_nft && (
+              <Link
+                to="/nft"
+                className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold hover:border-primary/60 hover:text-primary transition"
+                title="Ver personagens NFT Mir4 à venda"
+              >
+                <Gem className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">NFT Mir4</span>
+              </Link>
+            )}
             {meIsAdmin && (
               <Link
                 to="/admin"
@@ -128,6 +142,9 @@ function AppLayout() {
               />
               <span className="text-sm font-semibold hidden sm:inline">{profile?.nome ?? "Perfil"}</span>
               <RoleBadge role={topRole(user?.id)} className="hidden sm:inline-flex" />
+              {rolesOf(user?.id).map((r) => (
+                <CustomRoleBadge key={r.id} role={r} className="hidden sm:inline-flex" />
+              ))}
               <UserCircle2 className="h-4 w-4 text-muted-foreground sm:hidden" />
             </Link>
 
@@ -169,7 +186,12 @@ function AppLayout() {
         </div>
       )}
       <Outlet />
-      <ChatPanel />
+      {settings.footer_text?.trim() && (
+        <footer className="mt-8 border-t border-border/60 px-4 py-6 text-center text-xs text-muted-foreground">
+          {settings.footer_text}
+        </footer>
+      )}
+      {settings.show_chat && <ChatPanel />}
     </div>
   );
 }

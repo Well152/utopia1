@@ -8,7 +8,15 @@ import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2, Globe2, A
 import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
-import { useRegion, formatMinutes } from "@/hooks/use-region";
+import { useCustomRoles } from "@/hooks/use-custom-roles";
+import { CustomRoleBadge } from "@/components/CustomRoleBadge";
+import {
+  useRegion,
+  formatMinutes24,
+  formatCountdown,
+  formatClock,
+  nowSecondsInRegion,
+} from "@/hooks/use-region";
 
 
 export const Route = createFileRoute("/_app/painel")({
@@ -66,6 +74,7 @@ function nowSPMinutes() {
 function PainelPage() {
   const { user } = useAuth();
   const { topRole, meIsAdmin } = useRoles();
+  const { rolesOf } = useCustomRoles();
   const { region, setRegion, shift, regions } = useRegion();
 
   const [kills, setKills] = useState<Kill[]>([]);
@@ -77,6 +86,13 @@ function PainelPage() {
   const [openBoss, setOpenBoss] = useState<string | null>(null);
   const date = todayBR();
 
+  const [clock, setClock] = useState(0);
+
+  useEffect(() => {
+    setClock(nowSecondsInRegion(region));
+    const t = setInterval(() => setClock(nowSecondsInRegion(region)), 1000);
+    return () => clearInterval(t);
+  }, [region]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(nowSPMinutes()), 30_000);
@@ -215,28 +231,32 @@ function PainelPage() {
         <StatCard icon={<Users2 className="h-5 w-5" />} label="Kills registradas" value={totalDone} />
       </section>
 
-      <div className="panel p-3 mb-5 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground">
-          <Globe2 className="h-4 w-4 text-primary" /> Fuso / Servidor
-        </span>
-        <div className="flex flex-wrap gap-1.5">
-          {regions.map((r) => (
-            <button
-              key={r.key}
-              onClick={() => setRegion(r.key)}
-              className={`chip cursor-pointer whitespace-nowrap ${
-                region === r.key ? "!text-primary !border-primary" : ""
-              }`}
-              title={r.tz}
-            >
-              {r.flag} {r.label}
-            </button>
-          ))}
+      <div className="panel p-3 mb-5 flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground">
+            <Globe2 className="h-4 w-4 text-primary" /> Servidor / Fuso
+          </span>
+          <select
+            value={region}
+            onChange={(e) => setRegion(e.target.value as typeof region)}
+            className="rounded-md border border-border bg-input px-3 py-2 text-sm font-semibold outline-none focus:border-primary"
+          >
+            {regions.map((r) => (
+              <option key={r.key} value={r.key}>
+                {r.flag} {r.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="ml-auto flex items-center gap-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-2">
+          <Clock3 className="h-4 w-4 text-primary" />
+          <div className="leading-none">
+            <div className="text-[9px] uppercase tracking-widest text-muted-foreground">
+              Hora do servidor
+            </div>
+            <div className="font-display text-lg text-primary tabular-nums">{formatClock(clock)}</div>
+          </div>
         </div>
-        <span className="text-[11px] text-muted-foreground ml-auto">
-          Horários exibidos em {regions.find((r) => r.key === region)?.tz}
-          {shift !== 0 && ` (${shift > 0 ? "+" : ""}${Math.round(shift / 60)}h vs BR)`}
-        </span>
       </div>
 
       <section className="panel p-4 mb-5">
@@ -269,13 +289,13 @@ function PainelPage() {
                       u.inMin <= 15 ? "text-primary" : "text-muted-foreground"
                     }`}
                   >
-                    {u.inMin === 0 ? "agora" : `em ${u.inMin} min`}
+                    {u.inMin === 0 ? "agora" : formatCountdown(u.inMin)}
                   </span>
                 </div>
                 <div className="font-semibold text-sm truncate">{u.boss.nome}</div>
                 <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                   <Clock3 className="h-3 w-3" />
-                  {formatMinutes(u.minutes, shift)}
+                  {formatMinutes24(u.minutes, shift)}
                 </div>
               </button>
             ))}
@@ -411,7 +431,7 @@ function PainelPage() {
                         <Clock3 className="h-3 w-3" />
                         {(() => {
                           const m = parseSpawn(s);
-                          return m < 0 ? s : formatMinutes(m, shift);
+                          return m < 0 ? s : formatMinutes24(m, shift);
                         })()}
                       </button>
                     );
@@ -466,6 +486,9 @@ function PainelPage() {
                             <span className="font-semibold flex-1 truncate flex items-center gap-1.5 min-w-0">
                               <span className="truncate">{p?.nome ?? "Jogador"}</span>
                               <RoleBadge role={topRole(k.user_id)} />
+                              {rolesOf(k.user_id).map((cr) => (
+                                <CustomRoleBadge key={cr.id} role={cr} />
+                              ))}
                             </span>
                             <span className="chip !text-[10px]">{k.spawn_time}</span>
                             <span className="text-muted-foreground">{time}</span>
