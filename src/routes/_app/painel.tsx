@@ -428,7 +428,7 @@ function PainelPage() {
                         <Clock3 className="h-3 w-3" />
                         {(() => {
                           const m = parseSpawn(s);
-                          return m < 0 ? s : formatMinutes(m, shift);
+                          return m < 0 ? s : formatMinutes24(m, shift);
                         })()}
                       </button>
                     );
