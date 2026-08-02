@@ -1,48 +1,55 @@
 import { useCallback, useEffect, useState } from "react";
 
-export const BASE_TZ = "America/Sao_Paulo";
+/** Fuso base dos horários cadastrados (servidor SA / Brasília = UTC-3). */
+export const BASE_OFFSET = -3;
 
-export type RegionKey = "BR" | "NA" | "EU" | "ASIA" | "SEA" | "INMENA";
+export type RegionKey = "SA" | "NA" | "EU" | "ASIA" | "INMENA";
 
-export const REGIONS: { key: RegionKey; label: string; tz: string; flag: string }[] = [
-  { key: "BR", label: "BR / SA", tz: "America/Sao_Paulo", flag: "🇧🇷" },
-  { key: "NA", label: "NA", tz: "America/Los_Angeles", flag: "🇺🇸" },
-  { key: "EU", label: "EU", tz: "Europe/Berlin", flag: "🇪🇺" },
-  { key: "ASIA", label: "ASIA", tz: "Asia/Seoul", flag: "🇰🇷" },
-  { key: "SEA", label: "SEA", tz: "Asia/Singapore", flag: "🇸🇬" },
-  { key: "INMENA", label: "IN/MENA", tz: "Asia/Dubai", flag: "🇦🇪" },
+export const REGIONS: { key: RegionKey; label: string; offset: number; flag: string }[] = [
+  { key: "SA", label: "SA (UTC-3)", offset: -3, flag: "🇧🇷" },
+  { key: "NA", label: "NA (UTC-4)", offset: -4, flag: "🇺🇸" },
+  { key: "EU", label: "EU (UTC+2)", offset: 2, flag: "🇪🇺" },
+  { key: "ASIA", label: "ASIA (UTC+8)", offset: 8, flag: "🇰🇷" },
+  { key: "INMENA", label: "INMENA (UTC+6)", offset: 6, flag: "🇦🇪" },
 ];
 
-function tzOffsetMinutes(tz: string, d = new Date()) {
-  const dtf = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    hour12: false,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-  const p: Record<string, string> = {};
-  for (const part of dtf.formatToParts(d)) p[part.type] = part.value;
-  const asUTC = Date.UTC(
-    Number(p["year"]),
-    Number(p["month"]) - 1,
-    Number(p["day"]),
-    Number(p["hour"]) === 24 ? 0 : Number(p["hour"]),
-    Number(p["minute"]),
-    Number(p["second"]),
-  );
-  return Math.round((asUTC - Math.floor(d.getTime() / 1000) * 1000) / 60000);
+export function regionOffset(region: RegionKey) {
+  return REGIONS.find((r) => r.key === region)?.offset ?? BASE_OFFSET;
 }
 
 /** Minutos a somar para converter um horário do fuso base para a região. */
 export function regionShift(region: RegionKey) {
-  const tz = REGIONS.find((r) => r.key === region)?.tz ?? BASE_TZ;
-  return tzOffsetMinutes(tz) - tzOffsetMinutes(BASE_TZ);
+  return (regionOffset(region) - BASE_OFFSET) * 60;
 }
 
+/** Minutos desde a meia-noite no fuso da região (baseado em UTC + offset fixo). */
+export function nowMinutesInRegion(region: RegionKey) {
+  const d = new Date();
+  const utc = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return ((utc + regionOffset(region) * 60) % 1440 + 1440) % 1440;
+}
+
+/** Segundos desde a meia-noite no fuso da região — usado no relógio do servidor. */
+export function nowSecondsInRegion(region: RegionKey) {
+  const d = new Date();
+  const utc = d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds();
+  return ((utc + regionOffset(region) * 3600) % 86400 + 86400) % 86400;
+}
+
+export function formatClock(totalSeconds: number) {
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  return [h, m, s].map((n) => String(n).padStart(2, "0")).join(":");
+}
+
+/** Formata um horário base (minutos) no fuso destino: "10:30". */
+export function formatMinutes24(baseMinutes: number, shift: number) {
+  const m = ((baseMinutes + shift) % 1440 + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+
+/** Mantido por compatibilidade — formato 12h. */
 export function formatMinutes(baseMinutes: number, shift: number) {
   const m = ((baseMinutes + shift) % 1440 + 1440) % 1440;
   const h24 = Math.floor(m / 60);
@@ -52,10 +59,17 @@ export function formatMinutes(baseMinutes: number, shift: number) {
   return `${String(h12).padStart(2, "0")}:${mm} ${ampm}`;
 }
 
+/** "00h 14m" */
+export function formatCountdown(minutes: number) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m`;
+}
+
 const KEY = "bt-region";
 
 export function useRegion() {
-  const [region, setRegionState] = useState<RegionKey>("BR");
+  const [region, setRegionState] = useState<RegionKey>("SA");
 
   useEffect(() => {
     const saved = localStorage.getItem(KEY) as RegionKey | null;
