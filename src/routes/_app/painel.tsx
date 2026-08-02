@@ -8,7 +8,13 @@ import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2, Globe2, A
 import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
-import { useRegion, formatMinutes } from "@/hooks/use-region";
+import {
+  useRegion,
+  formatMinutes24,
+  formatCountdown,
+  formatClock,
+  nowSecondsInRegion,
+} from "@/hooks/use-region";
 
 
 export const Route = createFileRoute("/_app/painel")({
@@ -215,28 +221,32 @@ function PainelPage() {
         <StatCard icon={<Users2 className="h-5 w-5" />} label="Kills registradas" value={totalDone} />
       </section>
 
-      <div className="panel p-3 mb-5 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground">
-          <Globe2 className="h-4 w-4 text-primary" /> Fuso / Servidor
-        </span>
-        <div className="flex flex-wrap gap-1.5">
-          {regions.map((r) => (
-            <button
-              key={r.key}
-              onClick={() => setRegion(r.key)}
-              className={`chip cursor-pointer whitespace-nowrap ${
-                region === r.key ? "!text-primary !border-primary" : ""
-              }`}
-              title={r.tz}
-            >
-              {r.flag} {r.label}
-            </button>
-          ))}
+      <div className="panel p-3 mb-5 flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground">
+            <Globe2 className="h-4 w-4 text-primary" /> Servidor / Fuso
+          </span>
+          <select
+            value={region}
+            onChange={(e) => setRegion(e.target.value as typeof region)}
+            className="rounded-md border border-border bg-input px-3 py-2 text-sm font-semibold outline-none focus:border-primary"
+          >
+            {regions.map((r) => (
+              <option key={r.key} value={r.key}>
+                {r.flag} {r.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="ml-auto flex items-center gap-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-2">
+          <Clock3 className="h-4 w-4 text-primary" />
+          <div className="leading-none">
+            <div className="text-[9px] uppercase tracking-widest text-muted-foreground">
+              Hora do servidor
+            </div>
+            <div className="font-display text-lg text-primary tabular-nums">{formatClock(clock)}</div>
+          </div>
         </div>
-        <span className="text-[11px] text-muted-foreground ml-auto">
-          Horários exibidos em {regions.find((r) => r.key === region)?.tz}
-          {shift !== 0 && ` (${shift > 0 ? "+" : ""}${Math.round(shift / 60)}h vs BR)`}
-        </span>
       </div>
 
       <section className="panel p-4 mb-5">
