@@ -9,6 +9,8 @@ import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { useSiteSettings } from "@/hooks/use-site-settings";
+import { useCustomRoles } from "@/hooks/use-custom-roles";
+import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 
 
 function todayBR() {
@@ -24,6 +26,7 @@ function AppLayout() {
   const { session, user, loading } = useAuth();
   const { topRole, meIsAdmin } = useRoles();
   const { settings } = useSiteSettings();
+  const { rolesOf } = useCustomRoles();
   const [profile, setProfile] = useState<{ nome: string; avatar_url: string | null } | null>(null);
 
 
@@ -67,9 +70,17 @@ function AppLayout() {
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-lg">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <Link to="/painel" className="flex items-center gap-3 group">
-            <div className="grid place-items-center h-9 w-9 rounded-md bg-primary/10 border border-primary/30 group-hover:shadow-glow transition">
-              <Swords className="h-5 w-5 text-primary" />
-            </div>
+            {settings.logo_url ? (
+              <img
+                src={settings.logo_url}
+                alt={settings.site_name}
+                className="h-9 w-9 rounded-md border border-primary/30 object-cover"
+              />
+            ) : (
+              <div className="grid place-items-center h-9 w-9 rounded-md bg-primary/10 border border-primary/30 group-hover:shadow-glow transition">
+                <Swords className="h-5 w-5 text-primary" />
+              </div>
+            )}
             <div className="leading-tight">
               <div className="font-display text-lg gold-text">{settings.site_name}</div>
               <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
@@ -77,6 +88,7 @@ function AppLayout() {
               </div>
             </div>
           </Link>
+
 
 
           <div className="flex items-center gap-2">
