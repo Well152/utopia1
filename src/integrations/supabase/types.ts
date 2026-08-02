@@ -62,6 +62,36 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_roles: {
+        Row: {
+          color: string
+          created_at: string
+          icon: string
+          id: string
+          name: string
+          priority: number
+          updated_at: string
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          icon?: string
+          id?: string
+          name: string
+          priority?: number
+          updated_at?: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          icon?: string
+          id?: string
+          name?: string
+          priority?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -95,7 +125,11 @@ export type Database = {
           announcement: string | null
           background_url: string | null
           default_region: string
+          footer_text: string | null
           id: boolean
+          logo_url: string | null
+          show_chat: boolean
+          show_nft: boolean
           site_name: string
           tagline: string
           updated_at: string
@@ -105,7 +139,11 @@ export type Database = {
           announcement?: string | null
           background_url?: string | null
           default_region?: string
+          footer_text?: string | null
           id?: boolean
+          logo_url?: string | null
+          show_chat?: boolean
+          show_nft?: boolean
           site_name?: string
           tagline?: string
           updated_at?: string
@@ -115,12 +153,45 @@ export type Database = {
           announcement?: string | null
           background_url?: string | null
           default_region?: string
+          footer_text?: string | null
           id?: boolean
+          logo_url?: string | null
+          show_chat?: boolean
+          show_nft?: boolean
           site_name?: string
           tagline?: string
           updated_at?: string
         }
         Relationships: []
+      }
+      user_role_assignments: {
+        Row: {
+          created_at: string
+          id: string
+          role_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_role_assignments_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "custom_roles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
