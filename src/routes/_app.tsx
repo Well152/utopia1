@@ -186,7 +186,12 @@ function AppLayout() {
         </div>
       )}
       <Outlet />
-      <ChatPanel />
+      {settings.footer_text?.trim() && (
+        <footer className="mt-8 border-t border-border/60 px-4 py-6 text-center text-xs text-muted-foreground">
+          {settings.footer_text}
+        </footer>
+      )}
+      {settings.show_chat && <ChatPanel />}
     </div>
   );
 }
