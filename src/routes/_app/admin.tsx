@@ -372,6 +372,50 @@ function SiteCustomization() {
             )}
           </div>
         </div>
+
+        <label className="block sm:col-span-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Logo (URL da imagem)
+          </span>
+          <input
+            value={form.logo_url ?? ""}
+            onChange={(e) => set("logo_url", e.target.value)}
+            placeholder="https://... (vazio = ícone padrão)"
+            className="mt-1 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </label>
+
+        <label className="block sm:col-span-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Texto do rodapé
+          </span>
+          <input
+            value={form.footer_text ?? ""}
+            onChange={(e) => set("footer_text", e.target.value)}
+            maxLength={160}
+            placeholder="Ex.: Guild XYZ — todos os direitos reservados"
+            className="mt-1 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </label>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={form.show_chat}
+            onChange={(e) => set("show_chat", e.target.checked)}
+            className="accent-primary h-4 w-4"
+          />
+          Mostrar chat flutuante
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={form.show_nft}
+            onChange={(e) => set("show_nft", e.target.checked)}
+            className="accent-primary h-4 w-4"
+          />
+          Mostrar aba NFT Mir4
+        </label>
       </div>
 
       <div className="mt-4 flex justify-end">
