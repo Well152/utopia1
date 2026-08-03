@@ -95,9 +95,10 @@ function PainelPage() {
   }, [region]);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(nowSPMinutes()), 30_000);
+    const t = setInterval(() => setNow(nowSPMinutes()), 15_000);
     return () => clearInterval(t);
   }, []);
+
 
   useEffect(() => {
     supabase
@@ -199,20 +200,29 @@ function PainelPage() {
   const totalDone = kills.length;
   const uniqueBossesDone = new Set(kills.map((k) => k.boss_key)).size;
 
+  // Janela de 30 minutos: mostra só os bosses que nascem nos próximos 30 min.
+  // A cada 30 min a janela avança sozinha (o relógio atualiza o `now`).
   const upcomingSpawns = useMemo(() => {
     const list: { boss: (typeof BOSSES)[number]; spawn: string; minutes: number; inMin: number }[] = [];
     for (const b of BOSSES) {
       for (const s of b.spawns) {
         const m = parseSpawn(s);
         if (m < 0) continue;
-        // diferença circular em 24h → sempre mostra os próximos spawns,
-        // independente do fuso escolhido (os horários exibidos usam o shift da região)
+        // diferença circular em 24h (horários base = fuso SA, igual para todos os servidores)
         const diff = ((m - now) % 1440 + 1440) % 1440;
         list.push({ boss: b, spawn: s, minutes: m, inMin: diff });
       }
     }
-    return list.sort((a, b) => a.inMin - b.inMin).slice(0, 40);
+    list.sort((a, b) => a.inMin - b.inMin);
+    const window30 = list.filter((x) => x.inMin <= 30);
+    if (window30.length > 0) return window30;
+    // nada nos próximos 30 min → mostra a próxima leva de spawns
+    const next = list[0]?.inMin ?? -1;
+    return next < 0 ? [] : list.filter((x) => x.inMin === next);
   }, [now]);
+
+  const nextWindowMin = upcomingSpawns[0]?.inMin ?? 0;
+
 
 
   return (
@@ -261,18 +271,24 @@ function PainelPage() {
       </div>
 
       <section className="panel p-4 mb-5">
-        <div className="flex items-center gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-2 mb-3">
           <Clock3 className="h-4 w-4 text-primary" />
           <h2 className="font-display text-sm uppercase tracking-widest gold-text">
-            Próximos bosses ({region})
+            Próximos 30 min ({region})
           </h2>
+          <span className="chip !text-[10px]">
+            {nextWindowMin <= 30
+              ? `${upcomingSpawns.length} spawn(s) nesta janela`
+              : `próxima leva em ${formatCountdown(nextWindowMin)}`}
+          </span>
         </div>
 
         {upcomingSpawns.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">
-            Nenhum boss agendado para o restante do dia.
+            Nenhum boss com horário cadastrado.
           </p>
         ) : (
+
           <div className="flex gap-2 overflow-x-auto pb-1">
             {upcomingSpawns.map((u, i) => (
               <button
