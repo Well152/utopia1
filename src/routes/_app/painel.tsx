@@ -199,20 +199,29 @@ function PainelPage() {
   const totalDone = kills.length;
   const uniqueBossesDone = new Set(kills.map((k) => k.boss_key)).size;
 
+  // Janela de 30 minutos: mostra só os bosses que nascem nos próximos 30 min.
+  // A cada 30 min a janela avança sozinha (o relógio atualiza o `now`).
   const upcomingSpawns = useMemo(() => {
     const list: { boss: (typeof BOSSES)[number]; spawn: string; minutes: number; inMin: number }[] = [];
     for (const b of BOSSES) {
       for (const s of b.spawns) {
         const m = parseSpawn(s);
         if (m < 0) continue;
-        // diferença circular em 24h → sempre mostra os próximos spawns,
-        // independente do fuso escolhido (os horários exibidos usam o shift da região)
+        // diferença circular em 24h (horários base = fuso SA, igual para todos os servidores)
         const diff = ((m - now) % 1440 + 1440) % 1440;
         list.push({ boss: b, spawn: s, minutes: m, inMin: diff });
       }
     }
-    return list.sort((a, b) => a.inMin - b.inMin).slice(0, 40);
+    list.sort((a, b) => a.inMin - b.inMin);
+    const window30 = list.filter((x) => x.inMin <= 30);
+    if (window30.length > 0) return window30;
+    // nada nos próximos 30 min → mostra a próxima leva de spawns
+    const next = list[0]?.inMin ?? -1;
+    return next < 0 ? [] : list.filter((x) => x.inMin === next);
   }, [now]);
+
+  const nextWindowMin = upcomingSpawns[0]?.inMin ?? 0;
+
 
 
   return (
