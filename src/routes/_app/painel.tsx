@@ -316,7 +316,7 @@ function PainelPage() {
                 <div className="font-semibold text-sm truncate">{u.boss.nome}</div>
                 <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                   <Clock3 className="h-3 w-3" />
-                  {formatMinutes24(u.minutes, shift)}
+                  {formatMinutes24(u.minutes, 0)}
                 </div>
               </button>
             ))}
@@ -456,7 +456,7 @@ function PainelPage() {
                         <Clock3 className="h-3 w-3" />
                         {(() => {
                           const m = parseSpawn(s);
-                          return m < 0 ? s : formatMinutes24(m, shift);
+                          return m < 0 ? s : formatMinutes24(m, 0);
                         })()}
                       </button>
                     );
