@@ -95,9 +95,10 @@ function PainelPage() {
   }, [region]);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(nowSPMinutes()), 30_000);
+    const t = setInterval(() => setNow(nowSPMinutes()), 15_000);
     return () => clearInterval(t);
   }, []);
+
 
   useEffect(() => {
     supabase
