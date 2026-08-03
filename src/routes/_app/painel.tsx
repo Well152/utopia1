@@ -205,14 +205,15 @@ function PainelPage() {
       for (const s of b.spawns) {
         const m = parseSpawn(s);
         if (m < 0) continue;
-        const diff = m - now;
-        if (diff >= 0) {
-          list.push({ boss: b, spawn: s, minutes: m, inMin: diff });
-        }
+        // diferença circular em 24h → sempre mostra os próximos spawns,
+        // independente do fuso escolhido (os horários exibidos usam o shift da região)
+        const diff = ((m - now) % 1440 + 1440) % 1440;
+        list.push({ boss: b, spawn: s, minutes: m, inMin: diff });
       }
     }
-    return list.sort((a, b) => a.minutes - b.minutes);
+    return list.sort((a, b) => a.inMin - b.inMin).slice(0, 40);
   }, [now]);
+
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6">
@@ -263,7 +264,7 @@ function PainelPage() {
         <div className="flex items-center gap-2 mb-3">
           <Clock3 className="h-4 w-4 text-primary" />
           <h2 className="font-display text-sm uppercase tracking-widest gold-text">
-            Próximos bosses (hoje)
+            Próximos bosses ({region})
           </h2>
         </div>
 
@@ -355,12 +356,16 @@ function PainelPage() {
             bKills.filter((k) => k.user_id === user?.id).map((k) => k.spawn_time),
           );
 
-          // find next spawn
+          // próximo spawn (circular 24h, independente do fuso)
           const upcoming = boss.spawns
             .map((s) => ({ s, m: parseSpawn(s) }))
-            .filter((x) => x.m >= now)
-            .sort((a, b) => a.m - b.m);
+            .filter((x) => x.m >= 0)
+            .sort(
+              (a, b) =>
+                (((a.m - now) % 1440 + 1440) % 1440) - (((b.m - now) % 1440 + 1440) % 1440),
+            );
           const nextSpawn = upcoming[0]?.s;
+
 
           const open = openBoss === boss.key;
           const pending = myPending(boss.key);
