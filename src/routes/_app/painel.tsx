@@ -356,12 +356,16 @@ function PainelPage() {
             bKills.filter((k) => k.user_id === user?.id).map((k) => k.spawn_time),
           );
 
-          // find next spawn
+          // próximo spawn (circular 24h, independente do fuso)
           const upcoming = boss.spawns
             .map((s) => ({ s, m: parseSpawn(s) }))
-            .filter((x) => x.m >= now)
-            .sort((a, b) => a.m - b.m);
+            .filter((x) => x.m >= 0)
+            .sort(
+              (a, b) =>
+                (((a.m - now) % 1440 + 1440) % 1440) - (((b.m - now) % 1440 + 1440) % 1440),
+            );
           const nextSpawn = upcoming[0]?.s;
+
 
           const open = openBoss === boss.key;
           const pending = myPending(boss.key);
