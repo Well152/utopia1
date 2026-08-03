@@ -76,14 +76,15 @@ function PainelPage() {
   const { user } = useAuth();
   const { topRole, meIsAdmin } = useRoles();
   const { rolesOf } = useCustomRoles();
-  const { region, setRegion, shift, regions } = useRegion();
+  const { region, setRegion, regions } = useRegion();
 
   const [kills, setKills] = useState<Kill[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [query, setQuery] = useState("");
   const [world, setWorld] = useState<string>("todos");
   const [onlyPending, setOnlyPending] = useState(false);
-  const [now, setNow] = useState(nowSPMinutes());
+  // "now" = hora atual DO SERVIDOR escolhido (os horários de spawn são locais de cada servidor)
+  const [now, setNow] = useState(0);
   const [openBoss, setOpenBoss] = useState<string | null>(null);
   const date = todayBR();
 
@@ -96,9 +97,11 @@ function PainelPage() {
   }, [region]);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(nowSPMinutes()), 15_000);
+    setNow(nowMinutesInRegion(region));
+    const t = setInterval(() => setNow(nowMinutesInRegion(region)), 15_000);
     return () => clearInterval(t);
-  }, []);
+  }, [region]);
+
 
 
   useEffect(() => {
