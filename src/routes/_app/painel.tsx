@@ -16,6 +16,7 @@ import {
   formatCountdown,
   formatClock,
   nowSecondsInRegion,
+  nowMinutesInRegion,
 } from "@/hooks/use-region";
 
 
@@ -59,30 +60,22 @@ function parseSpawn(s: string): number {
   return h * 60 + min;
 }
 
-function nowSPMinutes() {
-  const d = new Date();
-  const s = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "America/Sao_Paulo",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(d);
-  const [h, m] = s.split(":").map(Number);
-  return h * 60 + m;
-}
+
+
 
 function PainelPage() {
   const { user } = useAuth();
   const { topRole, meIsAdmin } = useRoles();
   const { rolesOf } = useCustomRoles();
-  const { region, setRegion, shift, regions } = useRegion();
+  const { region, setRegion, regions } = useRegion();
 
   const [kills, setKills] = useState<Kill[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [query, setQuery] = useState("");
   const [world, setWorld] = useState<string>("todos");
   const [onlyPending, setOnlyPending] = useState(false);
-  const [now, setNow] = useState(nowSPMinutes());
+  // "now" = hora atual DO SERVIDOR escolhido (os horários de spawn são locais de cada servidor)
+  const [now, setNow] = useState(0);
   const [openBoss, setOpenBoss] = useState<string | null>(null);
   const date = todayBR();
 
@@ -95,9 +88,11 @@ function PainelPage() {
   }, [region]);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(nowSPMinutes()), 15_000);
+    setNow(nowMinutesInRegion(region));
+    const t = setInterval(() => setNow(nowMinutesInRegion(region)), 15_000);
     return () => clearInterval(t);
-  }, []);
+  }, [region]);
+
 
 
   useEffect(() => {
@@ -312,7 +307,7 @@ function PainelPage() {
                 <div className="font-semibold text-sm truncate">{u.boss.nome}</div>
                 <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                   <Clock3 className="h-3 w-3" />
-                  {formatMinutes24(u.minutes, shift)}
+                  {formatMinutes24(u.minutes, 0)}
                 </div>
               </button>
             ))}
@@ -452,7 +447,7 @@ function PainelPage() {
                         <Clock3 className="h-3 w-3" />
                         {(() => {
                           const m = parseSpawn(s);
-                          return m < 0 ? s : formatMinutes24(m, shift);
+                          return m < 0 ? s : formatMinutes24(m, 0);
                         })()}
                       </button>
                     );
