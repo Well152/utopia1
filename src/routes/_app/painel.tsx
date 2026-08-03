@@ -60,17 +60,8 @@ function parseSpawn(s: string): number {
   return h * 60 + min;
 }
 
-function nowSPMinutes() {
-  const d = new Date();
-  const s = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "America/Sao_Paulo",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(d);
-  const [h, m] = s.split(":").map(Number);
-  return h * 60 + m;
-}
+
+
 
 function PainelPage() {
   const { user } = useAuth();
