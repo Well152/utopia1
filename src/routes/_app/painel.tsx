@@ -271,18 +271,24 @@ function PainelPage() {
       </div>
 
       <section className="panel p-4 mb-5">
-        <div className="flex items-center gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-2 mb-3">
           <Clock3 className="h-4 w-4 text-primary" />
           <h2 className="font-display text-sm uppercase tracking-widest gold-text">
-            Próximos bosses ({region})
+            Próximos 30 min ({region})
           </h2>
+          <span className="chip !text-[10px]">
+            {nextWindowMin <= 30
+              ? `${upcomingSpawns.length} spawn(s) nesta janela`
+              : `próxima leva em ${formatCountdown(nextWindowMin)}`}
+          </span>
         </div>
 
         {upcomingSpawns.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">
-            Nenhum boss agendado para o restante do dia.
+            Nenhum boss com horário cadastrado.
           </p>
         ) : (
+
           <div className="flex gap-2 overflow-x-auto pb-1">
             {upcomingSpawns.map((u, i) => (
               <button
