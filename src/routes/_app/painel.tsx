@@ -205,14 +205,15 @@ function PainelPage() {
       for (const s of b.spawns) {
         const m = parseSpawn(s);
         if (m < 0) continue;
-        const diff = m - now;
-        if (diff >= 0) {
-          list.push({ boss: b, spawn: s, minutes: m, inMin: diff });
-        }
+        // diferença circular em 24h → sempre mostra os próximos spawns,
+        // independente do fuso escolhido (os horários exibidos usam o shift da região)
+        const diff = ((m - now) % 1440 + 1440) % 1440;
+        list.push({ boss: b, spawn: s, minutes: m, inMin: diff });
       }
     }
-    return list.sort((a, b) => a.minutes - b.minutes);
+    return list.sort((a, b) => a.inMin - b.inMin).slice(0, 40);
   }, [now]);
+
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6">
