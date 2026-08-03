@@ -264,7 +264,7 @@ function PainelPage() {
         <div className="flex items-center gap-2 mb-3">
           <Clock3 className="h-4 w-4 text-primary" />
           <h2 className="font-display text-sm uppercase tracking-widest gold-text">
-            Próximos bosses (hoje)
+            Próximos bosses ({region})
           </h2>
         </div>
 
