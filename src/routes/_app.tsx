@@ -2,7 +2,7 @@ import { Outlet, createFileRoute, useNavigate, Link } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { Swords, LogOut, UserCircle2, Loader2, Eraser, ShieldAlert, Gem } from "lucide-react";
+import { Swords, LogOut, UserCircle2, Loader2, Eraser, ShieldAlert, Gem, Search } from "lucide-react";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Avatar } from "@/components/Avatar";
