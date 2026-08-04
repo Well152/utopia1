@@ -41,6 +41,30 @@ export type Database = {
         }
         Relationships: []
       }
+      boss_overrides: {
+        Row: {
+          boss_key: string
+          hidden: boolean
+          nome: string | null
+          spawns: string[] | null
+          updated_at: string
+        }
+        Insert: {
+          boss_key: string
+          hidden?: boolean
+          nome?: string | null
+          spawns?: string[] | null
+          updated_at?: string
+        }
+        Update: {
+          boss_key?: string
+          hidden?: boolean
+          nome?: string | null
+          spawns?: string[] | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           content: string
@@ -116,6 +140,36 @@ export type Database = {
           id?: string
           nome?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      region_settings: {
+        Row: {
+          enabled: boolean
+          flag: string
+          key: string
+          label: string
+          sort: number
+          updated_at: string
+          utc_offset: number
+        }
+        Insert: {
+          enabled?: boolean
+          flag?: string
+          key: string
+          label: string
+          sort?: number
+          updated_at?: string
+          utc_offset?: number
+        }
+        Update: {
+          enabled?: boolean
+          flag?: string
+          key?: string
+          label?: string
+          sort?: number
+          updated_at?: string
+          utc_offset?: number
         }
         Relationships: []
       }

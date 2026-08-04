@@ -14,6 +14,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
 import { Route as AppPainelRouteImport } from './routes/_app/painel'
+import { Route as AppNickRouteImport } from './routes/_app/nick'
 import { Route as AppNftRouteImport } from './routes/_app/nft'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 
@@ -41,6 +42,11 @@ const AppPainelRoute = AppPainelRouteImport.update({
   path: '/painel',
   getParentRoute: () => AppRoute,
 } as any)
+const AppNickRoute = AppNickRouteImport.update({
+  id: '/nick',
+  path: '/nick',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppNftRoute = AppNftRouteImport.update({
   id: '/nft',
   path: '/nft',
@@ -57,6 +63,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/admin': typeof AppAdminRoute
   '/nft': typeof AppNftRoute
+  '/nick': typeof AppNickRoute
   '/painel': typeof AppPainelRoute
   '/perfil': typeof AppPerfilRoute
 }
@@ -65,6 +72,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/admin': typeof AppAdminRoute
   '/nft': typeof AppNftRoute
+  '/nick': typeof AppNickRoute
   '/painel': typeof AppPainelRoute
   '/perfil': typeof AppPerfilRoute
 }
@@ -75,14 +83,15 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_app/admin': typeof AppAdminRoute
   '/_app/nft': typeof AppNftRoute
+  '/_app/nick': typeof AppNickRoute
   '/_app/painel': typeof AppPainelRoute
   '/_app/perfil': typeof AppPerfilRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/admin' | '/nft' | '/painel' | '/perfil'
+  fullPaths: '/' | '/auth' | '/admin' | '/nft' | '/nick' | '/painel' | '/perfil'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/admin' | '/nft' | '/painel' | '/perfil'
+  to: '/' | '/auth' | '/admin' | '/nft' | '/nick' | '/painel' | '/perfil'
   id:
     | '__root__'
     | '/'
@@ -90,6 +99,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_app/admin'
     | '/_app/nft'
+    | '/_app/nick'
     | '/_app/painel'
     | '/_app/perfil'
   fileRoutesById: FileRoutesById
@@ -137,6 +147,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPainelRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/nick': {
+      id: '/_app/nick'
+      path: '/nick'
+      fullPath: '/nick'
+      preLoaderRoute: typeof AppNickRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/nft': {
       id: '/_app/nft'
       path: '/nft'
@@ -157,6 +174,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
   AppNftRoute: typeof AppNftRoute
+  AppNickRoute: typeof AppNickRoute
   AppPainelRoute: typeof AppPainelRoute
   AppPerfilRoute: typeof AppPerfilRoute
 }
@@ -164,6 +182,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
   AppNftRoute: AppNftRoute,
+  AppNickRoute: AppNickRoute,
   AppPainelRoute: AppPainelRoute,
   AppPerfilRoute: AppPerfilRoute,
 }

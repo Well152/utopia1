@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { BOSSES } from "@/data/bosses";
+import { useBosses } from "@/hooks/use-bosses";
 import { toast } from "sonner";
 import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2, Globe2, AlertTriangle } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
@@ -67,7 +67,8 @@ function PainelPage() {
   const { user } = useAuth();
   const { topRole, meIsAdmin } = useRoles();
   const { rolesOf } = useCustomRoles();
-  const { region, setRegion, regions } = useRegion();
+  const { region, setRegion, regions, tick } = useRegion();
+  const { bosses } = useBosses();
 
   const [kills, setKills] = useState<Kill[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
@@ -85,13 +86,13 @@ function PainelPage() {
     setClock(nowSecondsInRegion(region));
     const t = setInterval(() => setClock(nowSecondsInRegion(region)), 1000);
     return () => clearInterval(t);
-  }, [region]);
+  }, [region, tick]);
 
   useEffect(() => {
     setNow(nowMinutesInRegion(region));
     const t = setInterval(() => setNow(nowMinutesInRegion(region)), 15_000);
     return () => clearInterval(t);
-  }, [region]);
+  }, [region, tick]);
 
 
 
@@ -139,7 +140,7 @@ function PainelPage() {
     };
   }, [date]);
 
-  const worlds = useMemo(() => Array.from(new Set(BOSSES.map((b) => b.mundo))).sort(), []);
+  const worlds = useMemo(() => Array.from(new Set(bosses.map((b) => b.mundo))).sort(), [bosses]);
 
   const killsByBoss = useMemo(() => {
     const g: Record<string, Kill[]> = {};
@@ -152,7 +153,7 @@ function PainelPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return BOSSES.filter((b) => {
+    return bosses.filter((b) => {
       if (world !== "todos" && b.mundo !== world) return false;
       if (onlyPending && !myPending(b.key)) return false;
       if (!q) return true;
@@ -163,9 +164,9 @@ function PainelPage() {
       );
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, world, onlyPending, killsByBoss, user?.id]);
+  }, [query, world, onlyPending, killsByBoss, user?.id, bosses]);
 
-  const pendingCount = BOSSES.filter((b) => myPending(b.key)).length;
+  const pendingCount = bosses.filter((b) => myPending(b.key)).length;
 
 
   async function toggleKill(bossKey: string, spawnTime: string) {
@@ -198,8 +199,8 @@ function PainelPage() {
   // Janela de 30 minutos: mostra só os bosses que nascem nos próximos 30 min.
   // A cada 30 min a janela avança sozinha (o relógio atualiza o `now`).
   const upcomingSpawns = useMemo(() => {
-    const list: { boss: (typeof BOSSES)[number]; spawn: string; minutes: number; inMin: number }[] = [];
-    for (const b of BOSSES) {
+    const list: { boss: (typeof bosses)[number]; spawn: string; minutes: number; inMin: number }[] = [];
+    for (const b of bosses) {
       for (const s of b.spawns) {
         const m = parseSpawn(s);
         if (m < 0) continue;
@@ -214,7 +215,7 @@ function PainelPage() {
     // nada nos próximos 30 min → mostra a próxima leva de spawns
     const next = list[0]?.inMin ?? -1;
     return next < 0 ? [] : list.filter((x) => x.inMin === next);
-  }, [now]);
+  }, [now, bosses]);
 
   const nextWindowMin = upcomingSpawns[0]?.inMin ?? 0;
 
@@ -223,11 +224,11 @@ function PainelPage() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-6">
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 mb-4">
-        <StatCard icon={<Skull className="h-5 w-5" />} label="Bosses no painel" value={BOSSES.length} />
+        <StatCard icon={<Skull className="h-5 w-5" />} label="Bosses no painel" value={bosses.length} />
         <StatCard
           icon={<Check className="h-5 w-5" />}
           label="Bosses feitos"
-          value={`${uniqueBossesDone}/${BOSSES.length}`}
+          value={`${uniqueBossesDone}/${bosses.length}`}
         />
         <StatCard
           icon={<AlertTriangle className="h-5 w-5" />}

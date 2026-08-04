@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 /** Fuso base dos horários cadastrados (servidor SA / Brasília = UTC-3). */
 export const BASE_OFFSET = -3;
 
-export type RegionKey = "SA" | "NA" | "EU" | "ASIA" | "INMENA";
+export type RegionKey = string;
 
-export const REGIONS: { key: RegionKey; label: string; offset: number; flag: string }[] = [
+export type Region = { key: RegionKey; label: string; offset: number; flag: string };
+
+export const REGIONS: Region[] = [
   { key: "SA", label: "SA (UTC-3)", offset: -3, flag: "🇧🇷" },
   { key: "NA", label: "NA (UTC-4)", offset: -4, flag: "🇺🇸" },
   { key: "EU", label: "EU (UTC+2)", offset: 2, flag: "🇪🇺" },
@@ -13,14 +16,24 @@ export const REGIONS: { key: RegionKey; label: string; offset: number; flag: str
   { key: "INMENA", label: "INMENA (UTC+6)", offset: 6, flag: "🇦🇪" },
 ];
 
+/** Offsets vivos (podem ser ajustados pelos admins no banco). */
+const OFFSETS: Record<string, number> = Object.fromEntries(
+  REGIONS.map((r) => [r.key, r.offset]),
+);
+
+export function setRegionOffsets(list: Region[]) {
+  for (const r of list) OFFSETS[r.key] = r.offset;
+}
+
 export function regionOffset(region: RegionKey) {
-  return REGIONS.find((r) => r.key === region)?.offset ?? BASE_OFFSET;
+  return OFFSETS[region] ?? BASE_OFFSET;
 }
 
 /** Minutos a somar para converter um horário do fuso base para a região. */
 export function regionShift(region: RegionKey) {
   return (regionOffset(region) - BASE_OFFSET) * 60;
 }
+
 
 /** Minutos desde a meia-noite no fuso da região (baseado em UTC + offset fixo). */
 export function nowMinutesInRegion(region: RegionKey) {
@@ -70,10 +83,42 @@ const KEY = "bt-region";
 
 export function useRegion() {
   const [region, setRegionState] = useState<RegionKey>("SA");
+  const [regions, setRegions] = useState<Region[]>(REGIONS);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    const saved = localStorage.getItem(KEY) as RegionKey | null;
-    if (saved && REGIONS.some((r) => r.key === saved)) setRegionState(saved);
+    const saved = localStorage.getItem(KEY);
+    if (saved) setRegionState(saved);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    function load() {
+      supabase
+        .from("region_settings")
+        .select("key,label,utc_offset,flag,sort,enabled")
+        .order("sort")
+        .then(({ data }) => {
+          if (!alive || !data || data.length === 0) return;
+          const list: Region[] = data
+            .filter((r) => r.enabled)
+            .map((r) => ({ key: r.key, label: r.label, offset: r.utc_offset, flag: r.flag }));
+          setRegionOffsets(
+            data.map((r) => ({ key: r.key, label: r.label, offset: r.utc_offset, flag: r.flag })),
+          );
+          setRegions(list);
+          setTick((t) => t + 1);
+        });
+    }
+    load();
+    const ch = supabase
+      .channel(`regions-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "region_settings" }, load)
+      .subscribe();
+    return () => {
+      alive = false;
+      supabase.removeChannel(ch);
+    };
   }, []);
 
   const setRegion = useCallback((r: RegionKey) => {
@@ -82,5 +127,6 @@ export function useRegion() {
   }, []);
 
   const shift = regionShift(region);
-  return { region, setRegion, shift, regions: REGIONS };
+  return { region, setRegion, shift, regions, tick };
 }
+
