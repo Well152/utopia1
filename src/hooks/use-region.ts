@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 /** Fuso base dos horários cadastrados (servidor SA / Brasília = UTC-3). */
 export const BASE_OFFSET = -3;
 
-export type RegionKey = "SA" | "NA" | "EU" | "ASIA" | "INMENA";
+export type RegionKey = string;
 
-export const REGIONS: { key: RegionKey; label: string; offset: number; flag: string }[] = [
+export type Region = { key: RegionKey; label: string; offset: number; flag: string };
+
+export const REGIONS: Region[] = [
   { key: "SA", label: "SA (UTC-3)", offset: -3, flag: "🇧🇷" },
   { key: "NA", label: "NA (UTC-4)", offset: -4, flag: "🇺🇸" },
   { key: "EU", label: "EU (UTC+2)", offset: 2, flag: "🇪🇺" },
@@ -13,14 +16,24 @@ export const REGIONS: { key: RegionKey; label: string; offset: number; flag: str
   { key: "INMENA", label: "INMENA (UTC+6)", offset: 6, flag: "🇦🇪" },
 ];
 
+/** Offsets vivos (podem ser ajustados pelos admins no banco). */
+const OFFSETS: Record<string, number> = Object.fromEntries(
+  REGIONS.map((r) => [r.key, r.offset]),
+);
+
+export function setRegionOffsets(list: Region[]) {
+  for (const r of list) OFFSETS[r.key] = r.offset;
+}
+
 export function regionOffset(region: RegionKey) {
-  return REGIONS.find((r) => r.key === region)?.offset ?? BASE_OFFSET;
+  return OFFSETS[region] ?? BASE_OFFSET;
 }
 
 /** Minutos a somar para converter um horário do fuso base para a região. */
 export function regionShift(region: RegionKey) {
   return (regionOffset(region) - BASE_OFFSET) * 60;
 }
+
 
 /** Minutos desde a meia-noite no fuso da região (baseado em UTC + offset fixo). */
 export function nowMinutesInRegion(region: RegionKey) {
