@@ -92,6 +92,14 @@ function AppLayout() {
 
 
           <div className="flex items-center gap-2">
+            <Link
+              to="/nick"
+              className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold hover:border-primary/60 hover:text-primary transition"
+              title="Buscar personagem Mir4 pelo nick"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Buscar Nick</span>
+            </Link>
             {settings.show_nft && (
               <Link
                 to="/nft"
@@ -102,6 +110,7 @@ function AppLayout() {
                 <span className="hidden sm:inline">NFT Mir4</span>
               </Link>
             )}
+
             {meIsAdmin && (
               <Link
                 to="/admin"
