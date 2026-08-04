@@ -83,10 +83,42 @@ const KEY = "bt-region";
 
 export function useRegion() {
   const [region, setRegionState] = useState<RegionKey>("SA");
+  const [regions, setRegions] = useState<Region[]>(REGIONS);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    const saved = localStorage.getItem(KEY) as RegionKey | null;
-    if (saved && REGIONS.some((r) => r.key === saved)) setRegionState(saved);
+    const saved = localStorage.getItem(KEY);
+    if (saved) setRegionState(saved);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    function load() {
+      supabase
+        .from("region_settings")
+        .select("key,label,utc_offset,flag,sort,enabled")
+        .order("sort")
+        .then(({ data }) => {
+          if (!alive || !data || data.length === 0) return;
+          const list: Region[] = data
+            .filter((r) => r.enabled)
+            .map((r) => ({ key: r.key, label: r.label, offset: r.utc_offset, flag: r.flag }));
+          setRegionOffsets(
+            data.map((r) => ({ key: r.key, label: r.label, offset: r.utc_offset, flag: r.flag })),
+          );
+          setRegions(list);
+          setTick((t) => t + 1);
+        });
+    }
+    load();
+    const ch = supabase
+      .channel(`regions-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "region_settings" }, load)
+      .subscribe();
+    return () => {
+      alive = false;
+      supabase.removeChannel(ch);
+    };
   }, []);
 
   const setRegion = useCallback((r: RegionKey) => {
@@ -95,5 +127,6 @@ export function useRegion() {
   }, []);
 
   const shift = regionShift(region);
-  return { region, setRegion, shift, regions: REGIONS };
+  return { region, setRegion, shift, regions, tick };
 }
+
