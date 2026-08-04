@@ -11,6 +11,8 @@ import { useSiteSettings, DEFAULT_SETTINGS, type SiteSettings } from "@/hooks/us
 import { fileToAvatarDataUrl } from "@/lib/image";
 import { useCustomRoles, type CustomRole } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge, ROLE_ICONS } from "@/components/CustomRoleBadge";
+import { BossSchedules } from "@/components/admin/BossSchedules";
+import { RegionsEditor } from "@/components/admin/RegionsEditor";
 
 export const Route = createFileRoute("/_app/admin")({
   head: () => ({
@@ -118,6 +120,10 @@ function AdminPage() {
       </div>
 
       <SiteCustomization />
+
+      <RegionsEditor />
+
+      <BossSchedules />
 
       <CustomRolesManager profiles={profiles} />
 
