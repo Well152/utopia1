@@ -4,10 +4,12 @@ export type Mir4Char = {
   rank: number;
   name: string;
   clan: string | null;
+  server: string | null;
   power: number;
   classIcon: string | null;
   className: string;
 };
+
 
 const CLASS_BY_ICON: Record<string, string> = {
   char_1: "Warrior",
@@ -29,7 +31,7 @@ function decode(html: string) {
     .trim();
 }
 
-/** Busca personagem por nick no ranking oficial do Mir4 (busca exata, igual ao site oficial). */
+/** Busca personagem por nick no ranking oficial do Mir4 (todos os servidores, busca exata). */
 export const searchMir4Character = createServerFn({ method: "POST" })
   .inputValidator((data: { nick: string }) => {
     const nick = String(data?.nick ?? "").trim();
@@ -38,7 +40,7 @@ export const searchMir4Character = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }): Promise<{ results: Mir4Char[] }> => {
     const url =
-      "https://forum.mir4global.com/rank?ranktype=1&worldgroupid=1&worldid=30&classtype=" +
+      "https://forum.mir4global.com/rank?ranktype=1&worldgroupid=0&worldid=999&classtype=" +
       `&searchname=${encodeURIComponent(data.nick)}&liststyle=ol&page=1`;
 
     const res = await fetch(url, {
@@ -61,14 +63,15 @@ export const searchMir4Character = createServerFn({ method: "POST" })
       const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) =>
         decode(m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")),
       );
-      const last = cells[cells.length - 1] ?? "";
-      const power = Number(last.replace(/[^\d]/g, "") || 0);
+      const power = Number((cells[cells.length - 1] ?? "").replace(/[^\d]/g, "") || 0);
       const clanCell = cells.length >= 4 ? cells[cells.length - 2] : "";
-      const clan = !clanCell || clanCell === "-" ? null : clanCell;
+      const serverCell = cells.length >= 5 ? cells[cells.length - 3] : "";
+      const clean = (v: string) => (!v || v === "-" ? null : v);
       results.push({
         rank,
         name: decode(name),
-        clan,
+        clan: clean(clanCell),
+        server: clean(serverCell),
         power,
         classIcon: icon
           ? `https://mir4-live-hp.wemade.com/mir4-forum/img/desktop/temp/${icon}.png`
@@ -78,3 +81,4 @@ export const searchMir4Character = createServerFn({ method: "POST" })
     }
     return { results };
   });
+

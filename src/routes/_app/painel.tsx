@@ -68,7 +68,8 @@ function PainelPage() {
   const { topRole, meIsAdmin } = useRoles();
   const { rolesOf } = useCustomRoles();
   const { region, setRegion, regions, tick } = useRegion();
-  const { bosses } = useBosses();
+  const { bosses } = useBosses(region);
+
 
   const [kills, setKills] = useState<Kill[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
