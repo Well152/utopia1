@@ -47,6 +47,7 @@ export type Database = {
           hidden: boolean
           nome: string | null
           spawns: string[] | null
+          spawns_by_region: Json
           updated_at: string
         }
         Insert: {
@@ -54,6 +55,7 @@ export type Database = {
           hidden?: boolean
           nome?: string | null
           spawns?: string[] | null
+          spawns_by_region?: Json
           updated_at?: string
         }
         Update: {
@@ -61,6 +63,7 @@ export type Database = {
           hidden?: boolean
           nome?: string | null
           spawns?: string[] | null
+          spawns_by_region?: Json
           updated_at?: string
         }
         Relationships: []
@@ -113,6 +116,42 @@ export type Database = {
           name?: string
           priority?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      mir4_snapshots: {
+        Row: {
+          clan: string | null
+          class_name: string | null
+          created_at: string
+          id: string
+          nick: string
+          nick_lower: string
+          power: number
+          rank: number | null
+          server: string | null
+        }
+        Insert: {
+          clan?: string | null
+          class_name?: string | null
+          created_at?: string
+          id?: string
+          nick: string
+          nick_lower: string
+          power?: number
+          rank?: number | null
+          server?: string | null
+        }
+        Update: {
+          clan?: string | null
+          class_name?: string | null
+          created_at?: string
+          id?: string
+          nick?: string
+          nick_lower?: string
+          power?: number
+          rank?: number | null
+          server?: string | null
         }
         Relationships: []
       }

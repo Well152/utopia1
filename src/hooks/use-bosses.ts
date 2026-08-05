@@ -6,11 +6,22 @@ export type BossOverride = {
   boss_key: string;
   nome: string | null;
   spawns: string[] | null;
+  spawns_by_region: Record<string, string[]> | null;
   hidden: boolean;
 };
 
-/** Bosses do arquivo base + ajustes feitos pelos admins (nome, horários, oculto). */
-export function useBosses() {
+const COLS = "boss_key,nome,spawns,spawns_by_region,hidden";
+
+/** Horários efetivos de um boss para um fuso: por fuso → geral → base. */
+export function spawnsFor(b: Boss, o: BossOverride | undefined, region?: string): string[] {
+  const byRegion = region ? o?.spawns_by_region?.[region] : undefined;
+  if (byRegion && byRegion.length > 0) return byRegion;
+  if (o?.spawns && o.spawns.length > 0) return o.spawns;
+  return b.spawns;
+}
+
+/** Bosses do arquivo base + ajustes feitos pelos admins (nome, horários por fuso, oculto). */
+export function useBosses(region?: string) {
   const [overrides, setOverrides] = useState<Record<string, BossOverride>>({});
   const [loaded, setLoaded] = useState(false);
 
@@ -23,7 +34,7 @@ export function useBosses() {
     }
     supabase
       .from("boss_overrides")
-      .select("boss_key,nome,spawns,hidden")
+      .select(COLS)
       .then(({ data }) => {
         apply((data as BossOverride[]) ?? []);
         if (alive) setLoaded(true);
@@ -34,7 +45,7 @@ export function useBosses() {
       .on("postgres_changes", { event: "*", schema: "public", table: "boss_overrides" }, () => {
         supabase
           .from("boss_overrides")
-          .select("boss_key,nome,spawns,hidden")
+          .select(COLS)
           .then(({ data }) => apply((data as BossOverride[]) ?? []));
       })
       .subscribe();
@@ -51,10 +62,10 @@ export function useBosses() {
       return {
         ...b,
         nome: o.nome?.trim() ? o.nome : b.nome,
-        spawns: o.spawns && o.spawns.length > 0 ? o.spawns : b.spawns,
+        spawns: spawnsFor(b, o, region),
       };
     });
-  }, [overrides]);
+  }, [overrides, region]);
 
   return { bosses, overrides, loaded };
 }
