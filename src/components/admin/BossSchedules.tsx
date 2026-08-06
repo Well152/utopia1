@@ -125,11 +125,14 @@ export function BossSchedules() {
       spawns.push(n);
     }
     setSavingKey(key);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("boss_overrides")
-      .upsert(rowFor(key, spawns, d.nome.trim() || null), { onConflict: "boss_key" });
+      .upsert(rowFor(key, spawns, d.nome.trim() || null), { onConflict: "boss_key" })
+      .select("boss_key")
+      .single();
     setSavingKey(null);
     if (error) return toast.error(error.message);
+    if (!data) return toast.error("O horário não foi confirmado pelo banco. Tente novamente.");
     clearDraft(key);
     toast.success(region ? `Horários do fuso ${region} atualizados!` : "Horários atualizados!");
   }
