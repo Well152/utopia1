@@ -8,7 +8,9 @@ import { ChatPanel } from "@/components/ChatPanel";
 import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
-import { useSiteSettings } from "@/hooks/use-site-settings";
+import { useSiteSettings, themeVars } from "@/hooks/use-site-settings";
+import { LanguageSelect } from "@/components/LanguageSelect";
+import { useI18n } from "@/lib/i18n";
 import { useCustomRoles } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 
@@ -27,6 +29,7 @@ function AppLayout() {
   const { topRole, meIsAdmin } = useRoles();
   const { settings } = useSiteSettings();
   const { rolesOf } = useCustomRoles();
+  const { t } = useI18n();
   const [profile, setProfile] = useState<{ nome: string; avatar_url: string | null } | null>(null);
 
 
@@ -59,8 +62,7 @@ function AppLayout() {
       className="min-h-screen bg-cover bg-center bg-fixed"
       style={
         {
-          "--primary": `oklch(0.78 0.16 ${settings.accent_hue})`,
-          "--accent": `oklch(0.32 0.06 ${settings.accent_hue})`,
+          ...themeVars(settings),
           backgroundImage: settings.background_url
             ? `linear-gradient(color-mix(in oklch, var(--background) 82%, transparent), color-mix(in oklch, var(--background) 92%, transparent)), url(${settings.background_url})`
             : undefined,
@@ -92,13 +94,14 @@ function AppLayout() {
 
 
           <div className="flex items-center gap-2">
+            <LanguageSelect className="hidden sm:inline-flex" />
             <Link
               to="/nick"
               className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold hover:border-primary/60 hover:text-primary transition"
               title="Buscar personagem Mir4 pelo nick"
             >
               <Search className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Buscar Nick</span>
+              <span className="hidden sm:inline">{t("nav.searchNick")}</span>
             </Link>
             {settings.show_nft && (
               <Link
@@ -107,7 +110,7 @@ function AppLayout() {
                 title="Ver personagens NFT Mir4 à venda"
               >
                 <Gem className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">NFT Mir4</span>
+                <span className="hidden sm:inline">{t("nav.nft")}</span>
               </Link>
             )}
 
@@ -118,7 +121,7 @@ function AppLayout() {
                 title="Painel Admin"
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Admin</span>
+                <span className="hidden sm:inline">{t("nav.admin")}</span>
               </Link>
             )}
             <button
@@ -137,7 +140,7 @@ function AppLayout() {
               title="Limpar todas as suas marcações de hoje"
             >
               <Eraser className="h-3.5 w-3.5" />
-              Limpar marcações
+              {t("nav.clear")}
             </button>
             <Link
               to="/perfil"
@@ -149,7 +152,7 @@ function AppLayout() {
                 className="h-6 w-6"
                 textClass="text-[10px]"
               />
-              <span className="text-sm font-semibold hidden sm:inline">{profile?.nome ?? "Perfil"}</span>
+              <span className="text-sm font-semibold hidden sm:inline">{profile?.nome ?? t("nav.profile")}</span>
               <RoleBadge role={topRole(user?.id)} className="hidden sm:inline-flex" />
               {rolesOf(user?.id).map((r) => (
                 <CustomRoleBadge key={r.id} role={r} className="hidden sm:inline-flex" />

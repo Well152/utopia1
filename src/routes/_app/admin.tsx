@@ -13,6 +13,7 @@ import { useCustomRoles, type CustomRole } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge, ROLE_ICONS } from "@/components/CustomRoleBadge";
 import { BossSchedules } from "@/components/admin/BossSchedules";
 import { RegionsEditor } from "@/components/admin/RegionsEditor";
+import { AppearanceEditor } from "@/components/admin/AppearanceEditor";
 
 export const Route = createFileRoute("/_app/admin")({
   head: () => ({
@@ -40,6 +41,7 @@ function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [clearing, setClearing] = useState(false);
   const [filter, setFilter] = useState("");
+  const [tab, setTab] = useState<"look" | "regions" | "bosses" | "roles" | "data">("look");
 
   useEffect(() => {
     if (!authLoading && rolesLoaded && user && !meIsAdmin) {
@@ -119,14 +121,44 @@ function AdminPage() {
         </div>
       </div>
 
-      <SiteCustomization />
+      <nav className="mb-6 flex flex-wrap gap-1 rounded-lg border border-border/60 bg-secondary/30 p-1">
+        {(
+          [
+            ["look", "Aparência"],
+            ["regions", "Fusos"],
+            ["bosses", "Bosses"],
+            ["roles", "Cargos"],
+            ["data", "Dados"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`flex-1 min-w-[92px] rounded-md px-3 py-2 text-xs font-bold uppercase tracking-wider transition ${
+              tab === key
+                ? "bg-primary text-primary-foreground shadow-glow"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
 
-      <RegionsEditor />
+      {tab === "look" && (
+        <>
+          <SiteCustomization />
+          <AppearanceEditor />
+        </>
+      )}
 
-      <BossSchedules />
+      {tab === "regions" && <RegionsEditor />}
 
-      <CustomRolesManager profiles={profiles} />
+      {tab === "bosses" && <BossSchedules />}
 
+      {tab === "roles" && <CustomRolesManager profiles={profiles} />}
+
+      {tab === "data" && (
       <section className="panel p-4 mb-6">
 
         <h2 className="font-semibold mb-1">Marcações de boss</h2>
@@ -152,7 +184,9 @@ function AdminPage() {
           </button>
         </div>
       </section>
+      )}
 
+      {tab === "roles" && (
       <section className="panel p-4">
         <h2 className="font-semibold mb-1">Gerenciar cargos</h2>
         <p className="text-xs text-muted-foreground mb-3">
@@ -219,6 +253,7 @@ function AdminPage() {
           <Plus className="h-3 w-3" /> Dica: use o select para adicionar um cargo.
         </p>
       </section>
+      )}
     </main>
   );
 }

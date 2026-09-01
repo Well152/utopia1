@@ -9,6 +9,9 @@ import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { useCustomRoles } from "@/hooks/use-custom-roles";
+import { BossSocial } from "@/components/BossSocial";
+import { useBossSocial } from "@/hooks/use-boss-social";
+import { useSiteSettings } from "@/hooks/use-site-settings";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import {
   useRegion,
@@ -69,6 +72,9 @@ function PainelPage() {
   const { rolesOf } = useCustomRoles();
   const { region, setRegion, regions, tick } = useRegion();
   const { bosses } = useBosses(region);
+  const { settings } = useSiteSettings();
+  const { reactions, invocations, toggleReaction, toggleInvocation, removeInvocation } =
+    useBossSocial(region);
 
 
   const [kills, setKills] = useState<Kill[]>([]);
@@ -525,6 +531,20 @@ function PainelPage() {
                         );
                       })}
                   </ul>
+                )}
+
+                {settings.show_invocations && (
+                  <BossSocial
+                    bossKey={boss.key}
+                    meId={user?.id}
+                    isAdmin={meIsAdmin}
+                    reactions={reactions.filter((r) => r.boss_key === boss.key)}
+                    invocations={invocations.filter((i) => i.boss_key === boss.key)}
+                    profiles={profiles}
+                    onToggleReaction={toggleReaction}
+                    onToggleInvocation={toggleInvocation}
+                    onRemoveInvocation={removeInvocation}
+                  />
                 )}
               </footer>
             </article>
