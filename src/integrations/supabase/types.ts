@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      boss_invocations: {
+        Row: {
+          boss_key: string
+          created_at: string
+          id: string
+          note: string | null
+          region: string
+          user_id: string
+        }
+        Insert: {
+          boss_key: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          region?: string
+          user_id: string
+        }
+        Update: {
+          boss_key?: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          region?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       boss_kills: {
         Row: {
           boss_key: string
@@ -68,6 +95,30 @@ export type Database = {
         }
         Relationships: []
       }
+      boss_reactions: {
+        Row: {
+          boss_key: string
+          created_at: string
+          emoji: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          boss_key: string
+          created_at?: string
+          emoji: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          boss_key?: string
+          created_at?: string
+          emoji?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           content: string
@@ -119,6 +170,33 @@ export type Database = {
         }
         Relationships: []
       }
+      direct_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          read_at: string | null
+          recipient_id: string
+          sender_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          recipient_id: string
+          sender_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          recipient_id?: string
+          sender_id?: string
+        }
+        Relationships: []
+      }
       mir4_snapshots: {
         Row: {
           clan: string | null
@@ -158,25 +236,31 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
+          bio: string | null
           classe: string | null
           created_at: string
           id: string
+          lang: string
           nome: string
           updated_at: string
         }
         Insert: {
           avatar_url?: string | null
+          bio?: string | null
           classe?: string | null
           created_at?: string
           id: string
+          lang?: string
           nome?: string
           updated_at?: string
         }
         Update: {
           avatar_url?: string | null
+          bio?: string | null
           classe?: string | null
           created_at?: string
           id?: string
+          lang?: string
           nome?: string
           updated_at?: string
         }
@@ -217,11 +301,23 @@ export type Database = {
           accent_hue: number
           announcement: string | null
           background_url: string | null
+          bg_hex: string | null
+          border_hex: string | null
+          card_hex: string | null
+          default_lang: string
           default_region: string
+          font_body: string
+          font_display: string
           footer_text: string | null
           id: boolean
+          login_bg_url: string | null
+          login_subtitle: string | null
+          login_title: string | null
           logo_url: string | null
+          radius_px: number
           show_chat: boolean
+          show_google: boolean
+          show_invocations: boolean
           show_nft: boolean
           site_name: string
           tagline: string
@@ -231,11 +327,23 @@ export type Database = {
           accent_hue?: number
           announcement?: string | null
           background_url?: string | null
+          bg_hex?: string | null
+          border_hex?: string | null
+          card_hex?: string | null
+          default_lang?: string
           default_region?: string
+          font_body?: string
+          font_display?: string
           footer_text?: string | null
           id?: boolean
+          login_bg_url?: string | null
+          login_subtitle?: string | null
+          login_title?: string | null
           logo_url?: string | null
+          radius_px?: number
           show_chat?: boolean
+          show_google?: boolean
+          show_invocations?: boolean
           show_nft?: boolean
           site_name?: string
           tagline?: string
@@ -245,11 +353,23 @@ export type Database = {
           accent_hue?: number
           announcement?: string | null
           background_url?: string | null
+          bg_hex?: string | null
+          border_hex?: string | null
+          card_hex?: string | null
+          default_lang?: string
           default_region?: string
+          font_body?: string
+          font_display?: string
           footer_text?: string | null
           id?: boolean
+          login_bg_url?: string | null
+          login_subtitle?: string | null
+          login_title?: string | null
           logo_url?: string | null
+          radius_px?: number
           show_chat?: boolean
+          show_google?: boolean
+          show_invocations?: boolean
           show_nft?: boolean
           site_name?: string
           tagline?: string
