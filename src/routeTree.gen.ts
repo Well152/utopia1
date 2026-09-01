@@ -17,6 +17,7 @@ import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
 import { Route as AppPainelRouteImport } from './routes/_app/painel'
 import { Route as AppNickRouteImport } from './routes/_app/nick'
 import { Route as AppNftRouteImport } from './routes/_app/nft'
+import { Route as AppInvocacaoRouteImport } from './routes/_app/invocacao'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -58,6 +59,11 @@ const AppNftRoute = AppNftRouteImport.update({
   path: '/nft',
   getParentRoute: () => AppRoute,
 } as any)
+const AppInvocacaoRoute = AppInvocacaoRouteImport.update({
+  id: '/invocacao',
+  path: '/invocacao',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAdminRoute = AppAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -69,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AppAdminRoute
+  '/invocacao': typeof AppInvocacaoRoute
   '/nft': typeof AppNftRoute
   '/nick': typeof AppNickRoute
   '/painel': typeof AppPainelRoute
@@ -79,6 +86,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AppAdminRoute
+  '/invocacao': typeof AppInvocacaoRoute
   '/nft': typeof AppNftRoute
   '/nick': typeof AppNickRoute
   '/painel': typeof AppPainelRoute
@@ -91,6 +99,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_app/admin': typeof AppAdminRoute
+  '/_app/invocacao': typeof AppInvocacaoRoute
   '/_app/nft': typeof AppNftRoute
   '/_app/nick': typeof AppNickRoute
   '/_app/painel': typeof AppPainelRoute
@@ -103,6 +112,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/admin'
+    | '/invocacao'
     | '/nft'
     | '/nick'
     | '/painel'
@@ -113,6 +123,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/admin'
+    | '/invocacao'
     | '/nft'
     | '/nick'
     | '/painel'
@@ -124,6 +135,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/_app/admin'
+    | '/_app/invocacao'
     | '/_app/nft'
     | '/_app/nick'
     | '/_app/painel'
@@ -195,6 +207,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppNftRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/invocacao': {
+      id: '/_app/invocacao'
+      path: '/invocacao'
+      fullPath: '/invocacao'
+      preLoaderRoute: typeof AppInvocacaoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/admin': {
       id: '/_app/admin'
       path: '/admin'
@@ -207,6 +226,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAdminRoute: typeof AppAdminRoute
+  AppInvocacaoRoute: typeof AppInvocacaoRoute
   AppNftRoute: typeof AppNftRoute
   AppNickRoute: typeof AppNickRoute
   AppPainelRoute: typeof AppPainelRoute
@@ -215,6 +235,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRoute: AppAdminRoute,
+  AppInvocacaoRoute: AppInvocacaoRoute,
   AppNftRoute: AppNftRoute,
   AppNickRoute: AppNickRoute,
   AppPainelRoute: AppPainelRoute,

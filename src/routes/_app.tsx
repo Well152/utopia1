@@ -96,8 +96,18 @@ function AppLayout() {
           <div className="flex items-center gap-2">
             <LanguageSelect className="hidden sm:inline-flex" />
             <Link
+              to="/invocacao"
+              className="btn btn-sm"
+              activeProps={{ className: "btn btn-sm btn-primary" }}
+              title={t("nav.invocations")}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t("nav.invocations")}</span>
+            </Link>
+            <Link
               to="/nick"
-              className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold hover:border-primary/60 hover:text-primary transition"
+              className="btn btn-sm"
+              activeProps={{ className: "btn btn-sm btn-primary" }}
               title="Buscar personagem Mir4 pelo nick"
             >
               <Search className="h-3.5 w-3.5" />
@@ -106,7 +116,8 @@ function AppLayout() {
             {settings.show_nft && (
               <Link
                 to="/nft"
-                className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold hover:border-primary/60 hover:text-primary transition"
+                className="btn btn-sm"
+                activeProps={{ className: "btn btn-sm btn-primary" }}
                 title="Ver personagens NFT Mir4 à venda"
               >
                 <Gem className="h-3.5 w-3.5" />
@@ -117,8 +128,8 @@ function AppLayout() {
             {meIsAdmin && (
               <Link
                 to="/admin"
-                className="inline-flex items-center gap-2 rounded-md border border-primary/50 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20 transition"
-                title="Painel Admin"
+                className="btn btn-sm border-primary/50 !bg-primary/10 !text-primary"
+                title={t("admin.title")}
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t("nav.admin")}</span>
@@ -136,12 +147,13 @@ function AppLayout() {
                 if (error) return toast.error(error.message);
                 toast.success("Suas marcações de hoje foram removidas");
               }}
-              className="hidden sm:inline-flex items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs font-semibold hover:border-destructive/60 hover:text-destructive transition"
+              className="btn btn-sm hidden sm:inline-flex"
               title="Limpar todas as suas marcações de hoje"
             >
               <Eraser className="h-3.5 w-3.5" />
               {t("nav.clear")}
             </button>
+
             <Link
               to="/perfil"
               className="flex items-center gap-2 rounded-full border border-border bg-secondary/60 px-3 py-1.5 hover:bg-accent transition"
