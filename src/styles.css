@@ -164,12 +164,11 @@
   color: var(--color-foreground);
   cursor: pointer;
   transition: transform 120ms ease, box-shadow 160ms ease, border-color 160ms ease, opacity 160ms ease;
-}
-@utility btn {
   &:hover { border-color: color-mix(in oklab, var(--color-primary) 60%, transparent); transform: translateY(-1px); }
   &:active { transform: translateY(0); }
   &:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 }
+
 
 @utility btn-primary {
   border-color: color-mix(in oklab, var(--color-primary) 70%, transparent);
