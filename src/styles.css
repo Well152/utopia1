@@ -147,3 +147,60 @@
   0%, 100% { box-shadow: 0 0 0 0 oklch(0.55 0.18 200 / 0.5); }
   50% { box-shadow: 0 0 0 6px oklch(0.55 0.18 200 / 0); }
 }
+
+/* ---------- Botões profissionais ---------- */
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: linear-gradient(180deg, oklch(0.27 0.02 260), oklch(0.21 0.02 260));
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--color-foreground);
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 160ms ease, border-color 160ms ease, opacity 160ms ease;
+}
+@utility btn {
+  &:hover { border-color: color-mix(in oklab, var(--color-primary) 60%, transparent); transform: translateY(-1px); }
+  &:active { transform: translateY(0); }
+  &:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+}
+
+@utility btn-primary {
+  border-color: color-mix(in oklab, var(--color-primary) 70%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-primary) 92%, white), var(--color-primary));
+  color: var(--color-primary-foreground);
+  box-shadow: var(--shadow-glow);
+  &:hover { filter: brightness(1.05); }
+}
+
+@utility btn-ghost {
+  background: oklch(0.22 0.02 260 / 0.5);
+  color: var(--color-muted-foreground);
+  &:hover { color: var(--color-foreground); }
+}
+
+@utility btn-danger {
+  border-color: color-mix(in oklab, var(--color-destructive) 55%, transparent);
+  background: color-mix(in oklab, var(--color-destructive) 16%, transparent);
+  color: var(--color-destructive);
+  &:hover { background: color-mix(in oklab, var(--color-destructive) 26%, transparent); }
+}
+
+@utility btn-sm {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.72rem;
+  border-radius: var(--radius-sm);
+}
+
+@utility btn-icon {
+  padding: 0.45rem;
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
