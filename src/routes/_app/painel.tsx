@@ -9,10 +9,10 @@ import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { useCustomRoles } from "@/hooks/use-custom-roles";
-import { BossSocial } from "@/components/BossSocial";
-import { useBossSocial } from "@/hooks/use-boss-social";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
+import { useI18n } from "@/lib/i18n";
+
 import {
   useRegion,
   formatMinutes24,
