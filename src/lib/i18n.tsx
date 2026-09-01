@@ -264,6 +264,224 @@ const zh: Dict = {
 
 const DICTS: Record<Lang, Dict> = { pt, en, es, ko, zh };
 
+/** Chaves adicionais (site inteiro) em formato chave → traduções. */
+const EXTRA: Record<string, Record<Lang, string>> = {
+  "nav.invocations": {
+    pt: "Invocação",
+    en: "Summons",
+    es: "Invocación",
+    ko: "소환",
+    zh: "召唤",
+  },
+  "nav.panel": { pt: "Painel", en: "Panel", es: "Panel", ko: "패널", zh: "面板" },
+  "nav.clearAll": {
+    pt: "Limpar tudo (admin)",
+    en: "Clear all (admin)",
+    es: "Limpiar todo (admin)",
+    ko: "전체 지우기 (관리자)",
+    zh: "全部清除（管理员）",
+  },
+  "invoc.title": {
+    pt: "Bosses de Invocação",
+    en: "Summon Bosses",
+    es: "Jefes de Invocación",
+    ko: "소환 보스",
+    zh: "召唤Boss",
+  },
+  "invoc.subtitle": {
+    pt: "Marque quais invocações você possui e reaja aos bosses.",
+    en: "Mark which summons you own and react to the bosses.",
+    es: "Marca qué invocaciones tienes y reacciona a los jefes.",
+    ko: "보유한 소환서를 표시하고 보스에 반응하세요.",
+    zh: "标记你拥有的召唤并对Boss做出反应。",
+  },
+  "invoc.search": {
+    pt: "Buscar boss ou área…",
+    en: "Search boss or area…",
+    es: "Buscar jefe o área…",
+    ko: "보스 또는 지역 검색…",
+    zh: "搜索Boss或区域…",
+  },
+  "invoc.mineOnly": {
+    pt: "Só as minhas",
+    en: "Only mine",
+    es: "Solo las mías",
+    ko: "내 것만",
+    zh: "仅我的",
+  },
+  "invoc.iHave": { pt: "Tenho", en: "I have", es: "Tengo", ko: "보유", zh: "我有" },
+  "invoc.mine": {
+    pt: "Minhas invocações",
+    en: "My summons",
+    es: "Mis invocaciones",
+    ko: "내 소환",
+    zh: "我的召唤",
+  },
+  "invoc.players": {
+    pt: "jogadores com invocação",
+    en: "players with summons",
+    es: "jugadores con invocación",
+    ko: "소환 보유 인원",
+    zh: "拥有召唤的玩家",
+  },
+  "invoc.empty": {
+    pt: "Nenhum boss encontrado.",
+    en: "No boss found.",
+    es: "Ningún jefe encontrado.",
+    ko: "보스를 찾을 수 없습니다.",
+    zh: "未找到Boss。",
+  },
+  "invoc.area": { pt: "Área", en: "Area", es: "Área", ko: "지역", zh: "区域" },
+  "panel.bosses": {
+    pt: "Bosses no painel",
+    en: "Bosses listed",
+    es: "Jefes en el panel",
+    ko: "패널의 보스",
+    zh: "面板Boss数",
+  },
+  "panel.done": {
+    pt: "Bosses feitos",
+    en: "Bosses done",
+    es: "Jefes hechos",
+    ko: "완료한 보스",
+    zh: "已完成Boss",
+  },
+  "panel.pending": {
+    pt: "Faltam você fazer",
+    en: "Left for you",
+    es: "Te faltan",
+    ko: "남은 보스",
+    zh: "你还差",
+  },
+  "panel.kills": {
+    pt: "Kills registradas",
+    en: "Kills logged",
+    es: "Kills registradas",
+    ko: "기록된 킬",
+    zh: "已记录击杀",
+  },
+  "panel.server": {
+    pt: "Servidor / Fuso",
+    en: "Server / Timezone",
+    es: "Servidor / Zona",
+    ko: "서버 / 시간대",
+    zh: "服务器 / 时区",
+  },
+  "panel.serverTime": {
+    pt: "Hora do servidor",
+    en: "Server time",
+    es: "Hora del servidor",
+    ko: "서버 시간",
+    zh: "服务器时间",
+  },
+  "panel.next30": {
+    pt: "Próximos 30 min",
+    en: "Next 30 min",
+    es: "Próximos 30 min",
+    ko: "다음 30분",
+    zh: "接下来30分钟",
+  },
+  "panel.spawnsInWindow": {
+    pt: "spawn(s) nesta janela",
+    en: "spawn(s) in this window",
+    es: "spawn(s) en esta ventana",
+    ko: "이 구간의 스폰",
+    zh: "本时段刷新数",
+  },
+  "panel.nextWave": {
+    pt: "próxima leva em",
+    en: "next wave in",
+    es: "próxima ronda en",
+    ko: "다음 웨이브",
+    zh: "下一波",
+  },
+  "panel.noSchedule": {
+    pt: "Nenhum boss com horário cadastrado.",
+    en: "No boss with a schedule yet.",
+    es: "Ningún jefe con horario.",
+    ko: "일정이 등록된 보스가 없습니다.",
+    zh: "尚无已设置时间的Boss。",
+  },
+  "panel.searchPlaceholder": {
+    pt: "Buscar por boss, local, mundo...",
+    en: "Search boss, location, world...",
+    es: "Buscar jefe, lugar, mundo...",
+    ko: "보스, 장소, 월드 검색...",
+    zh: "搜索Boss、地点、世界…",
+  },
+  "panel.onlyPending": {
+    pt: "Só faltando",
+    en: "Only pending",
+    es: "Solo pendientes",
+    ko: "미완료만",
+    zh: "仅未完成",
+  },
+  "panel.all": { pt: "Todos", en: "All", es: "Todos", ko: "전체", zh: "全部" },
+  "panel.doneTag": { pt: "Feito", en: "Done", es: "Hecho", ko: "완료", zh: "已完成" },
+  "panel.pendingTag": {
+    pt: "Falta fazer",
+    en: "Pending",
+    es: "Pendiente",
+    ko: "미완료",
+    zh: "待完成",
+  },
+  "panel.nobody": {
+    pt: "Ninguém marcou ainda",
+    en: "Nobody marked yet",
+    es: "Nadie marcó aún",
+    ko: "아직 아무도 표시하지 않음",
+    zh: "还没有人标记",
+  },
+  "panel.members": {
+    pt: "membros fizeram",
+    en: "members did it",
+    es: "miembros lo hicieron",
+    ko: "명이 완료",
+    zh: "位成员完成",
+  },
+  "panel.viewWho": { pt: "Ver quem", en: "See who", es: "Ver quién", ko: "누구인지 보기", zh: "查看是谁" },
+  "panel.hide": { pt: "Ocultar", en: "Hide", es: "Ocultar", ko: "숨기기", zh: "隐藏" },
+  "panel.noFixed": {
+    pt: "Sem horários fixos definidos.",
+    en: "No fixed schedule defined.",
+    es: "Sin horarios fijos definidos.",
+    ko: "고정 일정이 없습니다.",
+    zh: "未设置固定时间。",
+  },
+  "panel.notFound": {
+    pt: "Nenhum boss encontrado com esse filtro.",
+    en: "No boss matches this filter.",
+    es: "Ningún jefe con ese filtro.",
+    ko: "이 필터에 맞는 보스가 없습니다.",
+    zh: "没有符合筛选的Boss。",
+  },
+  "panel.now": { pt: "agora", en: "now", es: "ahora", ko: "지금", zh: "现在" },
+  "admin.title": {
+    pt: "Painel Admin",
+    en: "Admin Panel",
+    es: "Panel Admin",
+    ko: "관리자 패널",
+    zh: "管理面板",
+  },
+  "admin.overview": {
+    pt: "Visão geral",
+    en: "Overview",
+    es: "Resumen",
+    ko: "개요",
+    zh: "概览",
+  },
+  "admin.look": { pt: "Aparência", en: "Appearance", es: "Apariencia", ko: "외형", zh: "外观" },
+  "admin.regions": { pt: "Fusos", en: "Timezones", es: "Zonas", ko: "시간대", zh: "时区" },
+  "admin.bosses": { pt: "Bosses", en: "Bosses", es: "Jefes", ko: "보스", zh: "Boss" },
+  "admin.roles": { pt: "Cargos", en: "Roles", es: "Cargos", ko: "역할", zh: "角色" },
+  "admin.data": { pt: "Dados", en: "Data", es: "Datos", ko: "데이터", zh: "数据" },
+  "common.back": { pt: "Voltar", en: "Back", es: "Volver", ko: "뒤로", zh: "返回" },
+};
+
+for (const [key, byLang] of Object.entries(EXTRA)) {
+  for (const l of Object.keys(DICTS) as Lang[]) DICTS[l][key] = byLang[l];
+}
+
 const STORAGE_KEY = "site-lang";
 
 type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (key: string) => string };
@@ -275,7 +493,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY) as Lang | null;
-    if (saved && DICTS[saved]) setLangState(saved);
+    if (saved && DICTS[saved]) {
+      setLangState(saved);
+      document.documentElement.lang = saved;
+    }
   }, []);
 
   const setLang = useCallback((l: Lang) => {
@@ -296,3 +517,4 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 export function useI18n() {
   return useContext(I18nContext);
 }
+
