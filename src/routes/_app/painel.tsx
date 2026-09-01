@@ -9,7 +9,6 @@ import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { useCustomRoles } from "@/hooks/use-custom-roles";
-import { useSiteSettings } from "@/hooks/use-site-settings";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import { useI18n } from "@/lib/i18n";
 
@@ -72,7 +71,6 @@ function PainelPage() {
   const { rolesOf } = useCustomRoles();
   const { region, setRegion, regions, tick } = useRegion();
   const { bosses } = useBosses(region);
-  const { settings } = useSiteSettings();
   const { t } = useI18n();
 
 
@@ -405,11 +403,11 @@ function PainelPage() {
                     <span className="chip">{boss.camada}</span>
                     {pending ? (
                       <span className="chip !text-destructive !border-destructive/60 inline-flex items-center gap-1">
-                        <AlertTriangle className="h-3 w-3" /> Falta fazer
+                        <AlertTriangle className="h-3 w-3" /> {t("panel.pendingTag")}
                       </span>
                     ) : (
                       <span className="chip !text-primary !border-primary/60 inline-flex items-center gap-1">
-                        <Check className="h-3 w-3" /> Feito
+                        <Check className="h-3 w-3" /> {t("panel.doneTag")}
                       </span>
                     )}
                   </div>
@@ -462,7 +460,7 @@ function PainelPage() {
                 </div>
               ) : (
                 <div className="text-xs text-muted-foreground italic">
-                  Sem horários fixos definidos.
+                  {t("panel.noFixed")}
                 </div>
               )}
 
@@ -471,15 +469,15 @@ function PainelPage() {
                   <span className="text-muted-foreground flex items-center gap-1.5">
                     <Users2 className="h-3.5 w-3.5" />
                     {doneByUser.size === 0
-                      ? "Ninguém marcou ainda"
-                      : `${doneByUser.size} ${doneByUser.size === 1 ? "membro fez" : "membros fizeram"}`}
+                      ? t("panel.nobody")
+                      : `${doneByUser.size} ${t("panel.members")}`}
                   </span>
                   {doneByUser.size > 0 && (
                     <button
                       onClick={() => setOpenBoss(open ? null : boss.key)}
                       className="text-primary font-semibold hover:underline"
                     >
-                      {open ? "Ocultar" : "Ver quem"}
+                      {open ? t("panel.hide") : t("panel.viewWho")}
                     </button>
                   )}
                 </div>
