@@ -6,7 +6,7 @@ import { useRoles, type AppRole } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { Avatar } from "@/components/Avatar";
 import { toast } from "sonner";
-import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser, Palette, Save, Upload, Tags } from "lucide-react";
+import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser, Palette, Save, Upload, Tags, LayoutDashboard, Globe2, Swords, Database, Sparkles, Users2 } from "lucide-react";
 import { useSiteSettings, DEFAULT_SETTINGS, type SiteSettings } from "@/hooks/use-site-settings";
 import { fileToAvatarDataUrl } from "@/lib/image";
 import { useCustomRoles, type CustomRole } from "@/hooks/use-custom-roles";
@@ -41,7 +41,28 @@ function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [clearing, setClearing] = useState(false);
   const [filter, setFilter] = useState("");
-  const [tab, setTab] = useState<"look" | "regions" | "bosses" | "roles" | "data">("look");
+  const [tab, setTab] = useState<
+    "overview" | "look" | "regions" | "bosses" | "roles" | "data"
+  >("overview");
+  const [stats, setStats] = useState({ kills: 0, invocations: 0, messages: 0, reactions: 0 });
+
+  useEffect(() => {
+    async function loadStats() {
+      const [k, i, m, r] = await Promise.all([
+        supabase.from("boss_kills").select("id", { count: "exact", head: true }),
+        supabase.from("boss_invocations").select("id", { count: "exact", head: true }),
+        supabase.from("chat_messages").select("id", { count: "exact", head: true }),
+        supabase.from("boss_reactions").select("id", { count: "exact", head: true }),
+      ]);
+      setStats({
+        kills: k.count ?? 0,
+        invocations: i.count ?? 0,
+        messages: m.count ?? 0,
+        reactions: r.count ?? 0,
+      });
+    }
+    loadStats();
+  }, []);
 
   useEffect(() => {
     if (!authLoading && rolesLoaded && user && !meIsAdmin) {
@@ -77,6 +98,52 @@ function AdminPage() {
     setClearing(false);
     if (error) return toast.error(error.message);
     toast.success("Todas as marcações foram removidas");
+  }
+
+  const ALL = "00000000-0000-0000-0000-000000000000";
+
+  async function clearInvocations() {
+    if (!confirm("ADMIN: Remover TODAS as invocações marcadas?")) return;
+    setClearing(true);
+    const { error } = await supabase.from("boss_invocations").delete().neq("id", ALL);
+    setClearing(false);
+    if (error) return toast.error(error.message);
+    toast.success("Invocações removidas");
+  }
+
+  async function clearReactions() {
+    if (!confirm("ADMIN: Remover TODAS as reações dos bosses?")) return;
+    setClearing(true);
+    const { error } = await supabase.from("boss_reactions").delete().neq("id", ALL);
+    setClearing(false);
+    if (error) return toast.error(error.message);
+    toast.success("Reações removidas");
+  }
+
+  async function exportKills() {
+    const { data, error } = await supabase
+      .from("boss_kills")
+      .select("boss_key,spawn_time,kill_date,user_id,created_at")
+      .order("created_at", { ascending: false });
+    if (error) return toast.error(error.message);
+    const names = new Map(profiles.map((p) => [p.id, p.nome]));
+    const rows = [
+      ["boss", "horario", "data", "jogador"],
+      ...(data ?? []).map((k) => [
+        k.boss_key,
+        k.spawn_time,
+        k.kill_date,
+        names.get(k.user_id) ?? k.user_id,
+      ]),
+    ];
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `boss-kills-${todayBR()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("CSV gerado");
   }
 
   async function addRole(uid: string, role: AppRole) {
@@ -722,5 +789,27 @@ function CustomRolesManager({ profiles }: { profiles: Profile[] }) {
         })}
       </div>
     </section>
+  );
+}
+
+function AdminStat({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: number;
+  icon: React.ReactNode;
+}) {
+  return (
+    <div className="panel flex items-center gap-3 p-4">
+      <div className="grid h-10 w-10 place-items-center rounded-md border border-primary/30 bg-primary/10 text-primary">
+        {icon}
+      </div>
+      <div>
+        <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
+        <div className="font-display text-xl gold-text">{value}</div>
+      </div>
+    </div>
   );
 }
