@@ -6,7 +6,7 @@ import { useRoles, type AppRole } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { Avatar } from "@/components/Avatar";
 import { toast } from "sonner";
-import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser, Palette, Save, Upload, Tags } from "lucide-react";
+import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser, Palette, Save, Upload, Tags, LayoutDashboard, Globe2, Swords, Database, Sparkles, Users2 } from "lucide-react";
 import { useSiteSettings, DEFAULT_SETTINGS, type SiteSettings } from "@/hooks/use-site-settings";
 import { fileToAvatarDataUrl } from "@/lib/image";
 import { useCustomRoles, type CustomRole } from "@/hooks/use-custom-roles";
@@ -41,7 +41,28 @@ function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [clearing, setClearing] = useState(false);
   const [filter, setFilter] = useState("");
-  const [tab, setTab] = useState<"look" | "regions" | "bosses" | "roles" | "data">("look");
+  const [tab, setTab] = useState<
+    "overview" | "look" | "regions" | "bosses" | "roles" | "data"
+  >("overview");
+  const [stats, setStats] = useState({ kills: 0, invocations: 0, messages: 0, reactions: 0 });
+
+  useEffect(() => {
+    async function loadStats() {
+      const [k, i, m, r] = await Promise.all([
+        supabase.from("boss_kills").select("id", { count: "exact", head: true }),
+        supabase.from("boss_invocations").select("id", { count: "exact", head: true }),
+        supabase.from("chat_messages").select("id", { count: "exact", head: true }),
+        supabase.from("boss_reactions").select("id", { count: "exact", head: true }),
+      ]);
+      setStats({
+        kills: k.count ?? 0,
+        invocations: i.count ?? 0,
+        messages: m.count ?? 0,
+        reactions: r.count ?? 0,
+      });
+    }
+    loadStats();
+  }, []);
 
   useEffect(() => {
     if (!authLoading && rolesLoaded && user && !meIsAdmin) {
@@ -79,6 +100,52 @@ function AdminPage() {
     toast.success("Todas as marcações foram removidas");
   }
 
+  const ALL = "00000000-0000-0000-0000-000000000000";
+
+  async function clearInvocations() {
+    if (!confirm("ADMIN: Remover TODAS as invocações marcadas?")) return;
+    setClearing(true);
+    const { error } = await supabase.from("boss_invocations").delete().neq("id", ALL);
+    setClearing(false);
+    if (error) return toast.error(error.message);
+    toast.success("Invocações removidas");
+  }
+
+  async function clearReactions() {
+    if (!confirm("ADMIN: Remover TODAS as reações dos bosses?")) return;
+    setClearing(true);
+    const { error } = await supabase.from("boss_reactions").delete().neq("id", ALL);
+    setClearing(false);
+    if (error) return toast.error(error.message);
+    toast.success("Reações removidas");
+  }
+
+  async function exportKills() {
+    const { data, error } = await supabase
+      .from("boss_kills")
+      .select("boss_key,spawn_time,kill_date,user_id,created_at")
+      .order("created_at", { ascending: false });
+    if (error) return toast.error(error.message);
+    const names = new Map(profiles.map((p) => [p.id, p.nome]));
+    const rows = [
+      ["boss", "horario", "data", "jogador"],
+      ...(data ?? []).map((k) => [
+        k.boss_key,
+        k.spawn_time,
+        k.kill_date,
+        names.get(k.user_id) ?? k.user_id,
+      ]),
+    ];
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `boss-kills-${todayBR()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("CSV gerado");
+  }
+
   async function addRole(uid: string, role: AppRole) {
     const { error } = await supabase.from("user_roles").insert({ user_id: uid, role });
     if (error) return toast.error(error.message);
@@ -107,43 +174,61 @@ function AdminPage() {
   const filtered = profiles.filter((p) => p.nome.toLowerCase().includes(filter.toLowerCase()));
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-6">
-      <div className="mb-6 flex items-center justify-between">
-        <Link
-          to="/painel"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" /> Voltar
-        </Link>
-        <div className="flex items-center gap-2 text-primary">
-          <ShieldAlert className="h-5 w-5" />
-          <h1 className="font-display text-xl gold-text">Painel Admin</h1>
+    <main className="mx-auto max-w-5xl px-4 py-6">
+      <section className="panel relative mb-5 overflow-hidden p-5">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-primary/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="grid h-11 w-11 place-items-center rounded-md border border-primary/40 bg-primary/10 text-primary">
+              <ShieldAlert className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="font-display text-2xl gold-text">Painel Admin</h1>
+              <p className="text-xs text-muted-foreground">
+                Personalize o site, ajuste horários, fusos e cargos.
+              </p>
+            </div>
+          </div>
+          <Link to="/painel" className="btn btn-sm btn-ghost">
+            <ArrowLeft className="h-4 w-4" /> Voltar ao painel
+          </Link>
         </div>
-      </div>
+      </section>
 
       <nav className="mb-6 flex flex-wrap gap-1 rounded-lg border border-border/60 bg-secondary/30 p-1">
         {(
           [
-            ["look", "Aparência"],
-            ["regions", "Fusos"],
-            ["bosses", "Bosses"],
-            ["roles", "Cargos"],
-            ["data", "Dados"],
+            ["overview", "Visão geral", LayoutDashboard],
+            ["look", "Aparência", Palette],
+            ["regions", "Fusos", Globe2],
+            ["bosses", "Bosses", Swords],
+            ["roles", "Cargos", Tags],
+            ["data", "Dados", Database],
           ] as const
-        ).map(([key, label]) => (
+        ).map(([key, label, Icon]) => (
           <button
             key={key}
             onClick={() => setTab(key)}
-            className={`flex-1 min-w-[92px] rounded-md px-3 py-2 text-xs font-bold uppercase tracking-wider transition ${
+            className={`flex flex-1 min-w-[104px] items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-bold uppercase tracking-wider transition ${
               tab === key
                 ? "bg-primary text-primary-foreground shadow-glow"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
+            <Icon className="h-3.5 w-3.5" />
             {label}
           </button>
         ))}
       </nav>
+
+      {tab === "overview" && (
+        <section className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <AdminStat label="Jogadores" value={profiles.length} icon={<Users2 className="h-5 w-5" />} />
+          <AdminStat label="Kills registradas" value={stats.kills} icon={<Swords className="h-5 w-5" />} />
+          <AdminStat label="Invocações" value={stats.invocations} icon={<Sparkles className="h-5 w-5" />} />
+          <AdminStat label="Mensagens no chat" value={stats.messages} icon={<Database className="h-5 w-5" />} />
+        </section>
+      )}
 
       {tab === "look" && (
         <>
@@ -159,32 +244,36 @@ function AdminPage() {
       {tab === "roles" && <CustomRolesManager profiles={profiles} />}
 
       {tab === "data" && (
-      <section className="panel p-4 mb-6">
-
-        <h2 className="font-semibold mb-1">Marcações de boss</h2>
-        <p className="text-xs text-muted-foreground mb-3">
-          Limpe as marcações de todos os jogadores de uma vez.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={clearAllToday}
-            disabled={clearing}
-            className="inline-flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm font-semibold text-destructive hover:bg-destructive/20 transition disabled:opacity-50"
-          >
-            <Eraser className="h-4 w-4" />
-            Limpar marcações de hoje
-          </button>
-          <button
-            onClick={clearAllEver}
-            disabled={clearing}
-            className="inline-flex items-center gap-2 rounded-md border border-destructive/60 bg-destructive/20 px-3 py-2 text-sm font-semibold text-destructive hover:bg-destructive/30 transition disabled:opacity-50"
-          >
-            <Trash2 className="h-4 w-4" />
-            Limpar TODAS (histórico)
-          </button>
-        </div>
-      </section>
+        <section className="panel p-4 mb-6">
+          <h2 className="font-semibold mb-1">Manutenção de dados</h2>
+          <p className="text-xs text-muted-foreground mb-3">
+            Limpe registros de todos os jogadores de uma vez ou exporte o histórico.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={clearAllToday} disabled={clearing} className="btn btn-danger">
+              <Eraser className="h-4 w-4" />
+              Limpar marcações de hoje
+            </button>
+            <button onClick={clearAllEver} disabled={clearing} className="btn btn-danger">
+              <Trash2 className="h-4 w-4" />
+              Limpar TODAS (histórico)
+            </button>
+            <button onClick={clearInvocations} disabled={clearing} className="btn btn-danger">
+              <Sparkles className="h-4 w-4" />
+              Limpar invocações
+            </button>
+            <button onClick={clearReactions} disabled={clearing} className="btn btn-danger">
+              <X className="h-4 w-4" />
+              Limpar reações
+            </button>
+            <button onClick={exportKills} className="btn">
+              <Database className="h-4 w-4" />
+              Exportar kills (CSV)
+            </button>
+          </div>
+        </section>
       )}
+
 
       {tab === "roles" && (
       <section className="panel p-4">
@@ -700,5 +789,27 @@ function CustomRolesManager({ profiles }: { profiles: Profile[] }) {
         })}
       </div>
     </section>
+  );
+}
+
+function AdminStat({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: number;
+  icon: React.ReactNode;
+}) {
+  return (
+    <div className="panel flex items-center gap-3 p-4">
+      <div className="grid h-10 w-10 place-items-center rounded-md border border-primary/30 bg-primary/10 text-primary">
+        {icon}
+      </div>
+      <div>
+        <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
+        <div className="font-display text-xl gold-text">{value}</div>
+      </div>
+    </div>
   );
 }

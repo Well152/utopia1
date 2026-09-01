@@ -9,10 +9,9 @@ import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { useCustomRoles } from "@/hooks/use-custom-roles";
-import { BossSocial } from "@/components/BossSocial";
-import { useBossSocial } from "@/hooks/use-boss-social";
-import { useSiteSettings } from "@/hooks/use-site-settings";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
+import { useI18n } from "@/lib/i18n";
+
 import {
   useRegion,
   formatMinutes24,
@@ -72,9 +71,7 @@ function PainelPage() {
   const { rolesOf } = useCustomRoles();
   const { region, setRegion, regions, tick } = useRegion();
   const { bosses } = useBosses(region);
-  const { settings } = useSiteSettings();
-  const { reactions, invocations, toggleReaction, toggleInvocation, removeInvocation } =
-    useBossSocial(region);
+  const { t } = useI18n();
 
 
   const [kills, setKills] = useState<Kill[]>([]);
@@ -231,24 +228,24 @@ function PainelPage() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-6">
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 mb-4">
-        <StatCard icon={<Skull className="h-5 w-5" />} label="Bosses no painel" value={bosses.length} />
+        <StatCard icon={<Skull className="h-5 w-5" />} label={t("panel.bosses")} value={bosses.length} />
         <StatCard
           icon={<Check className="h-5 w-5" />}
-          label="Bosses feitos"
+          label={t("panel.done")}
           value={`${uniqueBossesDone}/${bosses.length}`}
         />
         <StatCard
           icon={<AlertTriangle className="h-5 w-5" />}
-          label="Faltam você fazer"
+          label={t("panel.pending")}
           value={pendingCount}
         />
-        <StatCard icon={<Users2 className="h-5 w-5" />} label="Kills registradas" value={totalDone} />
+        <StatCard icon={<Users2 className="h-5 w-5" />} label={t("panel.kills")} value={totalDone} />
       </section>
 
       <div className="panel p-3 mb-5 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground">
-            <Globe2 className="h-4 w-4 text-primary" /> Servidor / Fuso
+            <Globe2 className="h-4 w-4 text-primary" /> {t("panel.server")}
           </span>
           <select
             value={region}
@@ -266,7 +263,7 @@ function PainelPage() {
           <Clock3 className="h-4 w-4 text-primary" />
           <div className="leading-none">
             <div className="text-[9px] uppercase tracking-widest text-muted-foreground">
-              Hora do servidor
+              {t("panel.serverTime")}
             </div>
             <div className="font-display text-lg text-primary tabular-nums">{formatClock(clock)}</div>
           </div>
@@ -277,18 +274,18 @@ function PainelPage() {
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <Clock3 className="h-4 w-4 text-primary" />
           <h2 className="font-display text-sm uppercase tracking-widest gold-text">
-            Próximos 30 min ({region})
+            {t("panel.next30")} ({region})
           </h2>
           <span className="chip !text-[10px]">
             {nextWindowMin <= 30
-              ? `${upcomingSpawns.length} spawn(s) nesta janela`
-              : `próxima leva em ${formatCountdown(nextWindowMin)}`}
+              ? `${upcomingSpawns.length} ${t("panel.spawnsInWindow")}`
+              : `${t("panel.nextWave")} ${formatCountdown(nextWindowMin)}`}
           </span>
         </div>
 
         {upcomingSpawns.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">
-            Nenhum boss com horário cadastrado.
+            {t("panel.noSchedule")}
           </p>
         ) : (
 
@@ -309,7 +306,7 @@ function PainelPage() {
                       u.inMin <= 15 ? "text-primary" : "text-muted-foreground"
                     }`}
                   >
-                    {u.inMin === 0 ? "agora" : formatCountdown(u.inMin)}
+                    {u.inMin === 0 ? t("panel.now") : formatCountdown(u.inMin)}
                   </span>
                 </div>
                 <div className="font-semibold text-sm truncate">{u.boss.nome}</div>
@@ -330,7 +327,7 @@ function PainelPage() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por boss, local, mundo..."
+            placeholder={t("panel.searchPlaceholder")}
             className="w-full rounded-md border border-border bg-input pl-9 pr-3 py-2 text-sm outline-none focus:border-primary"
           />
         </div>
@@ -343,7 +340,7 @@ function PainelPage() {
             }`}
             title="Mostrar só os bosses que você ainda não fez"
           >
-            Só faltando ({pendingCount})
+            {t("panel.onlyPending")} ({pendingCount})
           </button>
           <button
             onClick={() => setWorld("todos")}
@@ -351,7 +348,7 @@ function PainelPage() {
               world === "todos" ? "!text-primary !border-primary" : ""
             }`}
           >
-            Todos
+            {t("panel.all")}
           </button>
           {worlds.map((w) => (
             <button
@@ -406,11 +403,11 @@ function PainelPage() {
                     <span className="chip">{boss.camada}</span>
                     {pending ? (
                       <span className="chip !text-destructive !border-destructive/60 inline-flex items-center gap-1">
-                        <AlertTriangle className="h-3 w-3" /> Falta fazer
+                        <AlertTriangle className="h-3 w-3" /> {t("panel.pendingTag")}
                       </span>
                     ) : (
                       <span className="chip !text-primary !border-primary/60 inline-flex items-center gap-1">
-                        <Check className="h-3 w-3" /> Feito
+                        <Check className="h-3 w-3" /> {t("panel.doneTag")}
                       </span>
                     )}
                   </div>
@@ -463,7 +460,7 @@ function PainelPage() {
                 </div>
               ) : (
                 <div className="text-xs text-muted-foreground italic">
-                  Sem horários fixos definidos.
+                  {t("panel.noFixed")}
                 </div>
               )}
 
@@ -472,15 +469,15 @@ function PainelPage() {
                   <span className="text-muted-foreground flex items-center gap-1.5">
                     <Users2 className="h-3.5 w-3.5" />
                     {doneByUser.size === 0
-                      ? "Ninguém marcou ainda"
-                      : `${doneByUser.size} ${doneByUser.size === 1 ? "membro fez" : "membros fizeram"}`}
+                      ? t("panel.nobody")
+                      : `${doneByUser.size} ${t("panel.members")}`}
                   </span>
                   {doneByUser.size > 0 && (
                     <button
                       onClick={() => setOpenBoss(open ? null : boss.key)}
                       className="text-primary font-semibold hover:underline"
                     >
-                      {open ? "Ocultar" : "Ver quem"}
+                      {open ? t("panel.hide") : t("panel.viewWho")}
                     </button>
                   )}
                 </div>
@@ -533,26 +530,13 @@ function PainelPage() {
                   </ul>
                 )}
 
-                {settings.show_invocations && (
-                  <BossSocial
-                    bossKey={boss.key}
-                    meId={user?.id}
-                    isAdmin={meIsAdmin}
-                    reactions={reactions.filter((r) => r.boss_key === boss.key)}
-                    invocations={invocations.filter((i) => i.boss_key === boss.key)}
-                    profiles={profiles}
-                    onToggleReaction={toggleReaction}
-                    onToggleInvocation={toggleInvocation}
-                    onRemoveInvocation={removeInvocation}
-                  />
-                )}
               </footer>
             </article>
           );
         })}
         {filtered.length === 0 && (
           <div className="col-span-full panel p-10 text-center text-muted-foreground">
-            Nenhum boss encontrado com esse filtro.
+            {t("panel.notFound")}
           </div>
         )}
       </section>
