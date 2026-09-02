@@ -1,23 +1,60 @@
 import { createServerFn } from "@tanstack/react-start";
-import { fetchMir4Characters } from "./mir4.server";
+import { fetchProfile, searchPlayers } from "./mir4.server";
 
 export type Mir4Char = {
-  rank: number;
   name: string;
+  power: number;
+  className: string;
+  classIcon: string | null;
+  mode: "active" | "old";
+};
+
+export type Mir4PowerPoint = { power: number; at: number };
+
+export type Mir4Log = {
+  at: number;
+  clanFrom: string | null;
+  clanTo: string | null;
+  serverFrom: string | null;
+  serverTo: string | null;
+  regionFrom: string | null;
+  regionTo: string | null;
+};
+
+export type Mir4Profile = {
+  name: string;
+  className: string;
+  classIcon: string | null;
+  rank: number | null;
+  prevRank: number | null;
+  power: number;
   clan: string | null;
   server: string | null;
-  power: number;
-  classIcon: string | null;
-  className: string;
+  region: string | null;
+  powerHistory: Mir4PowerPoint[];
+  logs: Mir4Log[];
 };
-/** Busca personagem por nick no ranking oficial do Mir4 (todos os servidores, busca exata). */
+
+function cleanNick(value: unknown) {
+  const nick = String(value ?? "").trim();
+  if (nick.length < 2 || nick.length > 40) throw new Error("Nick inválido");
+  return nick;
+}
+
+/** Busca por nicks atuais e por nicks antigos (personagens renomeados). */
 export const searchMir4Character = createServerFn({ method: "POST" })
-  .inputValidator((data: { nick: string }) => {
-    const nick = String(data?.nick ?? "").trim();
-    if (nick.length < 2 || nick.length > 40) throw new Error("Nick inválido");
-    return { nick };
-  })
-  .handler(async ({ data }): Promise<{ results: Mir4Char[] }> => {
-    return { results: await fetchMir4Characters(data.nick) };
+  .inputValidator((data: { nick: string }) => ({ nick: cleanNick(data?.nick) }))
+  .handler(async ({ data }): Promise<{ active: Mir4Char[]; old: Mir4Char[] }> => {
+    const [active, old] = await Promise.all([
+      searchPlayers(data.nick, "active").catch(() => []),
+      searchPlayers(data.nick, "old").catch(() => []),
+    ]);
+    return { active, old };
   });
 
+/** Perfil + histórico (poder, clãs e transferências de servidor). */
+export const getMir4Profile = createServerFn({ method: "POST" })
+  .inputValidator((data: { nick: string }) => ({ nick: cleanNick(data?.nick) }))
+  .handler(async ({ data }): Promise<{ profile: Mir4Profile | null }> => {
+    return { profile: await fetchProfile(data.nick) };
+  });
