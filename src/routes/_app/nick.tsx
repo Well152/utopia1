@@ -355,6 +355,53 @@ function NickPage() {
             </section>
           )}
 
+          {(clanHistory.length > 0 || serverHistory.length > 0) && (
+            <section className="panel mt-5 p-5">
+              <h2 className="mb-1 flex items-center gap-2 font-semibold">
+                <Users2 className="h-4 w-4 text-primary" /> Clãs por onde já passou
+              </h2>
+              <p className="mb-3 text-xs text-muted-foreground">
+                {clanHistory.length} clã(s) identificado(s) no histórico deste nick.
+              </p>
+              <div className="mb-4 flex flex-wrap gap-1.5">
+                {clanHistory.length === 0 && (
+                  <span className="text-xs text-muted-foreground">Nenhum clã registrado.</span>
+                )}
+                {clanHistory.map((c) => (
+                  <span
+                    key={c.name}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold ${
+                      c.current
+                        ? "border-primary/50 bg-primary/10 text-primary"
+                        : "border-border bg-secondary/40 text-muted-foreground"
+                    }`}
+                  >
+                    <Users2 className="h-3 w-3" /> {c.name}
+                    {c.current && <span className="text-[9px] uppercase">atual</span>}
+                  </span>
+                ))}
+              </div>
+              <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                <Server className="h-3.5 w-3.5 text-primary" /> Servidores
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {serverHistory.map((sv) => (
+                  <span
+                    key={sv}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold ${
+                      sv === profile.server
+                        ? "border-primary/50 bg-primary/10 text-primary"
+                        : "border-border bg-secondary/40 text-muted-foreground"
+                    }`}
+                  >
+                    {sv}
+                    {sv === profile.server && <span className="text-[9px] uppercase">atual</span>}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="panel mt-5 p-5">
             <h2 className="mb-1 flex items-center gap-2 font-semibold">
               <History className="h-4 w-4 text-primary" /> Histórico de servidor e clã
