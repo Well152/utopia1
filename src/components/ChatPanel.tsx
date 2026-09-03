@@ -4,11 +4,13 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   ArrowLeft,
   Circle,
+  Clock,
   Languages,
   Loader2,
   MessageCircle,
   MessagesSquare,
   Send,
+  UserX,
   Users2,
   X,
 } from "lucide-react";
@@ -28,6 +30,7 @@ type Profile = {
   avatar_url: string | null;
   classe: string | null;
   bio: string | null;
+  last_seen_at: string | null;
 };
 type Msg = { id: string; user_id: string; content: string; created_at: string };
 type Dm = {
@@ -39,6 +42,19 @@ type Dm = {
   created_at: string;
 };
 
+function lastSeenLabel(iso: string | null) {
+  if (!iso) return "nunca entrou";
+  const diff = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(diff / 60000);
+  if (min < 2) return "agora mesmo";
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h}h`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `há ${d}d`;
+  return new Date(iso).toLocaleDateString("pt-BR");
+}
+
 export function ChatPanel() {
   const { user } = useAuth();
   const { topRole } = useRoles();
@@ -47,7 +63,7 @@ export function ChatPanel() {
   const translate = useServerFn(translateMessage);
 
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"chat" | "online" | "dms">("chat");
+  const [tab, setTab] = useState<"chat" | "online" | "offline" | "dms">("chat");
   const [online, setOnline] = useState<string[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -64,7 +80,7 @@ export function ChatPanel() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const { data } = await supabase.from("profiles").select("id,nome,avatar_url,classe,bio");
+      const { data } = await supabase.from("profiles").select("id,nome,avatar_url,classe,bio,last_seen_at");
       if (!active || !data) return;
       const map: Record<string, Profile> = {};
       for (const p of data as Profile[]) map[p.id] = p;
@@ -93,6 +109,21 @@ export function ChatPanel() {
     return () => {
       supabase.removeChannel(ch);
     };
+  }, [user]);
+
+  // heartbeat: registra última vez visto
+  useEffect(() => {
+    if (!user) return;
+    const ping = () => {
+      supabase
+        .from("profiles")
+        .update({ last_seen_at: new Date().toISOString() })
+        .eq("id", user.id)
+        .then(() => undefined);
+    };
+    ping();
+    const id = window.setInterval(ping, 60_000);
+    return () => window.clearInterval(id);
   }, [user]);
 
   // global messages
@@ -158,11 +189,25 @@ export function ChatPanel() {
       online
         .map(
           (id) =>
-            profiles[id] ?? { id, nome: "Jogador", avatar_url: null, classe: null, bio: null },
+            profiles[id] ?? {
+              id,
+              nome: "Jogador",
+              avatar_url: null,
+              classe: null,
+              bio: null,
+              last_seen_at: null,
+            },
         )
         .sort((a, b) => a.nome.localeCompare(b.nome)),
     [online, profiles],
   );
+
+  const offlineProfiles = useMemo(() => {
+    const set = new Set(online);
+    return Object.values(profiles)
+      .filter((p) => !set.has(p.id))
+      .sort((a, b) => (a.last_seen_at ?? "") < (b.last_seen_at ?? "") ? 1 : -1);
+  }, [profiles, online]);
 
   const threads = useMemo(() => {
     if (!user) return [] as { id: string; last: Dm; unread: number }[];
@@ -343,6 +388,7 @@ export function ChatPanel() {
               [
                 ["chat", "Global", MessageCircle],
                 ["online", `Online (${online.length})`, Users2],
+                ["offline", `Offline (${offlineProfiles.length})`, UserX],
                 ["dms", "Privado", MessagesSquare],
               ] as const
             ).map(([key, label, Icon]) => (
@@ -352,7 +398,7 @@ export function ChatPanel() {
                   setTab(key);
                   if (key !== "dms") setDmWith(null);
                 }}
-                className={`relative flex flex-1 items-center justify-center gap-1.5 py-3 text-xs font-semibold transition ${
+                className={`relative flex flex-1 items-center justify-center gap-1 py-3 text-[11px] font-semibold transition ${
                   tab === key ? "border-b-2 border-primary text-primary" : "text-muted-foreground"
                 }`}
               >
@@ -441,6 +487,53 @@ export function ChatPanel() {
                       {p.id === user?.id && (
                         <span className="text-[10px] text-muted-foreground">(você)</span>
                       )}
+                    </button>
+                    {p.id !== user?.id && (
+                      <button
+                        onClick={() => {
+                          setTab("dms");
+                          setDmWith(p.id);
+                        }}
+                        className="rounded-md border border-border px-2 py-1 text-[10px] font-bold hover:border-primary/60 hover:text-primary"
+                      >
+                        DM
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : tab === "offline" ? (
+            <div className="flex-1 overflow-y-auto p-2">
+              {offlineProfiles.length === 0 && (
+                <p className="py-8 text-center text-xs italic text-muted-foreground">
+                  Todos estão online agora.
+                </p>
+              )}
+              <ul className="space-y-1">
+                {offlineProfiles.map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-secondary/60"
+                  >
+                    <button onClick={() => setViewProfile(p.id)} className="relative opacity-70">
+                      <Avatar url={p.avatar_url} nome={p.nome} className="h-8 w-8" />
+                      <Circle className="absolute -bottom-0.5 -right-0.5 h-3 w-3 fill-muted-foreground text-muted-foreground" />
+                    </button>
+                    <button
+                      onClick={() => setViewProfile(p.id)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <span className="flex items-center gap-1.5 text-sm font-semibold">
+                        <span className="truncate">{p.nome}</span>
+                        <RoleBadge role={topRole(p.id)} />
+                        {rolesOf(p.id).map((cr) => (
+                          <CustomRoleBadge key={cr.id} role={cr} />
+                        ))}
+                      </span>
+                      <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                        <Clock className="h-3 w-3" /> visto {lastSeenLabel(p.last_seen_at)}
+                      </span>
                     </button>
                     {p.id !== user?.id && (
                       <button

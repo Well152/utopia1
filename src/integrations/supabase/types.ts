@@ -241,6 +241,7 @@ export type Database = {
           created_at: string
           id: string
           lang: string
+          last_seen_at: string | null
           nome: string
           updated_at: string
         }
@@ -251,6 +252,7 @@ export type Database = {
           created_at?: string
           id: string
           lang?: string
+          last_seen_at?: string | null
           nome?: string
           updated_at?: string
         }
@@ -261,6 +263,7 @@ export type Database = {
           created_at?: string
           id?: string
           lang?: string
+          last_seen_at?: string | null
           nome?: string
           updated_at?: string
         }

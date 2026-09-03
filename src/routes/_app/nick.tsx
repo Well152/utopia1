@@ -162,6 +162,30 @@ function NickPage() {
   const clanChanges = (profile?.logs ?? []).filter(
     (l) => (l.clanFrom || l.clanTo) && l.clanFrom !== l.clanTo,
   );
+  /** Todos os clãs pelos quais o nick já passou (histórico + clã atual). */
+  const clanHistory = (() => {
+    if (!profile) return [] as { name: string; current: boolean }[];
+    const seen = new Map<string, boolean>();
+    for (const l of profile.logs) {
+      for (const c of [l.clanFrom, l.clanTo]) {
+        const name = (c ?? "").trim();
+        if (name && !seen.has(name)) seen.set(name, false);
+      }
+    }
+    const current = (profile.clan ?? "").trim();
+    if (current) seen.set(current, true);
+    return [...seen.entries()].map(([name, isCurrent]) => ({ name, current: isCurrent }));
+  })();
+  /** Todos os servidores pelos quais o nick já passou. */
+  const serverHistory = (() => {
+    if (!profile) return [] as string[];
+    const set = new Set<string>();
+    for (const l of profile.logs) {
+      for (const s of [l.serverFrom, l.serverTo]) if (s) set.add(s);
+    }
+    if (profile.server) set.add(profile.server);
+    return [...set];
+  })();
   const powerDelta =
     profile && profile.powerHistory.length > 1
       ? profile.power - profile.powerHistory[0].power
@@ -325,6 +349,53 @@ function NickPage() {
                     title={fmtDate(p.at)}
                   >
                     {fmt(p.power)}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {(clanHistory.length > 0 || serverHistory.length > 0) && (
+            <section className="panel mt-5 p-5">
+              <h2 className="mb-1 flex items-center gap-2 font-semibold">
+                <Users2 className="h-4 w-4 text-primary" /> Clãs por onde já passou
+              </h2>
+              <p className="mb-3 text-xs text-muted-foreground">
+                {clanHistory.length} clã(s) identificado(s) no histórico deste nick.
+              </p>
+              <div className="mb-4 flex flex-wrap gap-1.5">
+                {clanHistory.length === 0 && (
+                  <span className="text-xs text-muted-foreground">Nenhum clã registrado.</span>
+                )}
+                {clanHistory.map((c) => (
+                  <span
+                    key={c.name}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold ${
+                      c.current
+                        ? "border-primary/50 bg-primary/10 text-primary"
+                        : "border-border bg-secondary/40 text-muted-foreground"
+                    }`}
+                  >
+                    <Users2 className="h-3 w-3" /> {c.name}
+                    {c.current && <span className="text-[9px] uppercase">atual</span>}
+                  </span>
+                ))}
+              </div>
+              <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                <Server className="h-3.5 w-3.5 text-primary" /> Servidores
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {serverHistory.map((sv) => (
+                  <span
+                    key={sv}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold ${
+                      sv === profile.server
+                        ? "border-primary/50 bg-primary/10 text-primary"
+                        : "border-border bg-secondary/40 text-muted-foreground"
+                    }`}
+                  >
+                    {sv}
+                    {sv === profile.server && <span className="text-[9px] uppercase">atual</span>}
                   </span>
                 ))}
               </div>
