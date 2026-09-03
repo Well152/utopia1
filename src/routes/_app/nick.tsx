@@ -162,6 +162,30 @@ function NickPage() {
   const clanChanges = (profile?.logs ?? []).filter(
     (l) => (l.clanFrom || l.clanTo) && l.clanFrom !== l.clanTo,
   );
+  /** Todos os clãs pelos quais o nick já passou (histórico + clã atual). */
+  const clanHistory = (() => {
+    if (!profile) return [] as { name: string; current: boolean }[];
+    const seen = new Map<string, boolean>();
+    for (const l of profile.logs) {
+      for (const c of [l.clanFrom, l.clanTo]) {
+        const name = (c ?? "").trim();
+        if (name && !seen.has(name)) seen.set(name, false);
+      }
+    }
+    const current = (profile.clan ?? "").trim();
+    if (current) seen.set(current, true);
+    return [...seen.entries()].map(([name, isCurrent]) => ({ name, current: isCurrent }));
+  })();
+  /** Todos os servidores pelos quais o nick já passou. */
+  const serverHistory = (() => {
+    if (!profile) return [] as string[];
+    const set = new Set<string>();
+    for (const l of profile.logs) {
+      for (const s of [l.serverFrom, l.serverTo]) if (s) set.add(s);
+    }
+    if (profile.server) set.add(profile.server);
+    return [...set];
+  })();
   const powerDelta =
     profile && profile.powerHistory.length > 1
       ? profile.power - profile.powerHistory[0].power
