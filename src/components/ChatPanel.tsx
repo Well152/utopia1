@@ -9,6 +9,7 @@ import {
   MessageCircle,
   MessagesSquare,
   Send,
+  UserX,
   Users2,
   X,
 } from "lucide-react";
@@ -28,6 +29,7 @@ type Profile = {
   avatar_url: string | null;
   classe: string | null;
   bio: string | null;
+  last_seen_at: string | null;
 };
 type Msg = { id: string; user_id: string; content: string; created_at: string };
 type Dm = {
@@ -47,7 +49,7 @@ export function ChatPanel() {
   const translate = useServerFn(translateMessage);
 
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"chat" | "online" | "dms">("chat");
+  const [tab, setTab] = useState<"chat" | "online" | "offline" | "dms">("chat");
   const [online, setOnline] = useState<string[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -64,7 +66,7 @@ export function ChatPanel() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const { data } = await supabase.from("profiles").select("id,nome,avatar_url,classe,bio");
+      const { data } = await supabase.from("profiles").select("id,nome,avatar_url,classe,bio,last_seen_at");
       if (!active || !data) return;
       const map: Record<string, Profile> = {};
       for (const p of data as Profile[]) map[p.id] = p;
@@ -93,6 +95,21 @@ export function ChatPanel() {
     return () => {
       supabase.removeChannel(ch);
     };
+  }, [user]);
+
+  // heartbeat: registra última vez visto
+  useEffect(() => {
+    if (!user) return;
+    const ping = () => {
+      supabase
+        .from("profiles")
+        .update({ last_seen_at: new Date().toISOString() })
+        .eq("id", user.id)
+        .then(() => undefined);
+    };
+    ping();
+    const id = window.setInterval(ping, 60_000);
+    return () => window.clearInterval(id);
   }, [user]);
 
   // global messages
@@ -163,6 +180,13 @@ export function ChatPanel() {
         .sort((a, b) => a.nome.localeCompare(b.nome)),
     [online, profiles],
   );
+
+  const offlineProfiles = useMemo(() => {
+    const set = new Set(online);
+    return Object.values(profiles)
+      .filter((p) => !set.has(p.id))
+      .sort((a, b) => (a.last_seen_at ?? "") < (b.last_seen_at ?? "") ? 1 : -1);
+  }, [profiles, online]);
 
   const threads = useMemo(() => {
     if (!user) return [] as { id: string; last: Dm; unread: number }[];
@@ -343,6 +367,7 @@ export function ChatPanel() {
               [
                 ["chat", "Global", MessageCircle],
                 ["online", `Online (${online.length})`, Users2],
+                ["offline", `Offline (${offlineProfiles.length})`, UserX],
                 ["dms", "Privado", MessagesSquare],
               ] as const
             ).map(([key, label, Icon]) => (
@@ -352,7 +377,7 @@ export function ChatPanel() {
                   setTab(key);
                   if (key !== "dms") setDmWith(null);
                 }}
-                className={`relative flex flex-1 items-center justify-center gap-1.5 py-3 text-xs font-semibold transition ${
+                className={`relative flex flex-1 items-center justify-center gap-1 py-3 text-[11px] font-semibold transition ${
                   tab === key ? "border-b-2 border-primary text-primary" : "text-muted-foreground"
                 }`}
               >
