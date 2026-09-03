@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import {
   ArrowLeft,
   Circle,
+  Clock,
   Languages,
   Loader2,
   MessageCircle,
@@ -40,6 +41,19 @@ type Dm = {
   read_at: string | null;
   created_at: string;
 };
+
+function lastSeenLabel(iso: string | null) {
+  if (!iso) return "nunca entrou";
+  const diff = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(diff / 60000);
+  if (min < 2) return "agora mesmo";
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h}h`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `há ${d}d`;
+  return new Date(iso).toLocaleDateString("pt-BR");
+}
 
 export function ChatPanel() {
   const { user } = useAuth();
@@ -175,7 +189,14 @@ export function ChatPanel() {
       online
         .map(
           (id) =>
-            profiles[id] ?? { id, nome: "Jogador", avatar_url: null, classe: null, bio: null },
+            profiles[id] ?? {
+              id,
+              nome: "Jogador",
+              avatar_url: null,
+              classe: null,
+              bio: null,
+              last_seen_at: null,
+            },
         )
         .sort((a, b) => a.nome.localeCompare(b.nome)),
     [online, profiles],
@@ -466,6 +487,53 @@ export function ChatPanel() {
                       {p.id === user?.id && (
                         <span className="text-[10px] text-muted-foreground">(você)</span>
                       )}
+                    </button>
+                    {p.id !== user?.id && (
+                      <button
+                        onClick={() => {
+                          setTab("dms");
+                          setDmWith(p.id);
+                        }}
+                        className="rounded-md border border-border px-2 py-1 text-[10px] font-bold hover:border-primary/60 hover:text-primary"
+                      >
+                        DM
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : tab === "offline" ? (
+            <div className="flex-1 overflow-y-auto p-2">
+              {offlineProfiles.length === 0 && (
+                <p className="py-8 text-center text-xs italic text-muted-foreground">
+                  Todos estão online agora.
+                </p>
+              )}
+              <ul className="space-y-1">
+                {offlineProfiles.map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-secondary/60"
+                  >
+                    <button onClick={() => setViewProfile(p.id)} className="relative opacity-70">
+                      <Avatar url={p.avatar_url} nome={p.nome} className="h-8 w-8" />
+                      <Circle className="absolute -bottom-0.5 -right-0.5 h-3 w-3 fill-muted-foreground text-muted-foreground" />
+                    </button>
+                    <button
+                      onClick={() => setViewProfile(p.id)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <span className="flex items-center gap-1.5 text-sm font-semibold">
+                        <span className="truncate">{p.nome}</span>
+                        <RoleBadge role={topRole(p.id)} />
+                        {rolesOf(p.id).map((cr) => (
+                          <CustomRoleBadge key={cr.id} role={cr} />
+                        ))}
+                      </span>
+                      <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                        <Clock className="h-3 w-3" /> visto {lastSeenLabel(p.last_seen_at)}
+                      </span>
                     </button>
                     {p.id !== user?.id && (
                       <button
