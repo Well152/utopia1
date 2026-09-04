@@ -5,11 +5,15 @@ import {
   ArrowLeft,
   Circle,
   Clock,
+  Hash,
   Languages,
   Loader2,
   MessageCircle,
   MessagesSquare,
+  Paperclip,
+  Search,
   Send,
+  Smile,
   UserX,
   Users2,
   X,
@@ -23,6 +27,7 @@ import { useCustomRoles } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import { translateMessage } from "@/lib/translate.functions";
 import { useI18n } from "@/lib/i18n";
+import { ChatAttachment } from "@/components/ChatAttachment";
 
 type Profile = {
   id: string;
@@ -32,15 +37,25 @@ type Profile = {
   bio: string | null;
   last_seen_at: string | null;
 };
-type Msg = { id: string; user_id: string; content: string; created_at: string };
+type Attachment = {
+  attachment_path: string | null;
+  attachment_name: string | null;
+  attachment_type: string | null;
+  attachment_size: number | null;
+};
+type Msg = { id: string; user_id: string; content: string | null; created_at: string } & Attachment;
 type Dm = {
   id: string;
   sender_id: string;
   recipient_id: string;
-  content: string;
+  content: string | null;
   read_at: string | null;
   created_at: string;
-};
+} & Attachment;
+
+const EMOJIS = [
+  "😀","😂","😍","😎","🥳","😭","😡","👍","👎","🙏","👏","🔥","💀","🎉","⚔️","🛡️","🏆","💎","💰","🐉","👑","❤️","✨","⏰",
+];
 
 function lastSeenLabel(iso: string | null) {
   if (!iso) return "nunca entrou";
@@ -53,6 +68,16 @@ function lastSeenLabel(iso: string | null) {
   const d = Math.floor(h / 24);
   if (d < 30) return `há ${d}d`;
   return new Date(iso).toLocaleDateString("pt-BR");
+}
+
+function dayLabel(iso: string) {
+  const d = new Date(iso);
+  const today = new Date();
+  const yest = new Date(today.getTime() - 86400000);
+  const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  if (same(d, today)) return "Hoje";
+  if (same(d, yest)) return "Ontem";
+  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long" });
 }
 
 export function ChatPanel() {
@@ -74,13 +99,30 @@ export function ChatPanel() {
   const [unread, setUnread] = useState(0);
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [translating, setTranslating] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [typing, setTyping] = useState<Record<string, number>>({});
+  const [now, setNow] = useState(() => Date.now());
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const typingChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const lastTypingSent = useRef(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 2000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // profiles
   useEffect(() => {
     let active = true;
     async function load() {
-      const { data } = await supabase.from("profiles").select("id,nome,avatar_url,classe,bio,last_seen_at");
+      const { data } = await supabase
+        .from("profiles")
+        .select("id,nome,avatar_url,classe,bio,last_seen_at");
       if (!active || !data) return;
       const map: Record<string, Profile> = {};
       for (const p of data as Profile[]) map[p.id] = p;
@@ -97,21 +139,29 @@ export function ChatPanel() {
     };
   }, []);
 
-  // presence
+  // presence + typing
   useEffect(() => {
     if (!user) return;
     const ch = supabase.channel("presence-guild", { config: { presence: { key: user.id } } });
     ch.on("presence", { event: "sync" }, () => {
       setOnline(Object.keys(ch.presenceState()));
-    }).subscribe(async (status) => {
-      if (status === "SUBSCRIBED") await ch.track({ online_at: new Date().toISOString() });
-    });
+    })
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        const id = (payload as { id?: string }).id;
+        if (!id || id === user.id) return;
+        setTyping((t) => ({ ...t, [id]: Date.now() }));
+      })
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") await ch.track({ online_at: new Date().toISOString() });
+      });
+    typingChannel.current = ch;
     return () => {
+      typingChannel.current = null;
       supabase.removeChannel(ch);
     };
   }, [user]);
 
-  // heartbeat: registra última vez visto
+  // heartbeat
   useEffect(() => {
     if (!user) return;
     const ping = () => {
@@ -180,7 +230,7 @@ export function ChatPanel() {
     if (!open) return;
     if (tab === "chat") setUnread(0);
     requestAnimationFrame(() => {
-      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
     });
   }, [open, tab, messages, dms, dmWith]);
 
@@ -198,16 +248,18 @@ export function ChatPanel() {
               last_seen_at: null,
             },
         )
+        .filter((p) => p.nome.toLowerCase().includes(search.toLowerCase()))
         .sort((a, b) => a.nome.localeCompare(b.nome)),
-    [online, profiles],
+    [online, profiles, search],
   );
 
   const offlineProfiles = useMemo(() => {
     const set = new Set(online);
     return Object.values(profiles)
       .filter((p) => !set.has(p.id))
-      .sort((a, b) => (a.last_seen_at ?? "") < (b.last_seen_at ?? "") ? 1 : -1);
-  }, [profiles, online]);
+      .filter((p) => p.nome.toLowerCase().includes(search.toLowerCase()))
+      .sort((a, b) => ((a.last_seen_at ?? "") < (b.last_seen_at ?? "") ? 1 : -1));
+  }, [profiles, online, search]);
 
   const threads = useMemo(() => {
     if (!user) return [] as { id: string; last: Dm; unread: number }[];
@@ -248,19 +300,69 @@ export function ChatPanel() {
       .then(() => loadDms());
   }, [dmWith, thread, user, loadDms]);
 
+  const typingNames = useMemo(() => {
+    return Object.entries(typing)
+      .filter(([id, ts]) => now - ts < 4000 && (tab !== "dms" || id === dmWith))
+      .map(([id]) => profiles[id]?.nome ?? "Alguém");
+  }, [typing, now, profiles, tab, dmWith]);
+
+  function notifyTyping() {
+    const ch = typingChannel.current;
+    if (!ch || !user) return;
+    if (Date.now() - lastTypingSent.current < 1500) return;
+    lastTypingSent.current = Date.now();
+    ch.send({ type: "broadcast", event: "typing", payload: { id: user.id } });
+  }
+
+  async function uploadFile(f: File): Promise<Attachment | null> {
+    if (!user) return null;
+    if (f.size > 15 * 1024 * 1024) {
+      toast.error("Arquivo maior que 15 MB");
+      return null;
+    }
+    const clean = f.name.replace(/[^\w.\-]+/g, "_");
+    const path = `${user.id}/${Date.now()}-${clean}`;
+    const { error } = await supabase.storage.from("chat-uploads").upload(path, f, {
+      contentType: f.type || "application/octet-stream",
+      upsert: false,
+    });
+    if (error) {
+      toast.error(error.message);
+      return null;
+    }
+    return {
+      attachment_path: path,
+      attachment_name: f.name,
+      attachment_type: f.type || null,
+      attachment_size: f.size,
+    };
+  }
+
   async function send() {
     const content = input.trim();
-    if (!content || !user) return;
-    setInput("");
-    const { error } =
-      tab === "dms" && dmWith
-        ? await supabase
-            .from("direct_messages")
-            .insert({ sender_id: user.id, recipient_id: dmWith, content })
-        : await supabase.from("chat_messages").insert({ user_id: user.id, content });
-    if (error) {
-      setInput(content);
-      toast.error(error.message);
+    if ((!content && !file) || !user) return;
+    setUploading(true);
+    try {
+      let att: Attachment | null = null;
+      if (file) {
+        att = await uploadFile(file);
+        if (!att) return;
+      }
+      setInput("");
+      setFile(null);
+      const payloadBase = { content: content || null, ...(att ?? {}) };
+      const { error } =
+        tab === "dms" && dmWith
+          ? await supabase
+              .from("direct_messages")
+              .insert({ sender_id: user.id, recipient_id: dmWith, ...payloadBase })
+          : await supabase.from("chat_messages").insert({ user_id: user.id, ...payloadBase });
+      if (error) {
+        setInput(content);
+        toast.error(error.message);
+      }
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -284,16 +386,20 @@ export function ChatPanel() {
     }
   }
 
-  function Bubble({
+  function Row({
     id,
     userId,
     content,
     createdAt,
+    attachment,
+    grouped,
   }: {
     id: string;
     userId: string;
-    content: string;
+    content: string | null;
     createdAt: string;
+    attachment: Attachment;
+    grouped: boolean;
   }) {
     const p = profiles[userId];
     const mine = userId === user?.id;
@@ -302,58 +408,76 @@ export function ChatPanel() {
       minute: "2-digit",
     });
     return (
-      <div className={`flex gap-2 ${mine ? "flex-row-reverse" : ""}`}>
-        <button onClick={() => setViewProfile(userId)} title="Ver perfil">
-          <Avatar
-            url={p?.avatar_url}
-            nome={p?.nome ?? "?"}
-            className="h-7 w-7"
-            textClass="text-[10px]"
-          />
-        </button>
-        <div className={`max-w-[75%] ${mine ? "text-right" : ""}`}>
-          <div
-            className={`mb-0.5 flex items-center gap-1 text-[10px] text-muted-foreground ${
-              mine ? "justify-end" : ""
-            }`}
-          >
-            <button
-              onClick={() => setViewProfile(userId)}
-              className="font-semibold hover:text-primary hover:underline"
-            >
-              {p?.nome ?? "Jogador"}
+      <div
+        className={`group relative flex gap-3 rounded-lg px-2 py-0.5 transition hover:bg-secondary/40 ${
+          grouped ? "" : "mt-2"
+        }`}
+      >
+        <div className="w-9 shrink-0 pt-0.5">
+          {grouped ? (
+            <span className="hidden text-[10px] text-muted-foreground group-hover:block">
+              {time}
+            </span>
+          ) : (
+            <button onClick={() => setViewProfile(userId)} title="Ver perfil">
+              <Avatar
+                url={p?.avatar_url}
+                nome={p?.nome ?? "?"}
+                className="h-9 w-9 ring-1 ring-border/60"
+                textClass="text-[11px]"
+              />
             </button>
-            <RoleBadge role={topRole(userId)} />
-            {rolesOf(userId).map((cr) => (
-              <CustomRoleBadge key={cr.id} role={cr} />
-            ))}
-            <span>· {time}</span>
-          </div>
-          <div
-            className={`inline-block break-words rounded-lg px-3 py-1.5 text-sm ${
-              mine ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-secondary"
-            }`}
-          >
-            {content}
-          </div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          {!grouped && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                onClick={() => setViewProfile(userId)}
+                className={`text-sm font-bold hover:underline ${
+                  mine ? "text-primary" : "text-foreground"
+                }`}
+              >
+                {p?.nome ?? "Jogador"}
+              </button>
+              <RoleBadge role={topRole(userId)} />
+              {rolesOf(userId).map((cr) => (
+                <CustomRoleBadge key={cr.id} role={cr} />
+              ))}
+              <span className="text-[10px] text-muted-foreground">{time}</span>
+            </div>
+          )}
+          {content && (
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90">
+              {content}
+            </p>
+          )}
+          {attachment.attachment_path && (
+            <ChatAttachment
+              path={attachment.attachment_path}
+              name={attachment.attachment_name}
+              type={attachment.attachment_type}
+              size={attachment.attachment_size}
+            />
+          )}
           {translations[id] && (
-            <div className="mt-1 rounded-lg border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs italic text-foreground/90">
+            <div className="mt-1 rounded-lg border-l-2 border-primary/60 bg-primary/5 px-3 py-1.5 text-xs italic text-foreground/90">
               {translations[id]}
             </div>
           )}
-          <button
-            onClick={() => doTranslate(id, content)}
-            className={`mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground hover:text-primary ${
-              mine ? "justify-end" : ""
-            }`}
-          >
-            {translating === id ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : (
-              <Languages className="h-3 w-3" />
-            )}
-            {translations[id] ? "ocultar tradução" : "traduzir"}
-          </button>
+          {content && (
+            <button
+              onClick={() => doTranslate(id, content)}
+              className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:text-primary"
+            >
+              {translating === id ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Languages className="h-3 w-3" />
+              )}
+              {translations[id] ? "ocultar tradução" : "traduzir"}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -361,15 +485,38 @@ export function ChatPanel() {
 
   const vp = viewProfile ? profiles[viewProfile] : null;
 
+  const list: {
+    id: string;
+    userId: string;
+    content: string | null;
+    createdAt: string;
+    attachment: Attachment;
+  }[] =
+    tab === "dms"
+      ? thread.map((d) => ({
+          id: d.id,
+          userId: d.sender_id,
+          content: d.content,
+          createdAt: d.created_at,
+          attachment: d,
+        }))
+      : messages.map((m) => ({
+          id: m.id,
+          userId: m.user_id,
+          content: m.content,
+          createdAt: m.created_at,
+          attachment: m,
+        }));
+
   return (
     <>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-5 right-5 z-50 grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-glow transition hover:scale-105"
+        className="fixed bottom-5 right-5 z-50 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-glow transition hover:scale-105 active:scale-95"
         aria-label="Abrir chat"
       >
-        <MessageCircle className="h-6 w-6" />
-        {online.length > 0 && (
+        {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
+        {online.length > 0 && !open && (
           <span className="absolute -right-1 -top-1 grid h-[22px] min-w-[22px] place-items-center rounded-full border-2 border-background bg-emerald-500 px-1 text-[10px] font-bold text-white">
             {online.length}
           </span>
@@ -382,13 +529,41 @@ export function ChatPanel() {
       </button>
 
       {open && (
-        <div className="panel fixed bottom-24 right-5 z-50 flex h-[70vh] max-h-[560px] w-[calc(100vw-2.5rem)] flex-col overflow-hidden shadow-2xl sm:w-96">
-          <div className="flex items-center border-b border-border/60">
+        <div className="panel fixed bottom-24 right-5 z-50 flex h-[78vh] max-h-[640px] w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-border/70 shadow-2xl backdrop-blur-md sm:w-[26rem]">
+          {/* header */}
+          <div className="flex items-center gap-2 border-b border-border/60 bg-gradient-to-r from-primary/15 via-transparent to-transparent px-3 py-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/20 text-primary">
+              <Hash className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-sm gold-text">
+                {tab === "dms" && dmWith
+                  ? profiles[dmWith]?.nome ?? "Privado"
+                  : tab === "dms"
+                    ? "Mensagens privadas"
+                    : "Chat da Guilda"}
+              </p>
+              <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                <Circle className="h-2 w-2 fill-emerald-500 text-emerald-500" />
+                {online.length} online
+              </p>
+            </div>
+            <button
+              onClick={() => setOpen(false)}
+              className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
+              aria-label="Fechar"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* tabs */}
+          <div className="flex items-center gap-1 border-b border-border/60 px-2 py-1.5">
             {(
               [
                 ["chat", "Global", MessageCircle],
-                ["online", `Online (${online.length})`, Users2],
-                ["offline", `Offline (${offlineProfiles.length})`, UserX],
+                ["online", `${online.length}`, Users2],
+                ["offline", `${offlineProfiles.length}`, UserX],
                 ["dms", "Privado", MessagesSquare],
               ] as const
             ).map(([key, label, Icon]) => (
@@ -398,11 +573,13 @@ export function ChatPanel() {
                   setTab(key);
                   if (key !== "dms") setDmWith(null);
                 }}
-                className={`relative flex flex-1 items-center justify-center gap-1 py-3 text-[11px] font-semibold transition ${
-                  tab === key ? "border-b-2 border-primary text-primary" : "text-muted-foreground"
+                className={`relative flex flex-1 items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-bold transition ${
+                  tab === key
+                    ? "bg-primary/15 text-primary"
+                    : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
                 }`}
               >
-                <Icon className="h-4 w-4" /> {label}
+                <Icon className="h-3.5 w-3.5" /> {label}
                 {key === "dms" && dmUnreadTotal > 0 && (
                   <span className="grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[9px] font-bold text-white">
                     {dmUnreadTotal}
@@ -410,13 +587,6 @@ export function ChatPanel() {
                 )}
               </button>
             ))}
-            <button
-              onClick={() => setOpen(false)}
-              className="px-3 py-3 text-muted-foreground hover:text-foreground"
-              aria-label="Fechar"
-            >
-              <X className="h-4 w-4" />
-            </button>
           </div>
 
           {vp && (
@@ -425,7 +595,7 @@ export function ChatPanel() {
                 <Avatar url={vp.avatar_url} nome={vp.nome} className="h-12 w-12" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-display text-base gold-text truncate">{vp.nome}</span>
+                    <span className="truncate font-display text-base gold-text">{vp.nome}</span>
                     <RoleBadge role={topRole(vp.id)} />
                     {rolesOf(vp.id).map((cr) => (
                       <CustomRoleBadge key={cr.id} role={cr} />
@@ -458,103 +628,87 @@ export function ChatPanel() {
             </div>
           )}
 
-          {tab === "online" ? (
-            <div className="flex-1 overflow-y-auto p-2">
-              {onlineProfiles.length === 0 && (
-                <p className="py-8 text-center text-xs italic text-muted-foreground">
-                  Ninguém online no momento.
-                </p>
-              )}
-              <ul className="space-y-1">
-                {onlineProfiles.map((p) => (
-                  <li
-                    key={p.id}
-                    className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-secondary/60"
-                  >
-                    <button onClick={() => setViewProfile(p.id)} className="relative">
-                      <Avatar url={p.avatar_url} nome={p.nome} className="h-8 w-8" />
-                      <Circle className="absolute -bottom-0.5 -right-0.5 h-3 w-3 fill-emerald-500 text-emerald-500" />
-                    </button>
-                    <button
-                      onClick={() => setViewProfile(p.id)}
-                      className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm font-semibold"
+          {tab === "online" || tab === "offline" ? (
+            <>
+              <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
+                <Search className="h-3.5 w-3.5 text-muted-foreground" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar membro..."
+                  className="flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                />
+              </div>
+              <div className="flex-1 overflow-y-auto p-2">
+                <ul className="space-y-1">
+                  {(tab === "online" ? onlineProfiles : offlineProfiles).map((p) => (
+                    <li
+                      key={p.id}
+                      className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-secondary/60"
                     >
-                      <span className="truncate">{p.nome}</span>
-                      <RoleBadge role={topRole(p.id)} />
-                      {rolesOf(p.id).map((cr) => (
-                        <CustomRoleBadge key={cr.id} role={cr} />
-                      ))}
-                      {p.id === user?.id && (
-                        <span className="text-[10px] text-muted-foreground">(você)</span>
+                      <button
+                        onClick={() => setViewProfile(p.id)}
+                        className={`relative ${tab === "offline" ? "opacity-70" : ""}`}
+                      >
+                        <Avatar url={p.avatar_url} nome={p.nome} className="h-9 w-9" />
+                        <Circle
+                          className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 ${
+                            tab === "online"
+                              ? "fill-emerald-500 text-emerald-500"
+                              : "fill-muted-foreground text-muted-foreground"
+                          }`}
+                        />
+                      </button>
+                      <button
+                        onClick={() => setViewProfile(p.id)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <span className="flex items-center gap-1.5 text-sm font-semibold">
+                          <span className="truncate">{p.nome}</span>
+                          <RoleBadge role={topRole(p.id)} />
+                          {rolesOf(p.id).map((cr) => (
+                            <CustomRoleBadge key={cr.id} role={cr} />
+                          ))}
+                          {p.id === user?.id && (
+                            <span className="text-[10px] text-muted-foreground">(você)</span>
+                          )}
+                        </span>
+                        <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                          {tab === "online" ? (
+                            p.classe ?? "Online agora"
+                          ) : (
+                            <>
+                              <Clock className="h-3 w-3" /> visto {lastSeenLabel(p.last_seen_at)}
+                            </>
+                          )}
+                        </span>
+                      </button>
+                      {p.id !== user?.id && (
+                        <button
+                          onClick={() => {
+                            setTab("dms");
+                            setDmWith(p.id);
+                          }}
+                          className="rounded-md border border-border px-2 py-1 text-[10px] font-bold hover:border-primary/60 hover:text-primary"
+                        >
+                          DM
+                        </button>
                       )}
-                    </button>
-                    {p.id !== user?.id && (
-                      <button
-                        onClick={() => {
-                          setTab("dms");
-                          setDmWith(p.id);
-                        }}
-                        className="rounded-md border border-border px-2 py-1 text-[10px] font-bold hover:border-primary/60 hover:text-primary"
-                      >
-                        DM
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : tab === "offline" ? (
-            <div className="flex-1 overflow-y-auto p-2">
-              {offlineProfiles.length === 0 && (
-                <p className="py-8 text-center text-xs italic text-muted-foreground">
-                  Todos estão online agora.
-                </p>
-              )}
-              <ul className="space-y-1">
-                {offlineProfiles.map((p) => (
-                  <li
-                    key={p.id}
-                    className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-secondary/60"
-                  >
-                    <button onClick={() => setViewProfile(p.id)} className="relative opacity-70">
-                      <Avatar url={p.avatar_url} nome={p.nome} className="h-8 w-8" />
-                      <Circle className="absolute -bottom-0.5 -right-0.5 h-3 w-3 fill-muted-foreground text-muted-foreground" />
-                    </button>
-                    <button
-                      onClick={() => setViewProfile(p.id)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <span className="flex items-center gap-1.5 text-sm font-semibold">
-                        <span className="truncate">{p.nome}</span>
-                        <RoleBadge role={topRole(p.id)} />
-                        {rolesOf(p.id).map((cr) => (
-                          <CustomRoleBadge key={cr.id} role={cr} />
-                        ))}
-                      </span>
-                      <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                        <Clock className="h-3 w-3" /> visto {lastSeenLabel(p.last_seen_at)}
-                      </span>
-                    </button>
-                    {p.id !== user?.id && (
-                      <button
-                        onClick={() => {
-                          setTab("dms");
-                          setDmWith(p.id);
-                        }}
-                        className="rounded-md border border-border px-2 py-1 text-[10px] font-bold hover:border-primary/60 hover:text-primary"
-                      >
-                        DM
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
+                    </li>
+                  ))}
+                </ul>
+                {(tab === "online" ? onlineProfiles : offlineProfiles).length === 0 && (
+                  <p className="py-8 text-center text-xs italic text-muted-foreground">
+                    Nenhum membro encontrado.
+                  </p>
+                )}
+              </div>
+            </>
           ) : tab === "dms" && !dmWith ? (
             <div className="flex-1 overflow-y-auto p-2">
               {threads.length === 0 && (
                 <p className="py-8 text-center text-xs italic text-muted-foreground">
-                  Nenhuma conversa privada. Abra a aba Online e clique em DM.
+                  Nenhuma conversa privada. Abra a aba de membros e clique em DM.
                 </p>
               )}
               <ul className="space-y-1">
@@ -564,19 +718,15 @@ export function ChatPanel() {
                     <li key={t.id}>
                       <button
                         onClick={() => setDmWith(t.id)}
-                        className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-secondary/60"
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-secondary/60"
                       >
-                        <Avatar
-                          url={p?.avatar_url}
-                          nome={p?.nome ?? "?"}
-                          className="h-8 w-8"
-                        />
+                        <Avatar url={p?.avatar_url} nome={p?.nome ?? "?"} className="h-9 w-9" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold">
                             {p?.nome ?? "Jogador"}
                           </span>
                           <span className="block truncate text-[11px] text-muted-foreground">
-                            {t.last.content}
+                            {t.last.content ?? "📎 anexo"}
                           </span>
                         </span>
                         {t.unread > 0 && (
@@ -612,55 +762,185 @@ export function ChatPanel() {
                   </span>
                 </div>
               )}
-              <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto p-3">
-                {(tab === "dms" ? thread.length === 0 : messages.length === 0) && (
-                  <p className="py-8 text-center text-xs italic text-muted-foreground">
+              <div
+                ref={scrollRef}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  const f = e.dataTransfer.files?.[0];
+                  if (f) setFile(f);
+                }}
+                className={`relative flex-1 overflow-y-auto px-1 py-3 ${
+                  dragOver ? "ring-2 ring-inset ring-primary/70" : ""
+                }`}
+              >
+                {list.length === 0 && (
+                  <p className="py-10 text-center text-xs italic text-muted-foreground">
                     Nenhuma mensagem ainda. Diga oi!
                   </p>
                 )}
-                {tab === "dms"
-                  ? thread.map((d) => (
-                      <Bubble
-                        key={d.id}
-                        id={d.id}
-                        userId={d.sender_id}
-                        content={d.content}
-                        createdAt={d.created_at}
-                      />
-                    ))
-                  : messages.map((m) => (
-                      <Bubble
-                        key={m.id}
+                {list.map((m, i) => {
+                  const prev = list[i - 1];
+                  const newDay =
+                    !prev || dayLabel(prev.createdAt) !== dayLabel(m.createdAt);
+                  const grouped =
+                    !newDay &&
+                    !!prev &&
+                    prev.userId === m.userId &&
+                    new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() <
+                      5 * 60_000;
+                  return (
+                    <div key={m.id}>
+                      {newDay && (
+                        <div className="my-3 flex items-center gap-2 px-2">
+                          <span className="h-px flex-1 bg-border/70" />
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                            {dayLabel(m.createdAt)}
+                          </span>
+                          <span className="h-px flex-1 bg-border/70" />
+                        </div>
+                      )}
+                      <Row
                         id={m.id}
-                        userId={m.user_id}
+                        userId={m.userId}
                         content={m.content}
-                        createdAt={m.created_at}
+                        createdAt={m.createdAt}
+                        attachment={m.attachment}
+                        grouped={grouped}
                       />
-                    ))}
+                    </div>
+                  );
+                })}
+                {dragOver && (
+                  <div className="pointer-events-none absolute inset-0 grid place-items-center bg-background/70 text-xs font-bold text-primary">
+                    Solte o arquivo para anexar
+                  </div>
+                )}
               </div>
+
+              {typingNames.length > 0 && (
+                <div className="px-3 pb-1 text-[10px] italic text-muted-foreground">
+                  {typingNames.slice(0, 3).join(", ")} está digitando...
+                </div>
+              )}
+
+              {file && (
+                <div className="mx-2 mb-1 flex items-center gap-2 rounded-lg border border-border/60 bg-secondary/50 px-2 py-1.5">
+                  {file.type.startsWith("image/") ? (
+                    <img
+                      src={URL.createObjectURL(file)}
+                      alt=""
+                      className="h-9 w-9 rounded-md object-cover"
+                    />
+                  ) : (
+                    <Paperclip className="h-4 w-4 text-primary" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate text-[11px] font-semibold">
+                    {file.name}
+                  </span>
+                  <button
+                    onClick={() => setFile(null)}
+                    className="text-muted-foreground hover:text-destructive"
+                    aria-label="Remover anexo"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   send();
                 }}
-                className="flex items-center gap-2 border-t border-border/60 p-2"
+                className="relative m-2 flex items-end gap-1 rounded-xl border border-border/70 bg-input/70 px-2 py-1.5 focus-within:border-primary/70"
               >
                 <input
+                  ref={fileRef}
+                  type="file"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setFile(f);
+                    e.target.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-primary"
+                  title="Anexar arquivo"
+                >
+                  <Paperclip className="h-4 w-4" />
+                </button>
+                <textarea
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  maxLength={500}
+                  rows={1}
+                  onChange={(e) => {
+                    setInput(e.target.value);
+                    notifyTyping();
+                  }}
+                  onPaste={(e) => {
+                    const f = e.clipboardData.files?.[0];
+                    if (f) {
+                      e.preventDefault();
+                      setFile(f);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      send();
+                    }
+                  }}
+                  maxLength={1000}
                   placeholder={
                     tab === "dms" && dmWith ? "Mensagem privada..." : "Escreva uma mensagem..."
                   }
-                  className="flex-1 rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
+                  className="max-h-24 min-h-8 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none placeholder:text-muted-foreground"
                 />
                 <button
-                  type="submit"
-                  disabled={!input.trim()}
-                  className="grid h-9 w-9 place-items-center rounded-md bg-primary text-primary-foreground disabled:opacity-40"
+                  type="button"
+                  onClick={() => setEmojiOpen((v) => !v)}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-primary"
+                  title="Emojis"
                 >
-                  <Send className="h-4 w-4" />
+                  <Smile className="h-4 w-4" />
                 </button>
+                <button
+                  type="submit"
+                  disabled={(!input.trim() && !file) || uploading}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-40"
+                >
+                  {uploading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                </button>
+
+                {emojiOpen && (
+                  <div className="absolute bottom-12 right-0 z-10 grid w-56 grid-cols-8 gap-1 rounded-xl border border-border/70 bg-popover p-2 shadow-2xl">
+                    {EMOJIS.map((e) => (
+                      <button
+                        key={e}
+                        type="button"
+                        onClick={() => {
+                          setInput((v) => v + e);
+                          setEmojiOpen(false);
+                        }}
+                        className="grid h-6 place-items-center rounded hover:bg-secondary"
+                      >
+                        {e}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </form>
             </>
           )}
