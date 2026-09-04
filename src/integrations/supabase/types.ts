@@ -121,19 +121,31 @@ export type Database = {
       }
       chat_messages: {
         Row: {
-          content: string
+          attachment_name: string | null
+          attachment_path: string | null
+          attachment_size: number | null
+          attachment_type: string | null
+          content: string | null
           created_at: string
           id: string
           user_id: string
         }
         Insert: {
-          content: string
+          attachment_name?: string | null
+          attachment_path?: string | null
+          attachment_size?: number | null
+          attachment_type?: string | null
+          content?: string | null
           created_at?: string
           id?: string
           user_id: string
         }
         Update: {
-          content?: string
+          attachment_name?: string | null
+          attachment_path?: string | null
+          attachment_size?: number | null
+          attachment_type?: string | null
+          content?: string | null
           created_at?: string
           id?: string
           user_id?: string
@@ -172,7 +184,11 @@ export type Database = {
       }
       direct_messages: {
         Row: {
-          content: string
+          attachment_name: string | null
+          attachment_path: string | null
+          attachment_size: number | null
+          attachment_type: string | null
+          content: string | null
           created_at: string
           id: string
           read_at: string | null
@@ -180,7 +196,11 @@ export type Database = {
           sender_id: string
         }
         Insert: {
-          content: string
+          attachment_name?: string | null
+          attachment_path?: string | null
+          attachment_size?: number | null
+          attachment_type?: string | null
+          content?: string | null
           created_at?: string
           id?: string
           read_at?: string | null
@@ -188,7 +208,11 @@ export type Database = {
           sender_id: string
         }
         Update: {
-          content?: string
+          attachment_name?: string | null
+          attachment_path?: string | null
+          attachment_size?: number | null
+          attachment_type?: string | null
+          content?: string | null
           created_at?: string
           id?: string
           read_at?: string | null
