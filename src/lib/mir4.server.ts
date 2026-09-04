@@ -148,7 +148,12 @@ export async function fetchProfile(name: string): Promise<Mir4Profile | null> {
           .map((knownName) => requestProfile(knownName).catch(() => null)),
       )
     : [];
-  const relatedProfiles = [p, ...oldProfiles.filter((profile) => profile !== null)];
+  const relatedProfiles = [
+    p,
+    ...oldProfiles.filter(
+      (profile): profile is NonNullable<RawProfile["player"]> => profile !== null,
+    ),
+  ];
 
   const scores = p.powerScores ?? [];
   const stamps = p.updatedAts ?? [];
