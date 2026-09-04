@@ -82,8 +82,34 @@ type RawProfile = {
   };
 };
 
-/** Perfil completo com histórico de poder, trocas de clã e transferências de servidor. */
-export async function fetchProfile(name: string): Promise<Mir4Profile | null> {
+type RawNameHistory = {
+  status: string;
+  message?: string;
+  players?: Array<{
+    characterName?: string;
+    name?: string;
+  }>;
+};
+
+function text(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const clean = value.trim();
+  return clean && clean !== "-" ? clean : null;
+}
+
+function mapLog(log: NonNullable<NonNullable<RawProfile["player"]>["logs"]>[number]) {
+  return {
+    at: (Number(log.date) || 0) * 1000,
+    clanFrom: text(log.clan?.from),
+    clanTo: text(log.clan?.to),
+    serverFrom: text(log.server?.from?.name),
+    serverTo: text(log.server?.to?.name),
+    regionFrom: text(log.server?.from?.category),
+    regionTo: text(log.server?.to?.category),
+  };
+}
+
+async function requestProfile(name: string): Promise<RawProfile["player"] | null> {
   const response = await fetch(`${API}/players/profile/`, {
     method: "POST",
     headers: HEADERS,
@@ -91,8 +117,43 @@ export async function fetchProfile(name: string): Promise<Mir4Profile | null> {
   });
   if (!response.ok) throw new Error(`Perfil indisponível (${response.status})`);
   const json = (await response.json()) as RawProfile;
-  if (json.status !== "success" || !json.player) return null;
-  const p = json.player;
+  return json.status === "success" && json.player ? json.player : null;
+}
+
+async function requestKnownNames(name: string): Promise<{ names: string[]; available: boolean }> {
+  const response = await fetch(`${API}/players/name-history`, {
+    method: "POST",
+    headers: HEADERS,
+    body: JSON.stringify({ name }),
+  });
+  if (!response.ok) return { names: [], available: false };
+  const json = (await response.json()) as RawNameHistory;
+  if (json.status !== "success" || !json.players) return { names: [], available: false };
+  const names = json.players
+    .map((player) => text(player.characterName) ?? text(player.name))
+    .filter((playerName): playerName is string => Boolean(playerName));
+  return { names, available: true };
+}
+
+/** Perfil completo com histórico de poder, trocas de clã e transferências de servidor. */
+export async function fetchProfile(name: string): Promise<Mir4Profile | null> {
+  const p = await requestProfile(name);
+  if (!p) return null;
+  const nameHistory = await requestKnownNames(p.name).catch(() => ({ names: [], available: false }));
+  const knownNames = [...new Set([p.name, ...nameHistory.names])];
+  const oldProfiles = nameHistory.available
+    ? await Promise.all(
+        knownNames
+          .filter((knownName) => knownName.toLocaleLowerCase() !== p.name.toLocaleLowerCase())
+          .map((knownName) => requestProfile(knownName).catch(() => null)),
+      )
+    : [];
+  const relatedProfiles = [
+    p,
+    ...oldProfiles.filter(
+      (profile): profile is NonNullable<RawProfile["player"]> => profile !== null,
+    ),
+  ];
 
   const scores = p.powerScores ?? [];
   const stamps = p.updatedAts ?? [];
@@ -101,15 +162,21 @@ export async function fetchProfile(name: string): Promise<Mir4Profile | null> {
     at: (stamps[index] ?? 0) * 1000,
   }));
 
-  const logs = (p.logs ?? []).map((log) => ({
-    at: (log.date ?? 0) * 1000,
-    clanFrom: log.clan?.from || null,
-    clanTo: log.clan?.to || null,
-    serverFrom: log.server?.from?.name || null,
-    serverTo: log.server?.to?.name || null,
-    regionFrom: log.server?.from?.category || null,
-    regionTo: log.server?.to?.category || null,
-  }));
+  const logs = relatedProfiles
+    .flatMap((profile) => (profile.logs ?? []).map(mapLog))
+    .filter(
+      (log, index, all) =>
+        index ===
+        all.findIndex(
+          (other) =>
+            other.at === log.at &&
+            other.clanFrom === log.clanFrom &&
+            other.clanTo === log.clanTo &&
+            other.serverFrom === log.serverFrom &&
+            other.serverTo === log.serverTo,
+        ),
+    )
+    .sort((a, b) => a.at - b.at);
 
   return {
     name: p.name,
@@ -123,5 +190,7 @@ export async function fetchProfile(name: string): Promise<Mir4Profile | null> {
     region: p.serverCategory || null,
     powerHistory,
     logs,
+    knownNames,
+    fullHistoryAvailable: nameHistory.available,
   };
 }
