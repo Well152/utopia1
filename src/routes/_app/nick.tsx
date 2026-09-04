@@ -90,6 +90,9 @@ function NickPage() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [matches, setMatches] = useState<{ active: Mir4Char[]; old: Mir4Char[] } | null>(null);
   const [profile, setProfile] = useState<Mir4Profile | null>(null);
+  const [localHistory, setLocalHistory] = useState<
+    { clan: string | null; server: string | null; created_at: string }[]
+  >([]);
 
   /** Guarda snapshot local só quando algo muda (servidor, clã ou poder). */
   const record = useCallback(async (p: Mir4Profile) => {
@@ -118,6 +121,7 @@ function NickPage() {
     async (name: string) => {
       setProfileLoading(true);
       setProfile(null);
+      setLocalHistory([]);
       try {
         const res = await loadProfile({ data: { nick: name } });
         if (!res.profile) {
@@ -125,6 +129,18 @@ function NickPage() {
           return;
         }
         setProfile(res.profile);
+        const aliases = res.profile.knownNames.length > 0 ? res.profile.knownNames : [res.profile.name];
+        const { data: snapshots } = await supabase
+          .from("mir4_snapshots")
+          .select("clan,server,created_at")
+          .in(
+            "nick_lower",
+            aliases.map((alias) => alias.toLocaleLowerCase()),
+          )
+          .order("created_at", { ascending: true });
+        setLocalHistory(
+          (snapshots ?? []) as { clan: string | null; server: string | null; created_at: string }[],
+        );
         void record(res.profile);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Falha ao carregar perfil");
@@ -172,6 +188,10 @@ function NickPage() {
         if (name && !seen.has(name)) seen.set(name, false);
       }
     }
+    for (const snapshot of localHistory) {
+      const name = (snapshot.clan ?? "").trim();
+      if (name && !seen.has(name)) seen.set(name, false);
+    }
     const current = (profile.clan ?? "").trim();
     if (current) seen.set(current, true);
     return [...seen.entries()].map(([name, isCurrent]) => ({ name, current: isCurrent }));
@@ -183,6 +203,7 @@ function NickPage() {
     for (const l of profile.logs) {
       for (const s of [l.serverFrom, l.serverTo]) if (s) set.add(s);
     }
+    for (const snapshot of localHistory) if (snapshot.server) set.add(snapshot.server);
     if (profile.server) set.add(profile.server);
     return [...set];
   })();
@@ -363,6 +384,22 @@ function NickPage() {
               <p className="mb-3 text-xs text-muted-foreground">
                 {clanHistory.length} clã(s) identificado(s) no histórico deste nick.
               </p>
+              {!profile.fullHistoryAvailable && (
+                <p className="mb-3 rounded-md border border-border bg-secondary/30 px-3 py-2 text-xs text-muted-foreground">
+                  A API pública do Mirkit limita a ligação entre nicks antigos. Exibimos todas as
+                  mudanças públicas disponíveis e os clãs acumulados pelas consultas deste site.
+                </p>
+              )}
+              {profile.knownNames.length > 1 && (
+                <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <Tag className="h-3.5 w-3.5 text-primary" /> Nicks relacionados:
+                  {profile.knownNames.map((knownName) => (
+                    <span key={knownName} className="rounded border border-border px-2 py-0.5">
+                      {knownName}
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="mb-4 flex flex-wrap gap-1.5">
                 {clanHistory.length === 0 && (
                   <span className="text-xs text-muted-foreground">Nenhum clã registrado.</span>

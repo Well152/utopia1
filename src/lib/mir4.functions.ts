@@ -33,6 +33,8 @@ export type Mir4Profile = {
   region: string | null;
   powerHistory: Mir4PowerPoint[];
   logs: Mir4Log[];
+  knownNames: string[];
+  fullHistoryAvailable: boolean;
 };
 
 function cleanNick(value: unknown) {
