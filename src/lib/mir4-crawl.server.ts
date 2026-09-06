@@ -141,7 +141,7 @@ export function detectRenames(
   server: string,
   region: string,
 ): Link[] {
-  const currentKeys = new Set(current.map((row) => row.nameLowerOf ?? row.name.toLocaleLowerCase()));
+  const currentKeys = new Set(current.map((row) => row.name.toLocaleLowerCase()));
   const previousKeys = new Set(previous.map((row) => row.nick_lower));
 
   const disappeared = previous.filter((row) => !currentKeys.has(row.nick_lower));
