@@ -221,8 +221,57 @@ export type Database = {
         }
         Relationships: []
       }
+      mir4_name_links: {
+        Row: {
+          char_index: number | null
+          clan: string | null
+          confidence: number
+          detected_at: string
+          evidence: string | null
+          id: string
+          new_name: string
+          new_name_lower: string
+          old_name: string
+          old_name_lower: string
+          power: number
+          region: string | null
+          server: string | null
+        }
+        Insert: {
+          char_index?: number | null
+          clan?: string | null
+          confidence?: number
+          detected_at?: string
+          evidence?: string | null
+          id?: string
+          new_name: string
+          new_name_lower: string
+          old_name: string
+          old_name_lower: string
+          power?: number
+          region?: string | null
+          server?: string | null
+        }
+        Update: {
+          char_index?: number | null
+          clan?: string | null
+          confidence?: number
+          detected_at?: string
+          evidence?: string | null
+          id?: string
+          new_name?: string
+          new_name_lower?: string
+          old_name?: string
+          old_name_lower?: string
+          power?: number
+          region?: string | null
+          server?: string | null
+        }
+        Relationships: []
+      }
       mir4_snapshots: {
         Row: {
+          char_index: number | null
           clan: string | null
           class_name: string | null
           created_at: string
@@ -231,9 +280,13 @@ export type Database = {
           nick_lower: string
           power: number
           rank: number | null
+          region: string | null
           server: string | null
+          source: string
+          world_id: number | null
         }
         Insert: {
+          char_index?: number | null
           clan?: string | null
           class_name?: string | null
           created_at?: string
@@ -242,9 +295,13 @@ export type Database = {
           nick_lower: string
           power?: number
           rank?: number | null
+          region?: string | null
           server?: string | null
+          source?: string
+          world_id?: number | null
         }
         Update: {
+          char_index?: number | null
           clan?: string | null
           class_name?: string | null
           created_at?: string
@@ -253,7 +310,10 @@ export type Database = {
           nick_lower?: string
           power?: number
           rank?: number | null
+          region?: string | null
           server?: string | null
+          source?: string
+          world_id?: number | null
         }
         Relationships: []
       }
