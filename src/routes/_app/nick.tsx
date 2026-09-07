@@ -23,6 +23,7 @@ import {
   Tag,
 } from "lucide-react";
 import { toast } from "sonner";
+import Mir4LocalHistory from "@/components/Mir4LocalHistory";
 
 export const Route = createFileRoute("/_app/nick")({
   head: () => ({
@@ -375,6 +376,10 @@ function NickPage() {
               </div>
             </section>
           )}
+
+          <Mir4LocalHistory nick={profile.name} />
+
+
 
           {(clanHistory.length > 0 || serverHistory.length > 0) && (
             <section className="panel mt-5 p-5">
