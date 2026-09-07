@@ -21,6 +21,10 @@ export function Avatar({
     /^https?:\/\/(?:www\.|i\.|m\.)?imgur\.com\/(?:a\/|gallery\/|album\/)?([a-zA-Z0-9]{5,})(?:\.[a-zA-Z0-9]+)?(?:\?.*)?$/,
   );
   if (imgurMatch) src = `https://i.imgur.com/${imgurMatch[1]}.jpg`;
+  // Links externos passam pelo nosso proxy: alguns sites bloqueiam a exibição
+  // direta e a foto acabava não aparecendo.
+  if (/^https?:\/\//i.test(src)) src = `/api/public/img?url=${encodeURIComponent(src)}`;
+
 
   if (!src || broken) {
     return (
