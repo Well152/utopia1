@@ -363,6 +363,7 @@ export async function readAliasHistory(nick: string): Promise<AliasHistory> {
       .sort((a, b) => b.detectedAt.localeCompare(a.detectedAt)),
     clans: [...clans],
     servers: [...servers],
+    serverHistory: [...byServer.values()].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)),
     observations: snaps?.length ?? 0,
   };
 }
