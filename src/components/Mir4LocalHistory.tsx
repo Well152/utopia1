@@ -30,7 +30,7 @@ export default function Mir4LocalHistory({ nick }: { nick: string }) {
   const loadHistory = useServerFn(getMir4LocalHistory);
   const loadServers = useServerFn(listMir4Servers);
   const runCrawl = useServerFn(crawlMir4Server);
-  const { isAdmin } = useRoles();
+  const { meIsAdmin } = useRoles();
 
   const [history, setHistory] = useState<History | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,11 +56,11 @@ export default function Mir4LocalHistory({ nick }: { nick: string }) {
   }, [refresh]);
 
   useEffect(() => {
-    if (!isAdmin || servers.length) return;
+    if (!meIsAdmin || servers.length) return;
     void loadServers()
       .then((res) => setServers(res.servers))
       .catch(() => setServers([]));
-  }, [isAdmin, servers.length, loadServers]);
+  }, [meIsAdmin, servers.length, loadServers]);
 
   async function crawl() {
     const server = servers.find((s) => s.serverName === selected);
@@ -188,7 +188,7 @@ export default function Mir4LocalHistory({ nick }: { nick: string }) {
         </div>
       )}
 
-      {isAdmin && (
+      {meIsAdmin && (
         <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-border pt-4">
           <div>
             <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">
