@@ -198,6 +198,57 @@ export default function Mir4LocalHistory({ nick }: { nick: string }) {
         </div>
       )}
 
+      {history && (
+        <div className="mt-5 border-t border-border pt-4">
+          <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+            <Server className="h-3.5 w-3.5 text-primary" /> Todos os servidores por onde a conta
+            passou ({history.serverHistory.length})
+          </div>
+          {history.serverHistory.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Nenhuma passagem registrada ainda. Faça uma leitura de servidor para começar o
+              histórico.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead className="text-[11px] uppercase text-muted-foreground">
+                  <tr className="border-b border-border">
+                    <th className="py-2 pr-3">Servidor</th>
+                    <th className="py-2 pr-3">Região</th>
+                    <th className="py-2 pr-3">Nicks usados</th>
+                    <th className="py-2 pr-3">Clãs</th>
+                    <th className="py-2 pr-3">Poder</th>
+                    <th className="py-2 pr-3">Primeira vez</th>
+                    <th className="py-2">Última vez</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.serverHistory.map((row) => (
+                    <tr key={row.server} className="border-b border-border/60">
+                      <td className="py-2 pr-3 font-semibold">{row.server}</td>
+                      <td className="py-2 pr-3 text-muted-foreground">{row.region ?? "—"}</td>
+                      <td className="py-2 pr-3">{row.nicks.join(", ") || "—"}</td>
+                      <td className="py-2 pr-3 text-muted-foreground">
+                        {row.clans.join(", ") || "sem clã"}
+                      </td>
+                      <td className="py-2 pr-3">{row.power.toLocaleString("pt-BR")}</td>
+                      <td className="py-2 pr-3 text-muted-foreground">
+                        {new Date(row.firstSeen).toLocaleDateString("pt-BR")}
+                      </td>
+                      <td className="py-2 text-muted-foreground">
+                        {new Date(row.lastSeen).toLocaleDateString("pt-BR")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+
       {meIsAdmin && (
         <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-border pt-4">
           <div>
