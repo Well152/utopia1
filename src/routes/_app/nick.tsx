@@ -23,6 +23,7 @@ import {
   Tag,
 } from "lucide-react";
 import { toast } from "sonner";
+import Mir4LocalHistory from "@/components/Mir4LocalHistory";
 
 export const Route = createFileRoute("/_app/nick")({
   head: () => ({
