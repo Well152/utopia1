@@ -22,6 +22,16 @@ type History = {
   }>;
   clans: string[];
   servers: string[];
+  serverHistory: Array<{
+    server: string;
+    region: string | null;
+    nicks: string[];
+    clans: string[];
+    power: number;
+    firstSeen: string;
+    lastSeen: string;
+    observations: number;
+  }>;
   observations: number;
 };
 
