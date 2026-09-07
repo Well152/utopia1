@@ -314,16 +314,42 @@ export async function readAliasHistory(nick: string): Promise<AliasHistory> {
   const allNames = [...names];
   const { data: snaps } = await supabaseAdmin
     .from("mir4_snapshots")
-    .select("clan, server, nick_lower")
+    .select("clan, server, region, nick, nick_lower, power, created_at")
     .in("nick_lower", allNames)
     .order("created_at", { ascending: false })
-    .limit(2000);
+    .limit(5000);
 
   const clans = new Set<string>();
   const servers = new Set<string>();
+  const byServer = new Map<string, AliasHistory["serverHistory"][number]>();
   for (const snap of snaps ?? []) {
     if (snap.clan) clans.add(snap.clan);
     if (snap.server) servers.add(snap.server);
+    const server = snap.server ?? "—";
+    const at = String(snap.created_at);
+    const entry = byServer.get(server);
+    if (!entry) {
+      byServer.set(server, {
+        server,
+        region: snap.region ?? null,
+        nicks: snap.nick ? [snap.nick] : [],
+        clans: snap.clan ? [snap.clan] : [],
+        power: Number(snap.power) || 0,
+        firstSeen: at,
+        lastSeen: at,
+        observations: 1,
+      });
+      continue;
+    }
+    entry.observations += 1;
+    if (snap.nick && !entry.nicks.includes(snap.nick)) entry.nicks.push(snap.nick);
+    if (snap.clan && !entry.clans.includes(snap.clan)) entry.clans.push(snap.clan);
+    if (at < entry.firstSeen) entry.firstSeen = at;
+    if (at > entry.lastSeen) {
+      entry.lastSeen = at;
+      entry.power = Number(snap.power) || entry.power;
+    }
+    if (!entry.region && snap.region) entry.region = snap.region;
   }
 
   return {
