@@ -376,6 +376,10 @@ function NickPage() {
             </section>
           )}
 
+          <Mir4LocalHistory nick={profile.name} />
+
+
+
           {(clanHistory.length > 0 || serverHistory.length > 0) && (
             <section className="panel mt-5 p-5">
               <h2 className="mb-1 flex items-center gap-2 font-semibold">
