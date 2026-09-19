@@ -90,7 +90,7 @@ function AppLayout() {
 
   return (
     <div
-      className="min-h-screen bg-cover bg-center bg-fixed"
+      className="command-shell min-h-screen bg-cover bg-center bg-fixed"
       style={
         {
           ...themeVars(settings),
@@ -100,23 +100,23 @@ function AppLayout() {
         } as React.CSSProperties
       }
     >
-      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-lg">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
+      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <Link to="/painel" className="flex items-center gap-3 group">
             {settings.logo_url ? (
               <img
                 src={settings.logo_url}
                 alt={settings.site_name}
-                className="h-9 w-9 rounded-md border border-primary/30 object-cover"
+                className="h-10 w-10 rounded-lg border border-tactical/35 object-cover shadow-[0_0_20px_-8px_var(--color-tactical)]"
               />
             ) : (
-              <div className="grid place-items-center h-9 w-9 rounded-md bg-primary/10 border border-primary/30 group-hover:shadow-glow transition">
-                <Swords className="h-5 w-5 text-primary" />
+              <div className="grid h-10 w-10 place-items-center rounded-lg border border-tactical/35 bg-tactical/10 transition group-hover:border-tactical/60">
+                <Swords className="h-5 w-5 text-tactical" />
               </div>
             )}
             <div className="leading-tight">
-              <div className="font-display text-lg gold-text">{settings.site_name}</div>
-              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+              <div className="command-title text-lg font-semibold text-tactical-frost">{settings.site_name}</div>
+              <div className="text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                 {settings.tagline}
               </div>
             </div>
@@ -124,7 +124,7 @@ function AppLayout() {
 
 
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <LanguageSelect className="hidden sm:inline-flex" />
             <Link
               to="/invocacao"
@@ -187,12 +187,12 @@ function AppLayout() {
 
             <Link
               to="/perfil"
-              className="flex items-center gap-2 rounded-full border border-border bg-secondary/60 px-3 py-1.5 hover:bg-accent transition"
+              className="flex items-center gap-2 rounded-lg border border-border bg-secondary/60 px-2.5 py-1.5 transition hover:border-tactical/45 hover:bg-accent"
             >
               <Avatar
                 url={profile?.avatar_url}
                 nome={profile?.nome ?? "?"}
-                className="h-6 w-6"
+                className="h-7 w-7 border border-tactical/30"
                 textClass="text-[10px]"
               />
               <span className="text-sm font-semibold hidden sm:inline">{profile?.nome ?? t("nav.profile")}</span>

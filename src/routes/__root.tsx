@@ -100,6 +100,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Orbitron:wght@500;700&family=Bebas+Neue&family=Playfair+Display:wght@500;700&family=Rajdhani:wght@500;700&family=Space+Grotesk:wght@400;600&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Orbitron:wght@500;700&family=Bebas+Neue&family=Playfair+Display:wght@500;700&family=Rajdhani:wght@500;700&family=Space+Grotesk:wght@400;600&display=swap",
       },
     ],
   }),
