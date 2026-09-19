@@ -14,3 +14,7 @@
 - [x] Refinar cabeçalho, métricas, fuso e próximos spawns
 - [x] Refinar filtros e cartões de bosses
 - [x] Validar painel em desktop e celular
+
+- [ ] Implementar o novo visual Noir & Gold no painel
+- [ ] Ampliar o Admin para personalizar todo o visual do site
+- [ ] Validar personalização no login, painel e celular
