@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Eye, Image, LayoutDashboard, LayoutTemplate, Loader2, Monitor, Palette, Save, Sparkles, Type, Upload, Wand2 } from "lucide-react";
+import { Eye, Image, LayoutDashboard, LayoutTemplate, Loader2, Monitor, Palette, Save, Sparkles, Type, Upload, Wand2, icons } from "lucide-react";
 import {
   DEFAULT_SETTINGS,
   FONT_OPTIONS,
@@ -288,13 +288,17 @@ export function AppearanceEditor() {
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {(Object.keys(ICON_SLOTS) as IconSlot[]).map((slot) => {
           const iconName = getIconName(slot, form.icon_pack, form.icon_overrides);
-          return <label key={slot} className="flex items-center gap-3 rounded-lg border border-border bg-secondary/25 p-3"><span className="grid h-8 w-8 place-items-center rounded bg-primary/10 text-primary">◆</span><span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{ICON_SLOTS[slot]}</span><select value={iconName} onChange={(e) => set('icon_overrides', {...form.icon_overrides, [slot]: e.target.value})} className="mt-1 w-full bg-transparent text-[11px] text-muted-foreground outline-none">{ICON_CHOICES.map((name) => <option key={name} value={name}>{name}</option>)}</select></span></label>;
+          const PreviewIcon = icons[iconName as keyof typeof icons] ?? icons.Circle;
+          return <label key={slot} className="flex items-center gap-3 rounded-lg border border-border bg-secondary/25 p-3"><span className="grid h-8 w-8 place-items-center rounded bg-primary/10 text-primary"><PreviewIcon size={form.icon_size} strokeWidth={form.icon_stroke}/></span><span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{ICON_SLOTS[slot]}</span><select value={iconName} onChange={(e) => set('icon_overrides', {...form.icon_overrides, [slot]: e.target.value})} className="mt-1 w-full bg-transparent text-[11px] text-muted-foreground outline-none">{ICON_CHOICES.map((name) => <option key={name} value={name}>{name}</option>)}</select></span></label>;
         })}
       </div>
 
       <SectionTitle icon={<Monitor className="h-4 w-4" />} title="Prévia da entrada" text="Veja como a identidade aparece antes de salvar." />
       <div
         className="mt-5 overflow-hidden rounded-xl border p-4 sm:p-6"
+        data-theme={form.theme_preset}
+        data-layout={form.layout_preset}
+        data-density={form.content_density}
         style={{
           ...themeVars(form),
           backgroundColor: form.bg_hex ?? "var(--background)",

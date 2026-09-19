@@ -20,6 +20,6 @@
 - [ ] Validar personalização no login, painel e celular
 
 - [x] Definir modelos prontos para o site inteiro
-- [ ] Adicionar modelos de layout e pacotes de ícones
-- [ ] Conectar cores, efeitos e ícones a todas as páginas
+- [x] Adicionar modelos de layout e pacotes de ícones
+- [x] Conectar cores, efeitos e ícones a todas as páginas
 - [ ] Validar o estúdio completo no computador e celular

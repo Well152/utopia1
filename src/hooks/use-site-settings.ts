@@ -106,6 +106,8 @@ export function themeVars(s: SiteSettings): React.CSSProperties {
     "--primary": `oklch(0.78 0.16 ${s.accent_hue})`,
     "--accent": `oklch(0.32 0.06 ${s.accent_hue})`,
     "--ring": `oklch(0.78 0.16 ${s.accent_hue})`,
+    "--tactical": `oklch(0.78 0.16 ${s.accent_hue})`,
+    "--tactical-frost": s.foreground_hex || "oklch(0.95 0.01 90)",
     "--radius": `${(s.radius_px ?? 10) / 16}rem`,
     "--font-display": `"${s.font_display || "Cinzel"}", Georgia, serif`,
     "--font-sans": `"${s.font_body || "Inter"}", ui-sans-serif, system-ui, sans-serif`,
@@ -117,6 +119,7 @@ export function themeVars(s: SiteSettings): React.CSSProperties {
   if (s.bg_hex) vars["--background"] = s.bg_hex;
   if (s.card_hex) {
     vars["--card"] = s.card_hex;
+    vars["--card-foreground"] = s.foreground_hex || "var(--foreground)";
     vars["--popover"] = s.card_hex;
     vars["--secondary"] = s.card_hex;
     vars["--muted"] = s.card_hex;

@@ -43,5 +43,5 @@ export function ThemedIcon({ slot, className, ...props }: LucideProps & { slot: 
   const { settings } = useSiteSettings();
   const name = getIconName(slot, settings.icon_pack, settings.icon_overrides);
   const Icon = icons[name as keyof typeof icons] ?? icons.Circle;
-  return <Icon className={className} size={props.size ?? settings.icon_size} strokeWidth={props.strokeWidth ?? settings.icon_stroke} {...props} />;
+  return <Icon className={`themed-icon ${className ?? ""}`} size={props.size ?? settings.icon_size} strokeWidth={props.strokeWidth ?? settings.icon_stroke} {...props} />;
 }
