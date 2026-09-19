@@ -47,9 +47,9 @@ function AppLayout() {
         .eq("id", user.id)
         .maybeSingle();
       if (!active || !data) return;
-      const accountPhoto = typeof user.user_metadata.avatar_url === "string"
+      const accountPhoto = typeof user.user_metadata?.avatar_url === "string"
         ? user.user_metadata.avatar_url
-        : typeof user.user_metadata.picture === "string"
+        : typeof user.user_metadata?.picture === "string"
           ? user.user_metadata.picture
           : null;
       if (!data.avatar_url && accountPhoto) {
