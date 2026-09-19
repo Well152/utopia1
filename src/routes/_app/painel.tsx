@@ -30,6 +30,13 @@ export const Route = createFileRoute("/_app/painel")({
         name: "description",
         content: "Acompanhe os spawns semanais e marque quem fez cada boss em tempo real.",
       },
+      { property: "og:title", content: "Painel de Bosses — Boss Tracker" },
+      {
+        property: "og:description",
+        content: "Acompanhe spawns semanais e marcações da sua equipe em tempo real.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: PainelPage,
