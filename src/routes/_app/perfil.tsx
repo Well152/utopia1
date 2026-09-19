@@ -61,7 +61,7 @@ function PerfilPage() {
     setSaving(false);
     if (error) return toast.error(error.message);
     const remembered = readRememberedAccount();
-    if (remembered?.email === user.email) {
+    if (remembered && remembered.email === user.email) {
       rememberAccount({
         email: remembered.email,
         nome: nome.trim() || "Jogador",

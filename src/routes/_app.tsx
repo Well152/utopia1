@@ -61,7 +61,7 @@ function AppLayout() {
       }
       setProfile(data);
       const remembered = readRememberedAccount();
-      if (remembered?.email === user.email) {
+      if (remembered && remembered.email === user.email) {
         rememberAccount({ email: remembered.email, nome: data.nome, avatarUrl: data.avatar_url });
       }
     };
