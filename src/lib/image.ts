@@ -1,4 +1,4 @@
-/** Lê um arquivo de imagem, redimensiona e devolve um data URL JPEG leve. */
+/** Lê um arquivo de imagem; preserva GIFs animados e otimiza os demais formatos. */
 export async function fileToAvatarDataUrl(file: File, size = 256, quality = 0.85) {
   if (!file.type.startsWith("image/")) throw new Error("Selecione um arquivo de imagem.");
   if (file.size > 10 * 1024 * 1024) throw new Error("Imagem muito grande (máx. 10MB).");
@@ -9,6 +9,12 @@ export async function fileToAvatarDataUrl(file: File, size = 256, quality = 0.85
     fr.onerror = () => reject(new Error("Falha ao ler o arquivo."));
     fr.readAsDataURL(file);
   });
+
+  // Canvas mantém apenas o primeiro quadro. O GIF precisa permanecer original.
+  if (file.type === "image/gif") {
+    if (file.size > 3 * 1024 * 1024) throw new Error("GIF muito grande (máx. 3MB).");
+    return dataUrl;
+  }
 
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();

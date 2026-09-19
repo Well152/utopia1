@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Save, ArrowLeft, User, Loader2, Upload, X } from "lucide-react";
 import { fileToAvatarDataUrl } from "@/lib/image";
 import { Avatar } from "@/components/Avatar";
+import { readRememberedAccount, rememberAccount } from "@/lib/remembered-account";
 
 export const Route = createFileRoute("/_app/perfil")({
   head: () => ({
@@ -59,6 +60,14 @@ function PerfilPage() {
       });
     setSaving(false);
     if (error) return toast.error(error.message);
+    const remembered = readRememberedAccount();
+    if (remembered && remembered.email === user.email) {
+      rememberAccount({
+        email: remembered.email,
+        nome: nome.trim() || "Jogador",
+        avatarUrl: avatarUrl.trim() || null,
+      });
+    }
     window.dispatchEvent(new CustomEvent("profile-updated"));
     toast.success("Perfil atualizado!");
     navigate({ to: "/painel" });
@@ -120,7 +129,7 @@ function PerfilPage() {
               <input
                 ref={fileRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 className="hidden"
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
@@ -163,7 +172,7 @@ function PerfilPage() {
               className="mt-2 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              A imagem importada é recortada em quadrado e otimizada automaticamente.
+               JPG, PNG e WebP são otimizadas automaticamente. GIF mantém a animação (máx. 3MB).
             </p>
           </Field>
 
