@@ -65,8 +65,10 @@ function AppLayout() {
       .channel(`header-profile-${user.id}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${user.id}` }, loadProfile)
       .subscribe();
+    window.addEventListener("profile-updated", loadProfile);
     return () => {
       active = false;
+      window.removeEventListener("profile-updated", loadProfile);
       supabase.removeChannel(channel);
     };
   }, [user]);
