@@ -5,7 +5,7 @@
 - [x] Garantir sessão persistente e foto da conta
 - [x] Validar login e painel administrativo
 
-- [ ] Adicionar opção para manter a conta lembrada no login
-- [ ] Mostrar foto e dados da conta lembrada
-- [ ] Preservar animação de fotos GIF
-- [ ] Validar o novo fluxo no navegador
+- [x] Adicionar opção para manter a conta lembrada no login
+- [x] Mostrar foto e dados da conta lembrada
+- [x] Preservar animação de fotos GIF
+- [x] Validar o novo fluxo no navegador
