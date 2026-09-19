@@ -20,6 +20,10 @@ export const Route = createFileRoute("/_app/admin")({
     meta: [
       { title: "Painel Admin — Boss Tracker" },
       { name: "description", content: "Gerenciamento de administradores." },
+      { property: "og:title", content: "Painel Admin — Boss Tracker" },
+      { property: "og:description", content: "Gerencie bosses, horários, jogadores e aparência do Boss Tracker." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: AdminPage,

@@ -152,6 +152,51 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_bosses: {
+        Row: {
+          boss_key: string
+          camada: string
+          created_at: string
+          hidden: boolean
+          id: string
+          level: string
+          local: string
+          mundo: string
+          nome: string
+          spawns: string[]
+          spawns_by_region: Json
+          updated_at: string
+        }
+        Insert: {
+          boss_key: string
+          camada?: string
+          created_at?: string
+          hidden?: boolean
+          id?: string
+          level?: string
+          local: string
+          mundo: string
+          nome: string
+          spawns?: string[]
+          spawns_by_region?: Json
+          updated_at?: string
+        }
+        Update: {
+          boss_key?: string
+          camada?: string
+          created_at?: string
+          hidden?: boolean
+          id?: string
+          level?: string
+          local?: string
+          mundo?: string
+          nome?: string
+          spawns?: string[]
+          spawns_by_region?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       custom_roles: {
         Row: {
           color: string

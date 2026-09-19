@@ -1,383 +1,310 @@
 import { useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { BOSSES } from "@/data/bosses";
-import { useBosses, spawnsFor } from "@/hooks/use-bosses";
+import { Clock3, Eye, EyeOff, Globe2, Loader2, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { BOSSES, type Boss } from "@/data/bosses";
+import { spawnsFor, useBosses } from "@/hooks/use-bosses";
 import { useRegion } from "@/hooks/use-region";
-import { Clock3, Save, RotateCcw, Eye, EyeOff, Search, Globe2, Loader2 } from "lucide-react";
-
-/** Aceita "13:00", "1:00 PM", "01:00 pm" → "01:00 PM" (formato usado no painel). */
-function normalizeSpawn(raw: string): string | null {
-  const s = raw.trim();
-  if (!s) return null;
-  const ampm = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (ampm) {
-    const h = Number(ampm[1]) % 12;
-    const p = ampm[3].toUpperCase();
-    return `${String(h === 0 ? 12 : h).padStart(2, "0")}:${ampm[2]} ${p}`;
-  }
-  const h24 = s.match(/^(\d{1,2}):(\d{2})$/);
-  if (h24) {
-    let h = Number(h24[1]);
-    const m = h24[2];
-    if (h > 23 || Number(m) > 59) return null;
-    const p = h >= 12 ? "PM" : "AM";
-    h = h % 12 === 0 ? 12 : h % 12;
-    return `${String(h).padStart(2, "0")}:${m} ${p}`;
-  }
-  return null;
-}
-
-function toMinutes(s: string): number {
-  const m = s.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
-  if (!m) return 0;
-  let h = Number(m[1]);
-  if (m[3].toUpperCase() === "PM" && h !== 12) h += 12;
-  if (m[3].toUpperCase() === "AM" && h === 12) h = 0;
-  return h * 60 + Number(m[2]);
-}
-
-function fromMinutes(total: number): string {
-  const m = ((total % 1440) + 1440) % 1440;
-  const h24 = Math.floor(m / 60);
-  const p = h24 >= 12 ? "PM" : "AM";
-  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${String(h12).padStart(2, "0")}:${String(m % 60).padStart(2, "0")} ${p}`;
-}
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 const BASE = "__base__";
+type Draft = { nome: string; times: string[] };
+type NewBoss = { nome: string; mundo: string; camada: string; level: string; local: string; times: string[] };
+const EMPTY_BOSS: NewBoss = { nome: "", mundo: "W1", camada: "Camada 1", level: "", local: "", times: ["12:00"] };
+
+function toMinutes(value: string) {
+  const ampm = value.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (ampm) {
+    let hour = Number(ampm[1]) % 12;
+    if (ampm[3].toUpperCase() === "PM") hour += 12;
+    return hour * 60 + Number(ampm[2]);
+  }
+  const h24 = value.match(/^(\d{1,2}):(\d{2})$/);
+  if (!h24) return -1;
+  const hour = Number(h24[1]);
+  const minute = Number(h24[2]);
+  return hour <= 23 && minute <= 59 ? hour * 60 + minute : -1;
+}
+
+function to24(value: string) {
+  const minutes = toMinutes(value);
+  if (minutes < 0) return "00:00";
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+function toDisplay(value: string) {
+  const minutes = toMinutes(value);
+  if (minutes < 0) return null;
+  const hour = Math.floor(minutes / 60);
+  const period = hour >= 12 ? "PM" : "AM";
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${String(hour12).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")} ${period}`;
+}
+
+function shiftTime(value: string, amount: number) {
+  const minutes = toMinutes(value);
+  const shifted = ((minutes + amount) % 1440 + 1440) % 1440;
+  return `${String(Math.floor(shifted / 60)).padStart(2, "0")}:${String(shifted % 60).padStart(2, "0")}`;
+}
+
+function slug(value: string) {
+  return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+function TimeEditor({ times, onChange }: { times: string[]; onChange: (times: string[]) => void }) {
+  const sorted = [...times].sort((a, b) => toMinutes(a) - toMinutes(b));
+  return (
+    <div className="flex flex-wrap gap-2">
+      {sorted.map((time, index) => (
+        <div key={`${time}-${index}`} className="flex items-center rounded-md border border-border bg-background/70 shadow-sm">
+          <Input
+            type="time"
+            value={to24(time)}
+            aria-label={`Horário ${index + 1}`}
+            onChange={(event) => {
+              const next = [...sorted];
+              next[index] = event.target.value;
+              onChange(next);
+            }}
+            className="h-9 w-[112px] border-0 bg-transparent shadow-none focus-visible:ring-0"
+          />
+          <Button type="button" variant="ghost" size="icon" className="h-9 w-8 text-muted-foreground hover:text-destructive" onClick={() => onChange(sorted.filter((_, i) => i !== index))} title="Remover horário">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      ))}
+      <Button type="button" variant="outline" size="sm" onClick={() => onChange([...sorted, "12:00"])}>
+        <Plus className="h-4 w-4" /> Horário
+      </Button>
+    </div>
+  );
+}
 
 export function BossSchedules() {
-  const { overrides } = useBosses();
+  const { allBosses, overrides, customBosses } = useBosses();
   const { regions } = useRegion();
-  const [scope, setScope] = useState<string>(BASE);
+  const [scope, setScope] = useState(BASE);
   const [filter, setFilter] = useState("");
-  const [drafts, setDrafts] = useState<Record<string, { nome: string; spawns: string }>>({});
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [shifting, setShifting] = useState(false);
-
+  const [showNew, setShowNew] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newBoss, setNewBoss] = useState<NewBoss>(EMPTY_BOSS);
   const region = scope === BASE ? undefined : scope;
+  const customKeys = useMemo(() => new Set(customBosses.map((boss) => boss.boss_key)), [customBosses]);
 
   const list = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    return BOSSES.filter(
-      (b) =>
-        !q ||
-        b.nome.toLowerCase().includes(q) ||
-        b.local.toLowerCase().includes(q) ||
-        b.mundo.toLowerCase().includes(q),
-    );
-  }, [filter]);
+    const query = filter.trim().toLowerCase();
+    return allBosses.filter((boss) => !query || `${boss.nome} ${boss.local} ${boss.mundo}`.toLowerCase().includes(query));
+  }, [allBosses, filter]);
 
-  function draftFor(key: string) {
-    const b = BOSSES.find((x) => x.key === key)!;
-    const o = overrides[key];
-    return (
-      drafts[`${scope}:${key}`] ?? {
-        nome: o?.nome ?? b.nome,
-        spawns: spawnsFor(b, o, region).join(", "),
-      }
-    );
+  function draftFor(boss: Boss): Draft {
+    const stored = drafts[`${scope}:${boss.key}`];
+    if (stored) return stored;
+    const override = overrides[boss.key];
+    const custom = customBosses.find((item) => item.boss_key === boss.key);
+    const spawns = custom
+      ? region && custom.spawns_by_region?.[region]?.length
+        ? custom.spawns_by_region[region]
+        : custom.spawns
+      : spawnsFor(boss, override, region);
+    return { nome: boss.nome, times: spawns.map(to24) };
   }
 
-  function set(key: string, patch: Partial<{ nome: string; spawns: string }>) {
-    const cur = draftFor(key);
-    setDrafts((d) => ({ ...d, [`${scope}:${key}`]: { ...cur, ...patch } }));
+  function updateDraft(boss: Boss, patch: Partial<Draft>) {
+    const current = draftFor(boss);
+    setDrafts((all) => ({ ...all, [`${scope}:${boss.key}`]: { ...current, ...patch } }));
   }
 
   function clearDraft(key: string) {
-    setDrafts((x) => {
-      const c = { ...x };
-      delete c[`${scope}:${key}`];
-      return c;
+    setDrafts((all) => {
+      const next = { ...all };
+      delete next[`${scope}:${key}`];
+      return next;
     });
   }
 
-  function rowFor(key: string, spawns: string[], nome: string | null) {
-    const o = overrides[key];
-    const b = BOSSES.find((x) => x.key === key)!;
-    if (region) {
-      return {
-        boss_key: key,
-        nome: nome,
-        spawns: o?.spawns ?? null,
-        spawns_by_region: { ...(o?.spawns_by_region ?? {}), [region]: spawns },
-        hidden: o?.hidden ?? false,
-      };
-    }
-    return {
-      boss_key: key,
-      nome: nome,
-      spawns,
-      spawns_by_region: o?.spawns_by_region ?? {},
-      hidden: o?.hidden ?? false,
-    };
-    void b;
-  }
-
-  async function save(key: string) {
-    const d = draftFor(key);
-    const parts = d.spawns.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
-    const spawns: string[] = [];
-    for (const p of parts) {
-      const n = normalizeSpawn(p);
-      if (!n) return toast.error(`Horário inválido: "${p}" (use 13:00 ou 01:00 PM)`);
-      spawns.push(n);
-    }
-    setSavingKey(key);
-    const { data, error } = await supabase
-      .from("boss_overrides")
-      .upsert(rowFor(key, spawns, d.nome.trim() || null), { onConflict: "boss_key" })
-      .select("boss_key")
-      .single();
-    setSavingKey(null);
-    if (error) return toast.error(error.message);
-    if (!data) return toast.error("O horário não foi confirmado pelo banco. Tente novamente.");
-    clearDraft(key);
-    toast.success(region ? `Horários do fuso ${region} atualizados!` : "Horários atualizados!");
-  }
-
-  async function toggleHidden(key: string) {
-    const hidden = !(overrides[key]?.hidden ?? false);
-    const o = overrides[key];
-    const { error } = await supabase.from("boss_overrides").upsert(
-      {
-        boss_key: key,
-        nome: o?.nome ?? null,
-        spawns: o?.spawns ?? null,
-        spawns_by_region: o?.spawns_by_region ?? {},
-        hidden,
-      },
-      { onConflict: "boss_key" },
-    );
-    if (error) return toast.error(error.message);
-    toast.success(hidden ? "Boss oculto no painel" : "Boss visível novamente");
-  }
-
-  async function reset(key: string) {
-    const o = overrides[key];
-    if (region) {
-      if (!confirm(`Voltar este boss para o horário padrão no fuso ${region}?`)) return;
-      const byRegion = { ...(o?.spawns_by_region ?? {}) };
-      delete byRegion[region];
-      const { error } = await supabase.from("boss_overrides").upsert(
-        {
-          boss_key: key,
-          nome: o?.nome ?? null,
-          spawns: o?.spawns ?? null,
-          spawns_by_region: byRegion,
-          hidden: o?.hidden ?? false,
-        },
-        { onConflict: "boss_key" },
-      );
+  async function save(boss: Boss) {
+    const draft = draftFor(boss);
+    const spawns = draft.times.map(toDisplay);
+    if (spawns.some((time) => !time)) return toast.error("Revise os horários informados.");
+    const cleanSpawns = spawns.filter((time): time is string => Boolean(time));
+    setSavingKey(boss.key);
+    if (customKeys.has(boss.key)) {
+      const row = customBosses.find((item) => item.boss_key === boss.key);
+      if (!row) {
+        setSavingKey(null);
+        return toast.error("Boss personalizado não encontrado.");
+      }
+      const byRegion = { ...(row.spawns_by_region ?? {}) };
+      if (region) byRegion[region] = cleanSpawns;
+      const { error } = await supabase.from("custom_bosses").update({
+        nome: draft.nome.trim() || boss.nome,
+        spawns: region ? row.spawns : cleanSpawns,
+        spawns_by_region: byRegion,
+      }).eq("boss_key", boss.key);
+      setSavingKey(null);
       if (error) return toast.error(error.message);
     } else {
-      if (!confirm("Voltar este boss para os horários originais?")) return;
-      const { error } = await supabase.from("boss_overrides").delete().eq("boss_key", key);
+      const override = overrides[boss.key];
+      const byRegion = { ...(override?.spawns_by_region ?? {}) };
+      if (region) byRegion[region] = cleanSpawns;
+      const { error } = await supabase.from("boss_overrides").upsert({
+        boss_key: boss.key,
+        nome: draft.nome.trim() || null,
+        spawns: region ? override?.spawns ?? null : cleanSpawns,
+        spawns_by_region: byRegion,
+        hidden: override?.hidden ?? false,
+      }, { onConflict: "boss_key" });
+      setSavingKey(null);
       if (error) return toast.error(error.message);
     }
-    clearDraft(key);
-    toast.success("Boss restaurado");
+    clearDraft(boss.key);
+    toast.success(region ? `Horários de ${region} salvos` : "Boss atualizado");
   }
 
-  /** Desloca todos os horários do fuso selecionado (útil quando EU/ASIA/INMENA estão fora de sincronia). */
-  async function shiftAll(minutes: number) {
-    if (!region) return toast.error("Escolha um fuso para deslocar os horários");
-    if (!confirm(`Deslocar TODOS os bosses do fuso ${region} em ${minutes > 0 ? "+" : ""}${minutes} min?`))
-      return;
-    setShifting(true);
-    const rows = BOSSES.map((b) => {
-      const o = overrides[b.key];
-      const spawns = spawnsFor(b, o, region).map((s) => fromMinutes(toMinutes(s) + minutes));
-      return {
-        boss_key: b.key,
-        nome: o?.nome ?? null,
-        spawns: o?.spawns ?? null,
-        spawns_by_region: { ...(o?.spawns_by_region ?? {}), [region]: spawns },
-        hidden: o?.hidden ?? false,
-      };
-    });
-    const { error } = await supabase.from("boss_overrides").upsert(rows, { onConflict: "boss_key" });
-    setShifting(false);
-    if (error) return toast.error(error.message);
-    setDrafts({});
-    toast.success(`Horários do fuso ${region} deslocados em ${minutes} min`);
+  async function toggleHidden(boss: Boss) {
+    if (customKeys.has(boss.key)) {
+      const row = customBosses.find((item) => item.boss_key === boss.key);
+      if (!row) return;
+      const { error } = await supabase.from("custom_bosses").update({ hidden: !row.hidden }).eq("boss_key", boss.key);
+      if (error) return toast.error(error.message);
+    } else {
+      const override = overrides[boss.key];
+      const { error } = await supabase.from("boss_overrides").upsert({
+        boss_key: boss.key,
+        nome: override?.nome ?? null,
+        spawns: override?.spawns ?? null,
+        spawns_by_region: override?.spawns_by_region ?? {},
+        hidden: !(override?.hidden ?? false),
+      }, { onConflict: "boss_key" });
+      if (error) return toast.error(error.message);
+    }
   }
 
-  async function copyBaseToRegion() {
-    if (!region) return;
-    if (!confirm(`Copiar os horários padrão para o fuso ${region}?`)) return;
-    setShifting(true);
-    const rows = BOSSES.map((b) => {
-      const o = overrides[b.key];
-      return {
-        boss_key: b.key,
-        nome: o?.nome ?? null,
-        spawns: o?.spawns ?? null,
-        spawns_by_region: {
-          ...(o?.spawns_by_region ?? {}),
-          [region]: spawnsFor(b, o, undefined),
-        },
-        hidden: o?.hidden ?? false,
-      };
-    });
-    const { error } = await supabase.from("boss_overrides").upsert(rows, { onConflict: "boss_key" });
-    setShifting(false);
+  async function reset(boss: Boss) {
+    if (customKeys.has(boss.key)) {
+      const row = customBosses.find((item) => item.boss_key === boss.key);
+      if (!row || !region) return;
+      const byRegion = { ...(row.spawns_by_region ?? {}) };
+      delete byRegion[region];
+      const { error } = await supabase.from("custom_bosses").update({ spawns_by_region: byRegion }).eq("boss_key", boss.key);
+      if (error) return toast.error(error.message);
+    } else if (region) {
+      const override = overrides[boss.key];
+      const byRegion = { ...(override?.spawns_by_region ?? {}) };
+      delete byRegion[region];
+      const { error } = await supabase.from("boss_overrides").upsert({ boss_key: boss.key, nome: override?.nome ?? null, spawns: override?.spawns ?? null, spawns_by_region: byRegion, hidden: override?.hidden ?? false }, { onConflict: "boss_key" });
+      if (error) return toast.error(error.message);
+    } else {
+      const { error } = await supabase.from("boss_overrides").delete().eq("boss_key", boss.key);
+      if (error) return toast.error(error.message);
+    }
+    clearDraft(boss.key);
+    toast.success("Horário restaurado");
+  }
+
+  async function deleteCustom(boss: Boss) {
+    if (!confirm(`Excluir o boss personalizado “${boss.nome}”?`)) return;
+    const { error } = await supabase.from("custom_bosses").delete().eq("boss_key", boss.key);
     if (error) return toast.error(error.message);
+    toast.success("Boss excluído");
+  }
+
+  async function createBoss() {
+    if (!newBoss.nome.trim() || !newBoss.local.trim() || !newBoss.mundo.trim()) return toast.error("Preencha nome, mundo e local.");
+    const displayTimes = newBoss.times.map(toDisplay);
+    if (displayTimes.some((time) => !time)) return toast.error("Revise os horários.");
+    setCreating(true);
+    const key = `custom:${slug(newBoss.mundo)}:${slug(newBoss.nome)}:${Date.now().toString(36)}`;
+    const { error } = await supabase.from("custom_bosses").insert({
+      boss_key: key,
+      nome: newBoss.nome.trim(),
+      mundo: newBoss.mundo.trim(),
+      camada: newBoss.camada.trim() || "Camada 1",
+      level: newBoss.level.trim() || "-",
+      local: newBoss.local.trim(),
+      spawns: displayTimes.filter((time): time is string => Boolean(time)),
+    });
+    setCreating(false);
+    if (error) return toast.error(error.message);
+    setNewBoss(EMPTY_BOSS);
+    setShowNew(false);
+    toast.success("Novo boss adicionado ao painel");
+  }
+
+  async function shiftAll(amount: number) {
+    if (!region || !confirm(`Mover todos os horários de ${region} em ${amount > 0 ? "+" : ""}${amount} minutos?`)) return;
+    setShifting(true);
+    const standardRows = BOSSES.map((boss) => {
+      const override = overrides[boss.key];
+      return { boss_key: boss.key, nome: override?.nome ?? null, spawns: override?.spawns ?? null, spawns_by_region: { ...(override?.spawns_by_region ?? {}), [region]: spawnsFor(boss, override, region).map((time) => toDisplay(shiftTime(time, amount))).filter((time): time is string => Boolean(time)) }, hidden: override?.hidden ?? false };
+    });
+    const customUpdates = customBosses.map((boss) => supabase.from("custom_bosses").update({ spawns_by_region: { ...(boss.spawns_by_region ?? {}), [region]: (boss.spawns_by_region?.[region] ?? boss.spawns).map((time) => toDisplay(shiftTime(time, amount))).filter((time): time is string => Boolean(time)) } }).eq("boss_key", boss.boss_key));
+    const results = await Promise.all([supabase.from("boss_overrides").upsert(standardRows, { onConflict: "boss_key" }), ...customUpdates]);
+    setShifting(false);
+    const failed = results.find((result) => result.error);
+    if (failed?.error) return toast.error(failed.error.message);
     setDrafts({});
-    toast.success("Horários padrão copiados");
+    toast.success(`Horários de ${region} ajustados`);
   }
 
   return (
-    <section className="panel p-4 mb-6">
-      <h2 className="font-semibold mb-1 flex items-center gap-2">
-        <Clock3 className="h-4 w-4 text-primary" /> Horários dos bosses por fuso
-      </h2>
-      <p className="text-xs text-muted-foreground mb-3">
-        Escolha o fuso e edite os horários daquele servidor (separe por vírgula, use 13:00 ou 01:00
-        PM). Os horários são sempre a hora local do servidor escolhido. O "Padrão" vale para os fusos
-        que não tiverem horário próprio.
-      </p>
+    <section className="panel mb-6 overflow-hidden">
+      <header className="border-b border-border/60 bg-secondary/25 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 font-display text-lg"><Clock3 className="h-5 w-5 text-primary" /> Horários e bosses</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Edite cada horário separadamente ou cadastre um boss novo.</p>
+          </div>
+          <Button onClick={() => setShowNew((value) => !value)}><Plus className="h-4 w-4" /> Novo boss</Button>
+        </div>
+      </header>
 
-      <div className="mb-3 flex flex-wrap items-center gap-1.5">
-        <Globe2 className="mr-1 h-4 w-4 text-primary" />
-        <button
-          onClick={() => setScope(BASE)}
-          className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
-            scope === BASE
-              ? "border-primary/60 bg-primary/15 text-primary"
-              : "border-border bg-background/60 hover:border-primary/40"
-          }`}
-        >
-          Padrão
-        </button>
-        {regions.map((r) => {
-          const has = Object.values(overrides).some(
-            (o) => (o.spawns_by_region?.[r.key]?.length ?? 0) > 0,
-          );
-          return (
-            <button
-              key={r.key}
-              onClick={() => setScope(r.key)}
-              className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition ${
-                scope === r.key
-                  ? "border-primary/60 bg-primary/15 text-primary"
-                  : "border-border bg-background/60 hover:border-primary/40"
-              }`}
-            >
-              {r.flag} {r.key}
-              {has && <span className="ml-1 text-primary">•</span>}
-            </button>
-          );
-        })}
-      </div>
-
-      {region && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-border/60 bg-secondary/30 p-2.5">
-          <span className="text-xs text-muted-foreground">
-            Ajuste rápido do fuso <b className="text-foreground">{region}</b>:
-          </span>
-          {[-60, -30, 30, 60].map((m) => (
-            <button
-              key={m}
-              disabled={shifting}
-              onClick={() => shiftAll(m)}
-              className="rounded-md border border-border bg-background/60 px-2.5 py-1 text-xs font-semibold hover:border-primary/60 disabled:opacity-50"
-            >
-              {m > 0 ? `+${m}` : m} min
-            </button>
-          ))}
-          <button
-            disabled={shifting}
-            onClick={copyBaseToRegion}
-            className="ml-auto inline-flex items-center gap-1 rounded-md border border-border bg-background/60 px-2.5 py-1 text-xs font-semibold hover:border-primary/60 disabled:opacity-50"
-          >
-            {shifting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Copiar padrão
-          </button>
+      {showNew && (
+        <div className="border-b border-primary/30 bg-primary/5 p-4 sm:p-5">
+          <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold">Cadastrar novo boss</h3><Button variant="ghost" size="icon" onClick={() => setShowNew(false)}><X /></Button></div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <Input placeholder="Nome do boss" value={newBoss.nome} onChange={(e) => setNewBoss((b) => ({ ...b, nome: e.target.value }))} className="lg:col-span-2" />
+            <Input placeholder="Mundo (ex.: W9)" value={newBoss.mundo} onChange={(e) => setNewBoss((b) => ({ ...b, mundo: e.target.value }))} />
+            <Input placeholder="Camada" value={newBoss.camada} onChange={(e) => setNewBoss((b) => ({ ...b, camada: e.target.value }))} />
+            <Input placeholder="Nível" value={newBoss.level} onChange={(e) => setNewBoss((b) => ({ ...b, level: e.target.value }))} />
+            <Input placeholder="Local do spawn" value={newBoss.local} onChange={(e) => setNewBoss((b) => ({ ...b, local: e.target.value }))} className="sm:col-span-2 lg:col-span-5" />
+          </div>
+          <div className="mt-4"><p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Horários padrão</p><TimeEditor times={newBoss.times} onChange={(times) => setNewBoss((b) => ({ ...b, times }))} /></div>
+          <div className="mt-4 flex justify-end"><Button onClick={createBoss} disabled={creating}>{creating ? <Loader2 className="animate-spin" /> : <Save />} Cadastrar boss</Button></div>
         </div>
       )}
 
-      <div className="relative mb-3">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          placeholder="Buscar boss, local ou mundo…"
-          className="w-full rounded-md border border-border bg-secondary/40 pl-9 pr-3 py-2 text-sm outline-none focus:border-primary/60"
-        />
-      </div>
+      <div className="p-4 sm:p-5">
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="flex flex-wrap items-center gap-1.5"><Globe2 className="mr-1 h-4 w-4 text-primary" /><Button size="sm" variant={scope === BASE ? "default" : "outline"} onClick={() => setScope(BASE)}>Padrão</Button>{regions.map((r) => <Button key={r.key} size="sm" variant={scope === r.key ? "default" : "outline"} onClick={() => setScope(r.key)}>{r.flag} {r.key}</Button>)}</div>
+          <div className="relative min-w-[220px] flex-1 lg:ml-auto lg:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Buscar boss, mundo ou local" className="pl-9" /></div>
+        </div>
 
-      <div className="max-h-[520px] space-y-3 overflow-y-auto pr-1">
-        {list.map((b) => {
-          const d = draftFor(b.key);
-          const o = overrides[b.key];
-          const dirty = !!drafts[`${scope}:${b.key}`];
-          const custom = region
-            ? (o?.spawns_by_region?.[region]?.length ?? 0) > 0
-            : (o?.spawns?.length ?? 0) > 0;
-          return (
-            <div key={b.key} className="rounded-md border border-border/60 bg-secondary/30 p-3">
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <input
-                  value={d.nome}
-                  onChange={(e) => set(b.key, { nome: e.target.value })}
-                  className="w-40 rounded-md border border-border bg-background/60 px-2 py-1 text-sm font-semibold outline-none focus:border-primary/60"
-                />
-                <span className="rounded border border-border bg-background/40 px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
-                  {b.mundo} · {b.local}
-                </span>
-                {custom && (
-                  <span className="rounded border border-primary/40 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-primary">
-                    {region ? region : "editado"}
-                  </span>
-                )}
-                {o?.hidden && (
-                  <span className="rounded border border-destructive/50 bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-destructive">
-                    oculto
-                  </span>
-                )}
-                <div className="ml-auto flex items-center gap-1">
-                  <button
-                    onClick={() => toggleHidden(b.key)}
-                    className="grid h-8 w-8 place-items-center rounded-md border border-border bg-background/60 hover:border-primary/60"
-                    title={o?.hidden ? "Mostrar no painel" : "Ocultar do painel"}
-                  >
-                    {o?.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  </button>
-                  {(custom || (!region && o)) && (
-                    <button
-                      onClick={() => reset(b.key)}
-                      className="grid h-8 w-8 place-items-center rounded-md border border-border bg-background/60 hover:border-destructive/60 hover:text-destructive"
-                      title="Restaurar"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                  <button
-                    onClick={() => save(b.key)}
-                    disabled={savingKey === b.key}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
-                      dirty
-                        ? "border-primary/60 bg-primary/15 text-primary"
-                        : "border-border bg-background/60"
-                    }`}
-                  >
-                    <Save className="h-3.5 w-3.5" /> Salvar
-                  </button>
-                </div>
+        {region && <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-border bg-secondary/30 p-3"><span className="mr-1 text-xs text-muted-foreground">Ajustar todos em <b className="text-foreground">{region}</b></span>{[-60, -30, 30, 60].map((amount) => <Button key={amount} variant="outline" size="sm" disabled={shifting} onClick={() => shiftAll(amount)}>{amount > 0 ? `+${amount}` : amount} min</Button>)}</div>}
+
+        <div className="space-y-3">
+          {list.map((boss) => {
+            const draft = draftFor(boss);
+            const override = overrides[boss.key];
+            const custom = customKeys.has(boss.key);
+            const customRow = customBosses.find((item) => item.boss_key === boss.key);
+            const hidden = custom ? customRow?.hidden : override?.hidden;
+            const dirty = Boolean(drafts[`${scope}:${boss.key}`]);
+            const hasCustomTime = region ? custom ? Boolean(customRow?.spawns_by_region?.[region]?.length) : Boolean(override?.spawns_by_region?.[region]?.length) : custom || Boolean(override?.spawns?.length);
+            return <article key={boss.key} className={`rounded-md border p-4 transition ${dirty ? "border-primary/60 bg-primary/5" : "border-border/60 bg-secondary/20"}`}>
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+                <div className="min-w-0 lg:w-72"><Input value={draft.nome} onChange={(e) => updateDraft(boss, { nome: e.target.value })} className="font-semibold" /><p className="mt-1.5 truncate text-xs text-muted-foreground">{boss.mundo} · {boss.camada} · {boss.local}</p><div className="mt-2 flex gap-1">{custom && <span className="chip">personalizado</span>}{hasCustomTime && <span className="chip">{region ?? "editado"}</span>}{hidden && <span className="chip text-destructive">oculto</span>}</div></div>
+                <div className="min-w-0 flex-1"><p className="mb-2 text-[11px] font-semibold uppercase text-muted-foreground">Spawns em {region ?? "horário padrão"}</p><TimeEditor times={draft.times} onChange={(times) => updateDraft(boss, { times })} /></div>
+                <div className="flex shrink-0 gap-1 lg:flex-col"><Button variant="outline" size="icon" onClick={() => toggleHidden(boss)} title={hidden ? "Mostrar boss" : "Ocultar boss"}>{hidden ? <EyeOff /> : <Eye />}</Button>{(hasCustomTime || (!region && override)) && <Button variant="outline" size="icon" onClick={() => reset(boss)} title="Restaurar"><RotateCcw /></Button>}<Button size="icon" onClick={() => save(boss)} disabled={savingKey === boss.key} title="Salvar">{savingKey === boss.key ? <Loader2 className="animate-spin" /> : <Save />}</Button>{custom && <Button variant="destructive" size="icon" onClick={() => deleteCustom(boss)} title="Excluir boss"><Trash2 /></Button>}</div>
               </div>
-              <textarea
-                value={d.spawns}
-                onChange={(e) => set(b.key, { spawns: e.target.value })}
-                rows={2}
-                className="w-full rounded-md border border-border bg-background/60 px-2 py-1.5 text-xs outline-none focus:border-primary/60"
-              />
-            </div>
-          );
-        })}
-        {list.length === 0 && (
-          <p className="py-6 text-center text-sm text-muted-foreground">Nenhum boss encontrado.</p>
-        )}
+            </article>;
+          })}
+          {list.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Nenhum boss encontrado.</p>}
+        </div>
       </div>
     </section>
   );
