@@ -11,7 +11,7 @@ export function Avatar({
   className?: string;
   textClass?: string;
 }) {
-  const [attempt, setAttempt] = useState(0);
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(null);
   const initials = (nome ?? "?").slice(0, 2).toUpperCase();
   const raw = (url ?? "").trim();
   // Normaliza links do Imgur: qualquer variante (imgur.com/abc, imgur.com/gallery/abc,
@@ -24,15 +24,37 @@ export function Avatar({
     );
     if (imgurMatch) direct = `https://i.imgur.com/${imgurMatch[1]}.jpg`;
     if (!/^https?:\/\//i.test(direct)) return [direct];
-    return [direct, `/api/public/img?url=${encodeURIComponent(direct)}`];
+    // O proxy vem primeiro para evitar bloqueios de hotlink do Imgur e Discord.
+    return [`/api/public/img?url=${encodeURIComponent(direct)}`, direct];
   }, [raw]);
 
-  useEffect(() => setAttempt(0), [raw]);
+  useEffect(() => {
+    let active = true;
+    setResolvedSrc(null);
+    if (candidates.length === 0) return () => { active = false; };
 
-  const src = candidates[attempt];
+    let attempt = 0;
+    const tryNext = () => {
+      const candidate = candidates[attempt];
+      if (!candidate) return;
+      const image = new Image();
+      image.onload = () => {
+        if (active) setResolvedSrc(candidate);
+      };
+      image.onerror = () => {
+        attempt += 1;
+        if (active) tryNext();
+      };
+      image.referrerPolicy = "no-referrer";
+      image.src = candidate;
+    };
+    tryNext();
+    return () => {
+      active = false;
+    };
+  }, [candidates]);
 
-
-  if (!src) {
+  if (!resolvedSrc) {
     return (
       <span
         className={`grid place-items-center rounded-full bg-primary text-primary-foreground font-bold shrink-0 ${className} ${textClass}`}
@@ -43,9 +65,9 @@ export function Avatar({
   }
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={nome ?? ""}
-      onError={() => setAttempt((current) => current + 1)}
+      onError={() => setResolvedSrc(null)}
       referrerPolicy="no-referrer"
       className={`rounded-full object-cover shrink-0 ${className}`}
     />
