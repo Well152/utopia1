@@ -52,6 +52,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
 };
 
 export const FONT_OPTIONS = [
+  "Sora",
+  "Manrope",
   "Cinzel",
   "Inter",
   "Orbitron",

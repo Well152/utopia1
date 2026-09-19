@@ -69,10 +69,10 @@
   --ring: oklch(0.78 0.16 78);
   --gold: oklch(0.82 0.15 82);
   --blood: oklch(0.55 0.22 22);
-  --tactical: oklch(0.75 0.11 210);
-  --tactical-soft: oklch(0.28 0.045 235);
-  --tactical-ink: oklch(0.17 0.025 245);
-  --tactical-frost: oklch(0.92 0.035 210);
+  --tactical: oklch(0.74 0.12 82);
+  --tactical-soft: oklch(0.27 0.035 82);
+  --tactical-ink: oklch(0.16 0.012 82);
+  --tactical-frost: oklch(0.91 0.06 88);
   --sidebar: var(--card);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -110,7 +110,7 @@
 }
 
 @utility command-panel {
-  background: linear-gradient(145deg, color-mix(in oklab, var(--color-card) 96%, var(--color-tactical) 4%), color-mix(in oklab, var(--color-background) 88%, transparent));
+  background: linear-gradient(145deg, color-mix(in oklab, var(--color-card) 97%, var(--color-tactical) 3%), color-mix(in oklab, var(--color-background) 92%, transparent));
   border: 1px solid color-mix(in oklab, var(--color-border) 78%, var(--color-tactical) 22%);
   border-radius: var(--radius-xl);
   box-shadow: 0 18px 44px -32px color-mix(in oklab, var(--color-tactical) 35%, transparent), inset 0 1px 0 color-mix(in oklab, var(--color-tactical-frost) 5%, transparent);
@@ -125,7 +125,7 @@
 @utility command-metric {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, color-mix(in oklab, var(--color-card) 94%, var(--color-tactical) 6%), color-mix(in oklab, var(--color-background) 92%, transparent));
+  background: linear-gradient(135deg, color-mix(in oklab, var(--color-card) 97%, var(--color-tactical) 3%), color-mix(in oklab, var(--color-background) 94%, transparent));
   border: 1px solid color-mix(in oklab, var(--color-border) 78%, var(--color-tactical) 22%);
   border-radius: var(--radius-xl);
   box-shadow: 0 16px 38px -30px color-mix(in oklab, var(--color-tactical) 45%, transparent);
