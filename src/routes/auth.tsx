@@ -7,6 +7,15 @@ import { Swords, ShieldCheck, Loader2, Mail, KeyRound, User2, ArrowLeft, CheckCi
 import { useSiteSettings, themeVars } from "@/hooks/use-site-settings";
 import { useI18n } from "@/lib/i18n";
 import { LanguageSelect } from "@/components/LanguageSelect";
+import { Avatar } from "@/components/Avatar";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  forgetAccount,
+  readRememberedAccount,
+  rememberAccount,
+  REMEMBER_LOGIN_KEY,
+  type RememberedAccount,
+} from "@/lib/remembered-account";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -45,8 +54,14 @@ function AuthPage() {
   const [nome, setNome] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [rememberLogin, setRememberLogin] = useState(true);
+  const [remembered, setRemembered] = useState<RememberedAccount | null>(null);
 
   useEffect(() => {
+    const account = readRememberedAccount();
+    setRemembered(account);
+    setRememberLogin(window.localStorage.getItem(REMEMBER_LOGIN_KEY) !== "false");
+    if (account) setEmail(account.email);
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) navigate({ to: "/painel" });
     });
@@ -81,8 +96,23 @@ function AuthPage() {
           toast.success("Conta criada. Confirme seu e-mail para entrar.");
         }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        if (rememberLogin) {
+          window.localStorage.setItem(REMEMBER_LOGIN_KEY, "true");
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("nome,avatar_url")
+            .eq("id", data.user.id)
+            .maybeSingle();
+          rememberAccount({
+            email: data.user.email ?? email,
+            nome: profile?.nome ?? data.user.user_metadata?.nome ?? email.split("@")[0],
+            avatarUrl: profile?.avatar_url ?? data.user.user_metadata?.avatar_url ?? data.user.user_metadata?.picture ?? null,
+          });
+        } else {
+          forgetAccount();
+        }
         toast.success(t("auth.welcome"));
         navigate({ to: "/painel" });
       }
@@ -155,6 +185,27 @@ function AuthPage() {
                   {settings.login_subtitle || settings.tagline}
                 </p>
               </div>
+
+              {mode === "login" && remembered && (
+                <div className="mb-5 flex items-center gap-3 rounded-lg border border-primary/25 bg-primary/5 p-3">
+                  <Avatar url={remembered.avatarUrl} nome={remembered.nome} className="h-11 w-11 border border-primary/30" textClass="text-sm" />
+                  <div className="min-w-0 flex-1 text-left">
+                    <p className="truncate text-sm font-semibold text-foreground">{remembered.nome}</p>
+                    <p className="truncate text-xs text-muted-foreground">{remembered.email}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      forgetAccount();
+                      setRemembered(null);
+                      setEmail("");
+                    }}
+                    className="text-xs font-semibold text-muted-foreground transition hover:text-destructive"
+                  >
+                    Trocar
+                  </button>
+                </div>
+              )}
 
               {mode !== "forgot" ? (
                 <div className="mb-7 grid grid-cols-2 gap-1 rounded-lg border border-border/70 bg-secondary/50 p-1">
@@ -235,7 +286,15 @@ function AuthPage() {
                   )}
 
                   {mode === "login" && (
-                    <div className="flex justify-end">
+                    <div className="flex items-center justify-between gap-3">
+                      <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                        <Checkbox
+                          checked={rememberLogin}
+                          onCheckedChange={(checked) => setRememberLogin(checked === true)}
+                          aria-label="Manter minha conta salva"
+                        />
+                        Manter minha conta salva
+                      </label>
                       <button
                         type="button"
                         onClick={() => setMode("forgot")}

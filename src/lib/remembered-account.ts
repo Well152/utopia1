@@ -25,7 +25,14 @@ export function readRememberedAccount(): RememberedAccount | null {
 }
 
 export function rememberAccount(account: RememberedAccount) {
-  window.localStorage.setItem(REMEMBER_ACCOUNT_KEY, JSON.stringify(account));
+  try {
+    window.localStorage.setItem(REMEMBER_ACCOUNT_KEY, JSON.stringify(account));
+  } catch {
+    window.localStorage.setItem(
+      REMEMBER_ACCOUNT_KEY,
+      JSON.stringify({ ...account, avatarUrl: null }),
+    );
+  }
 }
 
 export function forgetAccount() {

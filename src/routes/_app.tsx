@@ -13,6 +13,7 @@ import { LanguageSelect } from "@/components/LanguageSelect";
 import { useI18n } from "@/lib/i18n";
 import { useCustomRoles } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
+import { readRememberedAccount, rememberAccount } from "@/lib/remembered-account";
 
 
 function todayBR() {
@@ -59,6 +60,10 @@ function AppLayout() {
         return;
       }
       setProfile(data);
+      const remembered = readRememberedAccount();
+      if (remembered?.email === user.email) {
+        rememberAccount({ email: remembered.email, nome: data.nome, avatarUrl: data.avatar_url });
+      }
     };
     loadProfile();
     const channel = supabase
