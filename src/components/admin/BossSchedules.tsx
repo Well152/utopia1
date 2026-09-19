@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Clock3, Copy, Eye, EyeOff, Globe2, Loader2, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { Clock3, Eye, EyeOff, Globe2, Loader2, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BOSSES, type Boss } from "@/data/bosses";
 import { spawnsFor, useBosses } from "@/hooks/use-bosses";
@@ -82,7 +82,7 @@ function TimeEditor({ times, onChange }: { times: string[]; onChange: (times: st
 }
 
 export function BossSchedules() {
-  const { bosses, overrides, customBosses } = useBosses();
+  const { allBosses, overrides, customBosses } = useBosses();
   const { regions } = useRegion();
   const [scope, setScope] = useState(BASE);
   const [filter, setFilter] = useState("");
@@ -97,12 +97,8 @@ export function BossSchedules() {
 
   const list = useMemo(() => {
     const query = filter.trim().toLowerCase();
-    return bosses.filter((boss) => !query || `${boss.nome} ${boss.local} ${boss.mundo}`.toLowerCase().includes(query));
-  }, [bosses, filter]);
-
-  function baseBoss(key: string): Boss | undefined {
-    return bosses.find((boss) => boss.key === key) ?? BOSSES.find((boss) => boss.key === key);
-  }
+    return allBosses.filter((boss) => !query || `${boss.nome} ${boss.local} ${boss.mundo}`.toLowerCase().includes(query));
+  }, [allBosses, filter]);
 
   function draftFor(boss: Boss): Draft {
     const stored = drafts[`${scope}:${boss.key}`];

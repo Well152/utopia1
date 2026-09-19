@@ -78,8 +78,8 @@ export function useBosses(region?: string) {
     };
   }, []);
 
-  const bosses = useMemo<Boss[]>(() => {
-    const base = BOSSES.filter((b) => !overrides[b.key]?.hidden).map((b) => {
+  const allBosses = useMemo<Boss[]>(() => {
+    const base = BOSSES.map((b) => {
       const o = overrides[b.key];
       if (!o) return b;
       return {
@@ -88,7 +88,7 @@ export function useBosses(region?: string) {
         spawns: spawnsFor(b, o, region),
       };
     });
-    const custom = customBosses.filter((b) => !b.hidden).map((b) => ({
+    const custom = customBosses.map((b) => ({
       key: b.boss_key,
       nome: b.nome,
       mundo: b.mundo,
@@ -102,5 +102,13 @@ export function useBosses(region?: string) {
     return [...base, ...custom];
   }, [overrides, customBosses, region]);
 
-  return { bosses, overrides, customBosses, loaded };
+  const bosses = useMemo(
+    () => allBosses.filter((boss) => {
+      const custom = customBosses.find((row) => row.boss_key === boss.key);
+      return custom ? !custom.hidden : !overrides[boss.key]?.hidden;
+    }),
+    [allBosses, customBosses, overrides],
+  );
+
+  return { bosses, allBosses, overrides, customBosses, loaded };
 }
