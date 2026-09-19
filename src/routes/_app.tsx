@@ -126,15 +126,17 @@ function AppLayout() {
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             <LanguageSelect className="hidden sm:inline-flex" />
-            <Link
-              to="/invocacao"
-              className="btn btn-sm"
-              activeProps={{ className: "btn btn-sm btn-primary" }}
-              title={t("nav.invocations")}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t("nav.invocations")}</span>
-            </Link>
+            {settings.show_invocations && (
+              <Link
+                to="/invocacao"
+                className="btn btn-sm"
+                activeProps={{ className: "btn btn-sm btn-primary" }}
+                title={t("nav.invocations")}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t("nav.invocations")}</span>
+              </Link>
+            )}
             <Link
               to="/nick"
               className="btn btn-sm"
