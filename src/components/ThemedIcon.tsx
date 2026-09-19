@@ -20,7 +20,7 @@ export const ICON_SLOTS = {
 export type IconSlot = keyof typeof ICON_SLOTS;
 
 export const ICON_PACKS: Record<string, Record<IconSlot, keyof typeof icons>> = {
-  classic: { brand: "Swords", panel: "LayoutDashboard", bosses: "Skull", done: "Check", pending: "AlertTriangle", kills: "Users", invocation: "Sparkles", search: "Search", nft: "Gem", admin: "ShieldAlert", profile: "UserCircle", chat: "MessageCircle", logout: "LogOut" },
+  classic: { brand: "Swords", panel: "LayoutDashboard", bosses: "Skull", done: "Check", pending: "TriangleAlert", kills: "Users", invocation: "Sparkles", search: "Search", nft: "Gem", admin: "ShieldAlert", profile: "CircleUser", chat: "MessageCircle", logout: "LogOut" },
   modern: { brand: "Orbit", panel: "PanelsTopLeft", bosses: "Crosshair", done: "BadgeCheck", pending: "CircleAlert", kills: "ChartNoAxesColumnIncreasing", invocation: "Zap", search: "ScanSearch", nft: "Diamond", admin: "ShieldCheck", profile: "CircleUserRound", chat: "MessagesSquare", logout: "DoorOpen" },
   minimal: { brand: "CircleDot", panel: "Rows3", bosses: "Target", done: "CircleCheck", pending: "CircleDashed", kills: "Activity", invocation: "Star", search: "Search", nft: "Box", admin: "Settings", profile: "UserRound", chat: "MessageSquare", logout: "LogOut" },
   fantasy: { brand: "Sword", panel: "Castle", bosses: "Skull", done: "ShieldCheck", pending: "Flame", kills: "Trophy", invocation: "WandSparkles", search: "Telescope", nft: "Gem", admin: "Crown", profile: "Shield", chat: "ScrollText", logout: "Footprints" },
@@ -28,10 +28,10 @@ export const ICON_PACKS: Record<string, Record<IconSlot, keyof typeof icons>> = 
 
 export const ICON_CHOICES = [
   "Swords", "Sword", "Shield", "ShieldCheck", "ShieldAlert", "Skull", "Crown", "Castle",
-  "LayoutDashboard", "PanelsTopLeft", "Rows3", "Check", "BadgeCheck", "CircleCheck", "AlertTriangle",
+  "LayoutDashboard", "PanelsTopLeft", "Rows3", "Check", "BadgeCheck", "CircleCheck", "TriangleAlert",
   "CircleAlert", "CircleDashed", "Flame", "Users", "Activity", "Trophy", "ChartNoAxesColumnIncreasing",
   "Sparkles", "WandSparkles", "Zap", "Star", "Search", "ScanSearch", "Telescope", "Gem", "Diamond",
-  "Box", "UserCircle", "CircleUserRound", "UserRound", "MessageCircle", "MessagesSquare", "MessageSquare",
+  "Box", "CircleUser", "CircleUserRound", "UserRound", "MessageCircle", "MessagesSquare", "MessageSquare",
   "ScrollText", "LogOut", "DoorOpen", "Footprints", "Orbit", "Target", "Crosshair", "CircleDot", "Settings",
 ] as const;
 
