@@ -9,6 +9,7 @@ import { useI18n } from "@/lib/i18n";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { Avatar } from "@/components/Avatar";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ThemedIcon } from "@/components/ThemedIcon";
 import {
   forgetAccount,
   readRememberedAccount,
@@ -142,7 +143,10 @@ function AuthPage() {
 
   return (
     <main
-      className="relative min-h-screen overflow-hidden bg-background"
+      className="site-theme relative min-h-screen overflow-hidden bg-background"
+      data-theme={settings.theme_preset}
+      data-layout={settings.layout_preset}
+      data-density={settings.content_density}
       style={themeVars(settings)}
     >
       <div
@@ -163,7 +167,7 @@ function AuthPage() {
               />
             ) : (
               <div className="grid h-9 w-9 place-items-center rounded-md border border-primary/30 bg-primary/10">
-                <Swords className="h-5 w-5 text-primary" />
+                 <ThemedIcon slot="brand" className="text-primary" />
               </div>
             )}
             <span className="font-display text-lg gold-text">{settings.site_name}</span>
@@ -176,7 +180,7 @@ function AuthPage() {
             <div className="rounded-xl border border-border/80 bg-card/90 p-5 shadow-panel backdrop-blur-xl sm:p-8">
               <div className="mb-6 text-center">
                 <div className="mx-auto mb-4 grid h-11 w-11 place-items-center rounded-lg border border-primary/30 bg-primary/10 sm:hidden">
-                  <Swords className="h-5 w-5 text-primary" />
+                   <ThemedIcon slot="brand" className="text-primary" />
                 </div>
                 <h1 className="font-display text-2xl gold-text">
                   {settings.login_title || settings.site_name}

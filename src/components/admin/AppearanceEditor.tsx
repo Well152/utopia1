@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Eye, Image, LayoutTemplate, Loader2, Monitor, Save, Sparkles, Type, Upload, Wand2 } from "lucide-react";
+import { Eye, Image, LayoutDashboard, LayoutTemplate, Loader2, Monitor, Palette, Save, Sparkles, Type, Upload, Wand2, icons } from "lucide-react";
 import {
   DEFAULT_SETTINGS,
   FONT_OPTIONS,
@@ -11,23 +11,24 @@ import {
 } from "@/hooks/use-site-settings";
 import { fileToAvatarDataUrl } from "@/lib/image";
 import { LANGS } from "@/lib/i18n";
+import { ICON_CHOICES, ICON_PACKS, ICON_SLOTS, getIconName, type IconSlot } from "@/components/ThemedIcon";
 
-const PRESETS: { name: string; patch: Partial<SiteSettings> }[] = [
+const PRESETS: { id: string; name: string; text: string; colors: string[]; patch: Partial<SiteSettings> }[] = [
   {
-    name: "Noir & Gold",
-    patch: { accent_hue: 82, bg_hex: "#0d0d0d", card_hex: "#1a1a1a", border_hex: "#34302a", font_display: "Sora", font_body: "Manrope", radius_px: 12 },
+    id: "classic", name: "Utopia Clássico", text: "O visual original da guilda", colors: ["#111827", "#1f2937", "#d4a72c"],
+    patch: { theme_preset: "classic", accent_hue: 78, bg_hex: "#111827", card_hex: "#1b2230", border_hex: "#374151", foreground_hex: "#f4f1e8", muted_hex: "#aaa69b", font_display: "Cinzel", font_body: "Inter", radius_px: 10, icon_pack: "classic" },
   },
   {
-    name: "Cyber Neon",
-    patch: { accent_hue: 195, bg_hex: "#07090f", card_hex: "#0e1420", border_hex: "#1d2b3d", font_display: "Orbitron", font_body: "Rajdhani", radius_px: 4 },
+    id: "noir", name: "Noir Premium", text: "Sóbrio, refinado e cinematográfico", colors: ["#0d0d0d", "#1a1a1a", "#c9a84c"],
+    patch: { theme_preset: "noir", accent_hue: 82, bg_hex: "#0d0d0d", card_hex: "#1a1a1a", border_hex: "#34302a", foreground_hex: "#f4ecd8", muted_hex: "#aaa18d", font_display: "Sora", font_body: "Manrope", radius_px: 12, icon_pack: "minimal" },
   },
   {
-    name: "Sangue Real",
-    patch: { accent_hue: 20, bg_hex: "#120a0c", card_hex: "#1c1113", border_hex: "#3a1f23", font_display: "Playfair Display", font_body: "Inter", radius_px: 14 },
+    id: "modern", name: "Guilda Moderna", text: "Limpo, aberto e fácil de navegar", colors: ["#0b1220", "#172033", "#5ea8ff"],
+    patch: { theme_preset: "modern", accent_hue: 250, bg_hex: "#0b1220", card_hex: "#172033", border_hex: "#2b3a55", foreground_hex: "#eef5ff", muted_hex: "#9aa9c0", font_display: "Space Grotesk", font_body: "Manrope", radius_px: 16, icon_pack: "modern" },
   },
   {
-    name: "Jade Sombria",
-    patch: { accent_hue: 150, bg_hex: "#08110e", card_hex: "#0f1a16", border_hex: "#1f3229", font_display: "Bebas Neue", font_body: "Space Grotesk", radius_px: 8 },
+    id: "arcane", name: "Arcano Mir4", text: "Místico e inspirado no universo Mir4", colors: ["#100b1d", "#211534", "#a774ff"],
+    patch: { theme_preset: "arcane", accent_hue: 300, bg_hex: "#100b1d", card_hex: "#211534", border_hex: "#503a6b", foreground_hex: "#f4eeff", muted_hex: "#b3a5c6", font_display: "Cinzel", font_body: "Inter", radius_px: 8, icon_pack: "fantasy" },
   },
 ];
 
@@ -82,6 +83,23 @@ export function AppearanceEditor() {
         background_url: form.background_url?.trim() || null,
         show_chat: form.show_chat,
         show_nft: form.show_nft,
+        theme_preset: form.theme_preset,
+        layout_preset: form.layout_preset,
+        header_style: form.header_style,
+        content_density: form.content_density,
+        card_columns: form.card_columns,
+        foreground_hex: form.foreground_hex?.trim() || null,
+        muted_hex: form.muted_hex?.trim() || null,
+        success_hex: form.success_hex?.trim() || null,
+        warning_hex: form.warning_hex?.trim() || null,
+        danger_hex: form.danger_hex?.trim() || null,
+        shadow_strength: form.shadow_strength,
+        effect_strength: form.effect_strength,
+        icon_pack: form.icon_pack,
+        icon_color: form.icon_color?.trim() || null,
+        icon_size: form.icon_size,
+        icon_stroke: form.icon_stroke,
+        icon_overrides: form.icon_overrides,
       })
       .eq("id", true);
     setSaving(false);
@@ -131,24 +149,28 @@ export function AppearanceEditor() {
         </div>
       </div>
 
-      <SectionTitle icon={<Sparkles className="h-4 w-4" />} title="Estilos prontos" text="Escolha uma base e personalize cada detalhe abaixo." />
-      <div className="mb-6">
-        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
-          Presets prontos
-        </span>
-        <div className="mt-2 flex flex-wrap gap-2">
+      <SectionTitle icon={<Sparkles className="h-4 w-4" />} title="Modelos completos" text="Troque a identidade do site inteiro com um clique e refine abaixo." />
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {PRESETS.map((p) => (
             <button
-              key={p.name}
+              key={p.id}
               type="button"
               onClick={() => applyPreset(p.patch)}
-              className="inline-flex items-center gap-2 rounded-md border border-border bg-secondary/50 px-3 py-1.5 text-xs font-semibold hover:border-primary/60 hover:text-primary"
+              className={`rounded-xl border p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/60 ${form.theme_preset === p.id ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border bg-secondary/35"}`}
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              {p.name}
+              <span className="mb-3 flex gap-1.5">{p.colors.map((c) => <span key={c} className="h-6 flex-1 rounded" style={{ backgroundColor: c }} />)}</span>
+              <strong className="block text-sm">{p.name}</strong>
+              <span className="mt-1 block text-[11px] text-muted-foreground">{p.text}</span>
             </button>
           ))}
-        </div>
+      </div>
+
+      <SectionTitle icon={<LayoutDashboard className="h-4 w-4" />} title="Layout e organização" text="Escolha como o conteúdo, o cabeçalho e os cards são distribuídos." />
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SelectField label="Modelo de layout" value={form.layout_preset} options={[['command','Painel de comando'],['compact','Compacto'],['wide','Grade ampla']]} onChange={(v) => set('layout_preset', v)} />
+        <SelectField label="Cabeçalho" value={form.header_style} options={[['full','Completo'],['compact','Compacto'],['sidebar','Barra simples']]} onChange={(v) => set('header_style', v)} />
+        <SelectField label="Espaçamento" value={form.content_density} options={[['compact','Compacto'],['comfortable','Confortável'],['spacious','Espaçoso']]} onChange={(v) => set('content_density', v)} />
+        <SelectField label="Colunas de bosses" value={String(form.card_columns)} options={[["2","2 colunas"],["3","3 colunas"],["4","4 colunas"]]} onChange={(v) => set('card_columns', Number(v))} />
       </div>
 
       <SectionTitle icon={<LayoutTemplate className="h-4 w-4" />} title="Cores e acabamento" text="Ajuste superfícies, contornos, fontes e formato dos elementos." />
@@ -157,7 +179,12 @@ export function AppearanceEditor() {
           [
             ["bg_hex", "Fundo"],
             ["card_hex", "Cards"],
-            ["border_hex", "Bordas"],
+             ["border_hex", "Bordas"],
+             ["foreground_hex", "Texto principal"],
+             ["muted_hex", "Texto secundário"],
+             ["success_hex", "Sucesso"],
+             ["warning_hex", "Avisos"],
+             ["danger_hex", "Perigo"],
           ] as const
         ).map(([key, label]) => (
           <label key={key} className="block">
@@ -189,6 +216,11 @@ export function AppearanceEditor() {
             </div>
           </label>
         ))}
+      </div>
+
+      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <RangeField label="Força das sombras" value={form.shadow_strength} onChange={(v) => set('shadow_strength', v)} />
+        <RangeField label="Força dos efeitos" value={form.effect_strength} onChange={(v) => set('effect_strength', v)} />
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -247,9 +279,26 @@ export function AppearanceEditor() {
         </label>
       </div>
 
+      <SectionTitle icon={<Palette className="h-4 w-4" />} title="Ícones do site" text="Escolha um pacote ou personalize os ícones principais individualmente." />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <SelectField label="Pacote de ícones" value={form.icon_pack} options={Object.keys(ICON_PACKS).map((x) => [x, ({classic:'Clássico',modern:'Moderno',minimal:'Minimalista',fantasy:'Fantasia'} as Record<string,string>)[x]])} onChange={(v) => set('icon_pack', v)} />
+        <label className="block"><span className="field-label">Cor dos ícones</span><div className="mt-1.5 flex gap-2"><input type="color" value={form.icon_color || form.bg_hex || '#d4a72c'} onChange={(e) => set('icon_color', e.target.value)} className="h-9 w-12 rounded border border-border bg-transparent"/><button type="button" className="btn btn-sm" onClick={() => set('icon_color', null)}>Usar destaque</button></div></label>
+        <RangeField label={`Tamanho (${form.icon_size}px)`} value={form.icon_size} min={14} max={28} onChange={(v) => set('icon_size', v)} />
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {(Object.keys(ICON_SLOTS) as IconSlot[]).map((slot) => {
+          const iconName = getIconName(slot, form.icon_pack, form.icon_overrides);
+          const PreviewIcon = icons[iconName as keyof typeof icons] ?? icons.Circle;
+          return <label key={slot} className="flex items-center gap-3 rounded-lg border border-border bg-secondary/25 p-3"><span className="grid h-8 w-8 place-items-center rounded bg-primary/10 text-primary"><PreviewIcon size={form.icon_size} strokeWidth={form.icon_stroke}/></span><span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{ICON_SLOTS[slot]}</span><select value={iconName} onChange={(e) => set('icon_overrides', {...form.icon_overrides, [slot]: e.target.value})} className="mt-1 w-full bg-transparent text-[11px] text-muted-foreground outline-none">{ICON_CHOICES.map((name) => <option key={name} value={name}>{name}</option>)}</select></span></label>;
+        })}
+      </div>
+
       <SectionTitle icon={<Monitor className="h-4 w-4" />} title="Prévia da entrada" text="Veja como a identidade aparece antes de salvar." />
       <div
         className="mt-5 overflow-hidden rounded-xl border p-4 sm:p-6"
+        data-theme={form.theme_preset}
+        data-layout={form.layout_preset}
+        data-density={form.content_density}
         style={{
           ...themeVars(form),
           backgroundColor: form.bg_hex ?? "var(--background)",
@@ -429,4 +478,12 @@ export function AppearanceEditor() {
 
 function SectionTitle({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
   return <div className="mb-3 mt-2 flex items-start gap-2 border-b border-border/60 pb-3"><span className="mt-0.5 text-primary">{icon}</span><div><h3 className="text-sm font-semibold">{title}</h3><p className="text-[11px] text-muted-foreground">{text}</p></div></div>;
+}
+
+function SelectField({ label, value, options, onChange }: { label: string; value: string; options: string[][]; onChange: (value: string) => void }) {
+  return <label className="block"><span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">{label}</span><select value={value} onChange={(e) => onChange(e.target.value)} className="mt-1.5 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary">{options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>;
+}
+
+function RangeField({ label, value, min = 0, max = 100, onChange }: { label: string; value: number; min?: number; max?: number; onChange: (value: number) => void }) {
+  return <label className="block"><span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">{label}: {value}</span><input type="range" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} className="mt-3 w-full accent-primary" /></label>;
 }

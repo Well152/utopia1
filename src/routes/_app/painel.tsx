@@ -11,6 +11,8 @@ import { RoleBadge } from "@/components/RoleBadge";
 import { useCustomRoles } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import { useI18n } from "@/lib/i18n";
+import { ThemedIcon } from "@/components/ThemedIcon";
+import { useSiteSettings } from "@/hooks/use-site-settings";
 
 import {
   useRegion,
@@ -79,6 +81,7 @@ function PainelPage() {
   const { region, setRegion, regions, tick } = useRegion();
   const { bosses } = useBosses(region);
   const { t } = useI18n();
+  const { settings } = useSiteSettings();
 
 
   const [kills, setKills] = useState<Kill[]>([]);
@@ -245,19 +248,19 @@ function PainelPage() {
         </div>
       </div>
 
-      <section className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={<Skull className="h-5 w-5" />} label={t("panel.bosses")} value={bosses.length} />
+      <section className="metric-grid mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={<ThemedIcon slot="bosses" />} label={t("panel.bosses")} value={bosses.length} />
         <StatCard
-          icon={<Check className="h-5 w-5" />}
+          icon={<ThemedIcon slot="done" />}
           label={t("panel.done")}
           value={`${uniqueBossesDone}/${bosses.length}`}
         />
         <StatCard
-          icon={<AlertTriangle className="h-5 w-5" />}
+          icon={<ThemedIcon slot="pending" />}
           label={t("panel.pending")}
           value={pendingCount}
         />
-        <StatCard icon={<Users2 className="h-5 w-5" />} label={t("panel.kills")} value={totalDone} />
+        <StatCard icon={<ThemedIcon slot="kills" />} label={t("panel.kills")} value={totalDone} />
       </section>
 
       <div className="command-panel mb-5 flex flex-wrap items-center gap-4 p-4 sm:p-5">
@@ -385,7 +388,7 @@ function PainelPage() {
         </div>
       </div>
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <section className="boss-grid grid gap-4" style={{ "--site-card-columns": settings.card_columns } as React.CSSProperties}>
         {filtered.map((boss) => {
           const bKills = killsByBoss[boss.key] ?? [];
           const doneByUser = new Set(bKills.map((k) => k.user_id));

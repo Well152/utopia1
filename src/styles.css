@@ -73,6 +73,9 @@
   --tactical-soft: oklch(0.27 0.035 82);
   --tactical-ink: oklch(0.16 0.012 82);
   --tactical-frost: oklch(0.91 0.06 88);
+  --theme-shadow-opacity: .6;
+  --theme-effect-opacity: .45;
+  --icon-color: var(--primary);
   --sidebar: var(--card);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -106,7 +109,7 @@
 }
 
 @utility command-shell {
-  font-family: var(--font-command-body);
+  font-family: var(--font-sans);
 }
 
 @utility command-panel {
@@ -118,8 +121,46 @@
 }
 
 @utility command-title {
-  font-family: var(--font-command);
+  font-family: var(--font-display);
   letter-spacing: 0;
+}
+
+/* Estúdio visual global */
+.site-theme { color: var(--foreground); }
+.site-theme svg { stroke-width: var(--theme-icon-stroke, 2); }
+.site-theme .themed-icon { color: var(--icon-color); }
+.site-theme[data-density="compact"] main { --site-section-gap: .75rem; }
+.site-theme[data-density="compact"] .panel,
+.site-theme[data-density="compact"] .command-panel { --site-panel-padding: .8rem; }
+.site-theme[data-density="spacious"] main { --site-section-gap: 1.75rem; }
+.site-theme[data-header="compact"] .site-header > div { padding-block: .45rem; }
+.site-theme[data-header="compact"] .site-header [class*="tagline"] { display: none; }
+.site-theme[data-header="sidebar"] .site-header { position: relative; }
+
+.boss-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+@media (min-width: 768px) { .boss-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .boss-grid { grid-template-columns: repeat(var(--site-card-columns, 3), minmax(0, 1fr)); } }
+
+.site-theme[data-layout="compact"] main { max-width: 72rem; }
+.site-theme[data-layout="compact"] .metric-grid { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.site-theme[data-layout="wide"] main { max-width: 96rem; }
+.site-theme[data-layout="wide"] .boss-grid { grid-template-columns: repeat(var(--site-card-columns, 4), minmax(0,1fr)); }
+
+.site-theme[data-theme="classic"] {
+  --tactical: var(--primary); --tactical-frost: var(--foreground); --tactical-soft: var(--secondary);
+}
+.site-theme[data-theme="noir"] .command-panel,
+.site-theme[data-theme="noir"] .panel { background: color-mix(in oklab, var(--card) 96%, black); border-color: color-mix(in oklab, var(--primary) 22%, var(--border)); }
+.site-theme[data-theme="modern"] .command-panel,
+.site-theme[data-theme="modern"] .panel { background: color-mix(in oklab, var(--card) 88%, transparent); box-shadow: 0 14px 40px -24px rgb(0 0 0 / var(--theme-shadow-opacity)); }
+.site-theme[data-theme="modern"] .command-title { letter-spacing: -.025em; }
+.site-theme[data-theme="arcane"] .command-panel,
+.site-theme[data-theme="arcane"] .panel { border-color: color-mix(in oklab, var(--primary) 38%, var(--border)); box-shadow: 0 0 calc(28px * var(--theme-effect-opacity)) color-mix(in oklab, var(--primary) 20%, transparent), var(--shadow-panel); }
+.site-theme[data-theme="arcane"] .command-title { letter-spacing: .035em; }
+
+@media (max-width: 767px) {
+  .site-theme[data-layout="compact"] .metric-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .site-theme[data-layout="wide"] .boss-grid { grid-template-columns: 1fr; }
 }
 
 @utility command-metric {

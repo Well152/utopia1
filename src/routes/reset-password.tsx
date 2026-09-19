@@ -39,7 +39,10 @@ function ResetPasswordPage() {
 
   return (
     <main
-      className="min-h-screen grid place-items-center bg-background px-4 py-10"
+      className="site-theme min-h-screen grid place-items-center bg-background px-4 py-10"
+      data-theme={settings.theme_preset}
+      data-layout={settings.layout_preset}
+      data-density={settings.content_density}
       style={themeVars(settings)}
     >
       <div className="w-full max-w-md rounded-2xl border border-border/70 bg-card/80 p-6 shadow-panel backdrop-blur-xl sm:p-8">

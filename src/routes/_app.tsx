@@ -2,7 +2,7 @@ import { Outlet, createFileRoute, useNavigate, Link } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { Swords, LogOut, UserCircle2, Loader2, Eraser, ShieldAlert, Gem, Search, Sparkles } from "lucide-react";
+import { Loader2, Eraser } from "lucide-react";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Avatar } from "@/components/Avatar";
@@ -14,6 +14,7 @@ import { useI18n } from "@/lib/i18n";
 import { useCustomRoles } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import { readRememberedAccount, rememberAccount } from "@/lib/remembered-account";
+import { ThemedIcon } from "@/components/ThemedIcon";
 
 
 function todayBR() {
@@ -90,7 +91,11 @@ function AppLayout() {
 
   return (
     <div
-      className="command-shell min-h-screen bg-cover bg-center bg-fixed"
+      className="site-theme command-shell min-h-screen bg-cover bg-center bg-fixed"
+      data-theme={settings.theme_preset}
+      data-layout={settings.layout_preset}
+      data-header={settings.header_style}
+      data-density={settings.content_density}
       style={
         {
           ...themeVars(settings),
@@ -100,7 +105,7 @@ function AppLayout() {
         } as React.CSSProperties
       }
     >
-      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
+      <header className="site-header sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <Link to="/painel" className="flex items-center gap-3 group">
             {settings.logo_url ? (
@@ -111,7 +116,7 @@ function AppLayout() {
               />
             ) : (
               <div className="grid h-10 w-10 place-items-center rounded-lg border border-tactical/35 bg-tactical/10 transition group-hover:border-tactical/60">
-                <Swords className="h-5 w-5 text-tactical" />
+                 <ThemedIcon slot="brand" className="text-primary" />
               </div>
             )}
             <div className="leading-tight">
@@ -133,7 +138,7 @@ function AppLayout() {
                 activeProps={{ className: "btn btn-sm btn-primary" }}
                 title={t("nav.invocations")}
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                 <ThemedIcon slot="invocation" className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t("nav.invocations")}</span>
               </Link>
             )}
@@ -143,7 +148,7 @@ function AppLayout() {
               activeProps={{ className: "btn btn-sm btn-primary" }}
               title="Buscar personagem Mir4 pelo nick"
             >
-              <Search className="h-3.5 w-3.5" />
+               <ThemedIcon slot="search" className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t("nav.searchNick")}</span>
             </Link>
             {settings.show_nft && (
@@ -153,7 +158,7 @@ function AppLayout() {
                 activeProps={{ className: "btn btn-sm btn-primary" }}
                 title="Ver personagens NFT Mir4 à venda"
               >
-                <Gem className="h-3.5 w-3.5" />
+                 <ThemedIcon slot="nft" className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t("nav.nft")}</span>
               </Link>
             )}
@@ -164,7 +169,7 @@ function AppLayout() {
                 className="btn btn-sm border-primary/50 !bg-primary/10 !text-primary"
                 title={t("admin.title")}
               >
-                <ShieldAlert className="h-3.5 w-3.5" />
+                 <ThemedIcon slot="admin" className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t("nav.admin")}</span>
               </Link>
             )}
@@ -202,7 +207,7 @@ function AppLayout() {
               {rolesOf(user?.id).map((r) => (
                 <CustomRoleBadge key={r.id} role={r} className="hidden sm:inline-flex" />
               ))}
-              <UserCircle2 className="h-4 w-4 text-muted-foreground sm:hidden" />
+               <ThemedIcon slot="profile" className="h-4 w-4 text-muted-foreground sm:hidden" />
             </Link>
 
             <button
@@ -232,7 +237,7 @@ function AppLayout() {
               className="grid place-items-center h-9 w-9 rounded-md border border-border bg-secondary/60 hover:bg-destructive/20 hover:text-destructive transition"
               aria-label="Sair"
             >
-              <LogOut className="h-4 w-4" />
+               <ThemedIcon slot="logout" className="h-4 w-4" />
             </button>
           </div>
         </div>
