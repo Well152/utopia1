@@ -475,3 +475,11 @@ export function AppearanceEditor() {
 function SectionTitle({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
   return <div className="mb-3 mt-2 flex items-start gap-2 border-b border-border/60 pb-3"><span className="mt-0.5 text-primary">{icon}</span><div><h3 className="text-sm font-semibold">{title}</h3><p className="text-[11px] text-muted-foreground">{text}</p></div></div>;
 }
+
+function SelectField({ label, value, options, onChange }: { label: string; value: string; options: string[][]; onChange: (value: string) => void }) {
+  return <label className="block"><span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">{label}</span><select value={value} onChange={(e) => onChange(e.target.value)} className="mt-1.5 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary">{options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>;
+}
+
+function RangeField({ label, value, min = 0, max = 100, onChange }: { label: string; value: number; min?: number; max?: number; onChange: (value: number) => void }) {
+  return <label className="block"><span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">{label}: {value}</span><input type="range" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} className="mt-3 w-full accent-primary" /></label>;
+}
