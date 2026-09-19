@@ -39,12 +39,36 @@ function AppLayout() {
 
   useEffect(() => {
     if (!user) return;
-    supabase
-      .from("profiles")
-      .select("nome,avatar_url")
-      .eq("id", user.id)
-      .maybeSingle()
-      .then(({ data }) => data && setProfile(data));
+    let active = true;
+    const loadProfile = async () => {
+      const { data } = await supabase
+        .from("profiles")
+        .select("nome,avatar_url")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!active || !data) return;
+      const accountPhoto = typeof user.user_metadata.avatar_url === "string"
+        ? user.user_metadata.avatar_url
+        : typeof user.user_metadata.picture === "string"
+          ? user.user_metadata.picture
+          : null;
+      if (!data.avatar_url && accountPhoto) {
+        const next = { ...data, avatar_url: accountPhoto };
+        setProfile(next);
+        await supabase.from("profiles").update({ avatar_url: accountPhoto }).eq("id", user.id);
+        return;
+      }
+      setProfile(data);
+    };
+    loadProfile();
+    const channel = supabase
+      .channel(`header-profile-${user.id}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${user.id}` }, loadProfile)
+      .subscribe();
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
   }, [user]);
 
   if (loading || !session) {

@@ -37,6 +37,7 @@ export function AppearanceEditor() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const logoRef = useRef<HTMLInputElement>(null);
   const touched = useRef(false);
 
   useEffect(() => {
@@ -59,6 +60,10 @@ export function AppearanceEditor() {
     const { error } = await supabase
       .from("site_settings")
       .update({
+        site_name: form.site_name.trim() || "Boss Tracker",
+        tagline: form.tagline.trim() || "Painel de spawns semanais",
+        logo_url: form.logo_url?.trim() || null,
+        footer_text: form.footer_text?.trim() || null,
         bg_hex: form.bg_hex?.trim() || null,
         card_hex: form.card_hex?.trim() || null,
         border_hex: form.border_hex?.trim() || null,
@@ -87,8 +92,37 @@ export function AppearanceEditor() {
         <h2 className="font-semibold">Tema & tela de login</h2>
       </div>
       <p className="mb-4 text-xs text-muted-foreground">
-        Cores, fontes, cantos, textos da tela de login e idioma padrão do site.
+        Edite a marca, as cores, a imagem e os textos exibidos na entrada do site.
       </p>
+
+      <div className="mb-5 grid gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">Nome do site</span>
+          <input value={form.site_name} onChange={(e) => set("site_name", e.target.value)} maxLength={50} className="mt-1.5 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary" />
+        </label>
+        <label className="block">
+          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">Frase curta</span>
+          <input value={form.tagline} onChange={(e) => set("tagline", e.target.value)} maxLength={80} className="mt-1.5 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary" />
+        </label>
+        <div className="sm:col-span-2">
+          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">Logo do site</span>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            {form.logo_url && <img src={form.logo_url} alt="Prévia da logo" className="h-10 w-10 rounded-md border border-border object-cover" />}
+            <input value={(form.logo_url ?? "").startsWith("data:") ? "" : (form.logo_url ?? "")} onChange={(e) => set("logo_url", e.target.value)} placeholder="https://..." className="min-w-[200px] flex-1 rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary" />
+            <input ref={logoRef} type="file" accept="image/*" className="hidden" onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.currentTarget.value = "";
+              if (!f) return;
+              setUploading(true);
+              try { set("logo_url", await fileToAvatarDataUrl(f, 320, 0.88)); toast.success("Logo carregada — clique em Salvar"); }
+              catch (err) { toast.error(err instanceof Error ? err.message : "Falha ao carregar logo"); }
+              finally { setUploading(false); }
+            }} />
+            <button type="button" onClick={() => logoRef.current?.click()} disabled={uploading} className="btn btn-sm"><Upload className="h-3.5 w-3.5" /> Enviar</button>
+            {form.logo_url && <button type="button" onClick={() => set("logo_url", null)} className="btn btn-sm btn-danger">Remover</button>}
+          </div>
+        </div>
+      </div>
 
       <div className="mb-5">
         <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
@@ -188,49 +222,47 @@ export function AppearanceEditor() {
         </label>
       </div>
 
-      {/* preview */}
       <div
-        className="mt-5 rounded-xl border p-4"
+        className="mt-5 overflow-hidden rounded-xl border p-4 sm:p-6"
         style={{
           ...themeVars(form),
-          background: form.bg_hex ?? "var(--background)",
+          backgroundColor: form.bg_hex ?? "var(--background)",
+          backgroundImage: form.login_bg_url ? `linear-gradient(color-mix(in oklch, var(--background) 88%, transparent), color-mix(in oklch, var(--background) 94%, transparent)), url(${form.login_bg_url})` : undefined,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
           borderColor: form.border_hex ?? "var(--border)",
         }}
       >
         <div
-          className="rounded-lg border p-4"
+          className="mx-auto max-w-sm rounded-lg border p-5 text-center shadow-panel"
           style={{
             background: form.card_hex ?? "var(--card)",
             borderColor: form.border_hex ?? "var(--border)",
           }}
         >
+          <div className="mb-3 flex items-center justify-center gap-2">
+            {form.logo_url ? <img src={form.logo_url} alt="" className="h-8 w-8 rounded-md object-cover" /> : <Wand2 className="h-5 w-5 text-primary" />}
+            <span className="text-xs font-semibold">{form.site_name || "Boss Tracker"}</span>
+          </div>
           <div
-            className="text-lg"
+            className="text-xl"
             style={{
               fontFamily: `"${form.font_display}", serif`,
               color: `oklch(0.78 0.16 ${form.accent_hue})`,
             }}
           >
-            {form.site_name || "Boss Tracker"}
+            {form.login_title || form.site_name || "Boss Tracker"}
           </div>
           <p
             className="mt-1 text-xs text-muted-foreground"
             style={{ fontFamily: `"${form.font_body}", sans-serif` }}
           >
-            Pré-visualização do tema — títulos, texto e botões.
+            {form.login_subtitle || form.tagline}
           </p>
-          <button
-            type="button"
-            className="mt-3 px-3 py-1.5 text-xs font-bold"
-            style={{
-              background: `oklch(0.78 0.16 ${form.accent_hue})`,
-              color: "#111",
-              borderRadius: `${form.radius_px}px`,
-              fontFamily: `"${form.font_body}", sans-serif`,
-            }}
-          >
-            Botão
-          </button>
+          <div className="mt-4 grid grid-cols-2 gap-1 rounded-md border border-border bg-secondary/50 p-1 text-xs"><span className="rounded bg-primary py-1.5 font-bold text-primary-foreground">Entrar</span><span className="py-1.5 text-muted-foreground">Criar conta</span></div>
+          <div className="mt-3 h-8 rounded-md border border-border bg-input/80" />
+          <div className="mt-2 h-8 rounded-md border border-border bg-input/80" />
+          <div className="mt-3 rounded-md bg-primary py-2 text-xs font-bold text-primary-foreground">ENTRAR NO PAINEL</div>
         </div>
       </div>
 
@@ -246,6 +278,11 @@ export function AppearanceEditor() {
             placeholder={form.site_name}
             className="mt-1.5 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary"
           />
+        </label>
+
+        <label className="block sm:col-span-2">
+          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">Texto do rodapé</span>
+          <input value={form.footer_text ?? ""} onChange={(e) => set("footer_text", e.target.value)} maxLength={120} placeholder="Mensagem opcional no final do site" className="mt-1.5 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary" />
         </label>
         <label className="block">
           <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
