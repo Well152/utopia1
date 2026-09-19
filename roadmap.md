@@ -9,3 +9,8 @@
 - [x] Mostrar foto e dados da conta lembrada
 - [x] Preservar animação de fotos GIF
 - [x] Validar o novo fluxo no navegador
+
+- [ ] Aplicar visual Elite Ártico ao painel
+- [ ] Refinar cabeçalho, métricas, fuso e próximos spawns
+- [ ] Refinar filtros e cartões de bosses
+- [ ] Validar painel em desktop e celular
