@@ -226,8 +226,19 @@ function PainelPage() {
 
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6">
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 mb-4">
+    <main className="command-shell mx-auto max-w-7xl px-4 py-7 sm:py-8">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-tactical">Central de operações</p>
+          <h1 className="command-title text-2xl font-semibold text-tactical-frost">Visão geral dos bosses</h1>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="h-2 w-2 rounded-full bg-success shadow-[0_0_12px_var(--color-success)]" />
+          Atualização em tempo real
+        </div>
+      </div>
+
+      <section className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={<Skull className="h-5 w-5" />} label={t("panel.bosses")} value={bosses.length} />
         <StatCard
           icon={<Check className="h-5 w-5" />}
@@ -242,15 +253,15 @@ function PainelPage() {
         <StatCard icon={<Users2 className="h-5 w-5" />} label={t("panel.kills")} value={totalDone} />
       </section>
 
-      <div className="panel p-3 mb-5 flex flex-wrap items-center gap-3">
+      <div className="command-panel mb-5 flex flex-wrap items-center gap-4 p-4 sm:p-5">
         <label className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground">
-            <Globe2 className="h-4 w-4 text-primary" /> {t("panel.server")}
+           <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+             <Globe2 className="h-4 w-4 text-tactical" /> {t("panel.server")}
           </span>
           <select
             value={region}
             onChange={(e) => setRegion(e.target.value as typeof region)}
-            className="rounded-md border border-border bg-input px-3 py-2 text-sm font-semibold outline-none focus:border-primary"
+             className="rounded-lg border border-border bg-input px-4 py-2.5 text-sm font-semibold outline-none transition focus:border-tactical"
           >
             {regions.map((r) => (
               <option key={r.key} value={r.key}>
@@ -259,24 +270,27 @@ function PainelPage() {
             ))}
           </select>
         </label>
-        <div className="ml-auto flex items-center gap-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-2">
-          <Clock3 className="h-4 w-4 text-primary" />
+         <div className="ml-auto flex items-center gap-3 rounded-lg border border-tactical/35 bg-tactical/5 px-4 py-2.5 shadow-[inset_0_1px_0_color-mix(in_oklab,var(--color-tactical-frost)_5%,transparent)]">
+           <Clock3 className="h-5 w-5 text-tactical" />
           <div className="leading-none">
-            <div className="text-[9px] uppercase tracking-widest text-muted-foreground">
+             <div className="text-[9px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
               {t("panel.serverTime")}
             </div>
-            <div className="font-display text-lg text-primary tabular-nums">{formatClock(clock)}</div>
+             <div className="command-title text-lg font-semibold tabular-nums text-tactical-frost">{formatClock(clock)}</div>
           </div>
         </div>
       </div>
 
-      <section className="panel p-4 mb-5">
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <Clock3 className="h-4 w-4 text-primary" />
-          <h2 className="font-display text-sm uppercase tracking-widest gold-text">
+      <section className="command-panel mb-5 p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <span className="relative flex h-3 w-3 items-center justify-center">
+            <span className="absolute h-full w-full animate-ping rounded-full bg-tactical/40 motion-reduce:animate-none" />
+            <span className="h-2 w-2 rounded-full bg-tactical" />
+          </span>
+          <h2 className="command-title text-sm font-semibold uppercase tracking-[0.14em] text-tactical-frost">
             {t("panel.next30")} ({region})
           </h2>
-          <span className="chip !text-[10px]">
+          <span className="chip !border-tactical/25 !bg-tactical/5 !text-[10px] !text-tactical">
             {nextWindowMin <= 30
               ? `${upcomingSpawns.length} ${t("panel.spawnsInWindow")}`
               : `${t("panel.nextWave")} ${formatCountdown(nextWindowMin)}`}
@@ -289,7 +303,7 @@ function PainelPage() {
           </p>
         ) : (
 
-          <div className="flex gap-2 overflow-x-auto pb-1">
+           <div className="flex gap-3 overflow-x-auto pb-1">
             {upcomingSpawns.map((u, i) => (
               <button
                 key={`${u.boss.key}-${u.spawn}-${i}`}
@@ -297,19 +311,19 @@ function PainelPage() {
                   setQuery(u.boss.nome);
                   setWorld("todos");
                 }}
-                className="shrink-0 rounded-lg border border-border bg-secondary/60 hover:border-primary/60 transition p-3 text-left min-w-[180px]"
+                 className="spawn-command-card min-w-[210px] shrink-0 p-4 text-left"
               >
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="chip !text-[10px]">{u.boss.mundo}</span>
+                   <span className="chip !text-[10px]">{u.boss.mundo}</span>
                   <span
                     className={`text-[11px] font-bold ${
-                      u.inMin <= 15 ? "text-primary" : "text-muted-foreground"
+                       u.inMin <= 15 ? "text-tactical" : "text-muted-foreground"
                     }`}
                   >
                     {u.inMin === 0 ? t("panel.now") : formatCountdown(u.inMin)}
                   </span>
                 </div>
-                <div className="font-semibold text-sm truncate">{u.boss.nome}</div>
+                 <div className="command-title mt-2 truncate text-base font-semibold text-tactical-frost">{u.boss.nome}</div>
                 <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                   <Clock3 className="h-3 w-3" />
                   {formatMinutes24(u.minutes, 0)}
@@ -321,14 +335,14 @@ function PainelPage() {
       </section>
 
 
-      <div className="panel p-4 mb-5 flex flex-col md:flex-row md:items-center gap-3">
+      <div className="command-panel mb-5 flex flex-col gap-3 p-4 md:flex-row md:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("panel.searchPlaceholder")}
-            className="w-full rounded-md border border-border bg-input pl-9 pr-3 py-2 text-sm outline-none focus:border-primary"
+           className="w-full rounded-lg border border-border bg-input py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-tactical"
           />
         </div>
         <div className="flex items-center gap-2 overflow-x-auto">
@@ -345,7 +359,7 @@ function PainelPage() {
           <button
             onClick={() => setWorld("todos")}
             className={`chip cursor-pointer whitespace-nowrap ${
-              world === "todos" ? "!text-primary !border-primary" : ""
+               world === "todos" ? "!border-tactical !text-tactical" : ""
             }`}
           >
             {t("panel.all")}
@@ -355,7 +369,7 @@ function PainelPage() {
               key={w}
               onClick={() => setWorld(w)}
               className={`chip cursor-pointer whitespace-nowrap ${
-                world === w ? "!text-primary !border-primary" : ""
+                 world === w ? "!border-tactical !text-tactical" : ""
               }`}
             >
               {w}
@@ -364,7 +378,7 @@ function PainelPage() {
         </div>
       </div>
 
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filtered.map((boss) => {
           const bKills = killsByBoss[boss.key] ?? [];
           const doneByUser = new Set(bKills.map((k) => k.user_id));
@@ -389,9 +403,9 @@ function PainelPage() {
           return (
             <article
               key={boss.key}
-              className={`panel p-4 flex flex-col gap-3 transition ${
+               className={`command-panel flex flex-col gap-3 p-4 transition ${
                 pending
-                  ? "border-destructive/50 ring-1 ring-destructive/30 bg-destructive/[0.04]"
+                   ? "border-destructive/45 bg-destructive/[0.035]"
                   : "opacity-95"
               }`}
             >
@@ -406,12 +420,12 @@ function PainelPage() {
                         <AlertTriangle className="h-3 w-3" /> {t("panel.pendingTag")}
                       </span>
                     ) : (
-                      <span className="chip !text-primary !border-primary/60 inline-flex items-center gap-1">
+                       <span className="chip !border-tactical/60 !text-tactical inline-flex items-center gap-1">
                         <Check className="h-3 w-3" /> {t("panel.doneTag")}
                       </span>
                     )}
                   </div>
-                  <h3 className="font-display text-lg gold-text truncate">{boss.nome}</h3>
+                   <h3 className="command-title truncate text-lg font-semibold text-tactical-frost">{boss.nome}</h3>
 
                   <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                     <MapPin className="h-3 w-3 shrink-0" />
@@ -422,8 +436,8 @@ function PainelPage() {
                   onClick={() => toggleKill(boss.key, "—")}
                   className={`grid place-items-center h-11 w-11 rounded-full border-2 transition shrink-0 ${
                     myDoneSpawns.has("—") || doneByUser.has(user?.id ?? "")
-                      ? "border-primary bg-primary/20 text-primary shadow-glow"
-                      : "border-border bg-secondary text-muted-foreground hover:border-primary/50"
+                       ? "border-tactical bg-tactical/15 text-tactical shadow-[0_0_20px_-8px_var(--color-tactical)]"
+                       : "border-border bg-secondary text-muted-foreground hover:border-tactical/50"
                   }`}
                   aria-label={`Marcar ${boss.nome} como feito`}
                   title={
@@ -475,7 +489,7 @@ function PainelPage() {
                   {doneByUser.size > 0 && (
                     <button
                       onClick={() => setOpenBoss(open ? null : boss.key)}
-                      className="text-primary font-semibold hover:underline"
+                       className="font-semibold text-tactical hover:underline"
                     >
                       {open ? t("panel.hide") : t("panel.viewWho")}
                     </button>
@@ -535,7 +549,7 @@ function PainelPage() {
           );
         })}
         {filtered.length === 0 && (
-          <div className="col-span-full panel p-10 text-center text-muted-foreground">
+           <div className="command-panel col-span-full p-10 text-center text-muted-foreground">
             {t("panel.notFound")}
           </div>
         )}
@@ -554,13 +568,13 @@ function StatCard({
   value: string | number;
 }) {
   return (
-    <div className="panel p-4 flex items-center gap-4">
-      <div className="grid place-items-center h-11 w-11 rounded-md bg-primary/10 border border-primary/30 text-primary">
+    <div className="command-metric flex items-center gap-4 p-5">
+      <div className="grid h-12 w-12 place-items-center rounded-lg border border-tactical/30 bg-tactical/10 text-tactical">
         {icon}
       </div>
       <div>
-        <div className="text-xs uppercase tracking-widest text-muted-foreground">{label}</div>
-        <div className="font-display text-2xl gold-text">{value}</div>
+         <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">{label}</div>
+         <div className="command-title mt-1 text-2xl font-semibold text-tactical-frost">{value}</div>
       </div>
     </div>
   );
