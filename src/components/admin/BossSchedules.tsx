@@ -104,7 +104,13 @@ export function BossSchedules() {
     const stored = drafts[`${scope}:${boss.key}`];
     if (stored) return stored;
     const override = overrides[boss.key];
-    return { nome: boss.nome, times: spawnsFor(boss, override, region).map(to24) };
+    const custom = customBosses.find((item) => item.boss_key === boss.key);
+    const spawns = custom
+      ? region && custom.spawns_by_region?.[region]?.length
+        ? custom.spawns_by_region[region]
+        : custom.spawns
+      : spawnsFor(boss, override, region);
+    return { nome: boss.nome, times: spawns.map(to24) };
   }
 
   function updateDraft(boss: Boss, patch: Partial<Draft>) {
@@ -237,9 +243,10 @@ export function BossSchedules() {
       return { boss_key: boss.key, nome: override?.nome ?? null, spawns: override?.spawns ?? null, spawns_by_region: { ...(override?.spawns_by_region ?? {}), [region]: spawnsFor(boss, override, region).map((time) => toDisplay(shiftTime(time, amount))).filter((time): time is string => Boolean(time)) }, hidden: override?.hidden ?? false };
     });
     const customUpdates = customBosses.map((boss) => supabase.from("custom_bosses").update({ spawns_by_region: { ...(boss.spawns_by_region ?? {}), [region]: (boss.spawns_by_region?.[region] ?? boss.spawns).map((time) => toDisplay(shiftTime(time, amount))).filter((time): time is string => Boolean(time)) } }).eq("boss_key", boss.boss_key));
-    const [{ error }] = await Promise.all([supabase.from("boss_overrides").upsert(standardRows, { onConflict: "boss_key" }), ...customUpdates]);
+    const results = await Promise.all([supabase.from("boss_overrides").upsert(standardRows, { onConflict: "boss_key" }), ...customUpdates]);
     setShifting(false);
-    if (error) return toast.error(error.message);
+    const failed = results.find((result) => result.error);
+    if (failed?.error) return toast.error(failed.error.message);
     setDrafts({});
     toast.success(`Horários de ${region} ajustados`);
   }
