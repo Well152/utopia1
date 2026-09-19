@@ -235,10 +235,7 @@ function AdminPage() {
       )}
 
       {tab === "look" && (
-        <>
-          <SiteCustomization />
-          <AppearanceEditor />
-        </>
+        <AppearanceEditor />
       )}
 
       {tab === "regions" && <RegionsEditor />}

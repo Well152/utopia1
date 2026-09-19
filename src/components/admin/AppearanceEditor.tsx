@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Loader2, Save, Sparkles, Upload, Wand2 } from "lucide-react";
+import { Eye, Image, LayoutTemplate, Loader2, Monitor, Save, Sparkles, Type, Upload, Wand2 } from "lucide-react";
 import {
   DEFAULT_SETTINGS,
   FONT_OPTIONS,
@@ -14,8 +14,8 @@ import { LANGS } from "@/lib/i18n";
 
 const PRESETS: { name: string; patch: Partial<SiteSettings> }[] = [
   {
-    name: "Ouro Imperial",
-    patch: { accent_hue: 78, bg_hex: "#0e1016", card_hex: "#171a23", border_hex: "#2b3040", font_display: "Cinzel", font_body: "Inter", radius_px: 10 },
+    name: "Noir & Gold",
+    patch: { accent_hue: 82, bg_hex: "#0d0d0d", card_hex: "#1a1a1a", border_hex: "#34302a", font_display: "Sora", font_body: "Manrope", radius_px: 12 },
   },
   {
     name: "Cyber Neon",
@@ -37,6 +37,7 @@ export function AppearanceEditor() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const backgroundRef = useRef<HTMLInputElement>(null);
   const logoRef = useRef<HTMLInputElement>(null);
   const touched = useRef(false);
 
@@ -77,6 +78,10 @@ export function AppearanceEditor() {
         show_invocations: form.show_invocations,
         default_lang: form.default_lang,
         accent_hue: Number(form.accent_hue) || DEFAULT_SETTINGS.accent_hue,
+        announcement: form.announcement?.trim() || null,
+        background_url: form.background_url?.trim() || null,
+        show_chat: form.show_chat,
+        show_nft: form.show_nft,
       })
       .eq("id", true);
     setSaving(false);
@@ -86,16 +91,18 @@ export function AppearanceEditor() {
   }
 
   return (
-    <section className="panel mb-6 p-4">
-      <div className="mb-1 flex items-center gap-2">
-        <Wand2 className="h-4 w-4 text-primary" />
-        <h2 className="font-semibold">Tema & tela de login</h2>
+    <section className="command-panel mb-6 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 p-5">
+        <div className="flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-lg border border-primary/30 bg-primary/10 text-primary"><Wand2 className="h-5 w-5" /></div>
+          <div><h2 className="command-title text-lg font-semibold">Estúdio visual</h2><p className="text-xs text-muted-foreground">Controle a identidade de todas as telas do site.</p></div>
+        </div>
+        <div className="inline-flex items-center gap-2 rounded-lg border border-success/25 bg-success/5 px-3 py-2 text-xs text-success"><Eye className="h-4 w-4" /> Prévia instantânea</div>
       </div>
-      <p className="mb-4 text-xs text-muted-foreground">
-        Edite a marca, as cores, a imagem e os textos exibidos na entrada do site.
-      </p>
+      <div className="p-5">
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-2">
+      <SectionTitle icon={<Type className="h-4 w-4" />} title="Marca e identidade" text="Nome, assinatura e imagens usadas no site inteiro." />
+      <div className="mb-6 grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">Nome do site</span>
           <input value={form.site_name} onChange={(e) => set("site_name", e.target.value)} maxLength={50} className="mt-1.5 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary" />
@@ -124,7 +131,8 @@ export function AppearanceEditor() {
         </div>
       </div>
 
-      <div className="mb-5">
+      <SectionTitle icon={<Sparkles className="h-4 w-4" />} title="Estilos prontos" text="Escolha uma base e personalize cada detalhe abaixo." />
+      <div className="mb-6">
         <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
           Presets prontos
         </span>
@@ -143,6 +151,7 @@ export function AppearanceEditor() {
         </div>
       </div>
 
+      <SectionTitle icon={<LayoutTemplate className="h-4 w-4" />} title="Cores e acabamento" text="Ajuste superfícies, contornos, fontes e formato dos elementos." />
       <div className="grid gap-4 sm:grid-cols-3">
         {(
           [
@@ -180,6 +189,22 @@ export function AppearanceEditor() {
             </div>
           </label>
         ))}
+      </div>
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <label className="block sm:col-span-2">
+          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">Aviso no topo</span>
+          <input value={form.announcement ?? ""} onChange={(e) => set("announcement", e.target.value)} maxLength={160} placeholder="Deixe vazio para não exibir" className="mt-1.5 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary" />
+        </label>
+        <div className="sm:col-span-2">
+          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">Imagem de fundo do site</span>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            <input value={(form.background_url ?? "").startsWith("data:") ? "" : (form.background_url ?? "")} onChange={(e) => set("background_url", e.target.value)} placeholder="https://..." className="min-w-[200px] flex-1 rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary" />
+            <input ref={backgroundRef} type="file" accept="image/*" className="hidden" onChange={async (e) => { const f=e.target.files?.[0]; e.currentTarget.value=""; if(!f)return; setUploading(true); try { set("background_url", await fileToAvatarDataUrl(f, 1600, .74)); toast.success("Fundo carregado — clique em Salvar"); } catch(err) { toast.error(err instanceof Error ? err.message : "Falha ao carregar fundo"); } finally { setUploading(false); } }} />
+            <button type="button" onClick={() => backgroundRef.current?.click()} disabled={uploading} className="btn btn-sm"><Image className="h-4 w-4" /> Enviar fundo</button>
+            {form.background_url && <button type="button" onClick={() => set("background_url", null)} className="btn btn-sm btn-danger">Remover</button>}
+          </div>
+        </div>
       </div>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -222,6 +247,7 @@ export function AppearanceEditor() {
         </label>
       </div>
 
+      <SectionTitle icon={<Monitor className="h-4 w-4" />} title="Prévia da entrada" text="Veja como a identidade aparece antes de salvar." />
       <div
         className="mt-5 overflow-hidden rounded-xl border p-4 sm:p-6"
         style={{
@@ -369,8 +395,10 @@ export function AppearanceEditor() {
         <div className="grid content-end gap-2">
           {(
             [
-              ["show_google", "Botão de login com Google"],
-              ["show_invocations", "Sistema de invocação e reações"],
+               ["show_google", "Login com Google"],
+               ["show_invocations", "Invocação e reações"],
+               ["show_chat", "Chat flutuante"],
+               ["show_nft", "Página NFT Mir4"],
             ] as const
           ).map(([key, label]) => (
             <label key={key} className="flex items-center gap-2 text-sm">
@@ -389,11 +417,16 @@ export function AppearanceEditor() {
       <button
         onClick={save}
         disabled={saving}
-        className="mt-5 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+         className="btn btn-primary mt-6 px-5 py-2.5"
       >
         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
         Salvar tema
-      </button>
+       </button>
+      </div>
     </section>
   );
+}
+
+function SectionTitle({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
+  return <div className="mb-3 mt-2 flex items-start gap-2 border-b border-border/60 pb-3"><span className="mt-0.5 text-primary">{icon}</span><div><h3 className="text-sm font-semibold">{title}</h3><p className="text-[11px] text-muted-foreground">{text}</p></div></div>;
 }
