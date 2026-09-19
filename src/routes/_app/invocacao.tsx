@@ -47,14 +47,22 @@ function InvocacaoPage() {
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase
-      .from("profiles")
-      .select("id,nome,avatar_url")
-      .then(({ data }) => {
+    let alive = true;
+    const loadProfiles = () =>
+      supabase.from("profiles").select("id,nome,avatar_url").then(({ data }) => {
         const map: Record<string, Prof> = {};
         for (const p of (data as Prof[]) ?? []) map[p.id] = p;
-        setProfiles(map);
+        if (alive) setProfiles(map);
       });
+    loadProfiles();
+    const channel = supabase
+      .channel(`invocation-profiles-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, loadProfiles)
+      .subscribe();
+    return () => {
+      alive = false;
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   const mineCount = useMemo(

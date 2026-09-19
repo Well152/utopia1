@@ -10,6 +10,19 @@ export type BossOverride = {
   hidden: boolean;
 };
 
+export type CustomBossRow = {
+  id: string;
+  boss_key: string;
+  nome: string;
+  mundo: string;
+  camada: string;
+  level: string;
+  local: string;
+  spawns: string[];
+  spawns_by_region: Record<string, string[]> | null;
+  hidden: boolean;
+};
+
 const COLS = "boss_key,nome,spawns,spawns_by_region,hidden";
 
 /** Horários efetivos de um boss para um fuso: por fuso → geral → base. */
@@ -23,6 +36,7 @@ export function spawnsFor(b: Boss, o: BossOverride | undefined, region?: string)
 /** Bosses do arquivo base + ajustes feitos pelos admins (nome, horários por fuso, oculto). */
 export function useBosses(region?: string) {
   const [overrides, setOverrides] = useState<Record<string, BossOverride>>({});
+  const [customBosses, setCustomBosses] = useState<CustomBossRow[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -32,13 +46,21 @@ export function useBosses(region?: string) {
       for (const r of rows) map[r.boss_key] = r;
       if (alive) setOverrides(map);
     }
-    supabase
-      .from("boss_overrides")
-      .select(COLS)
-      .then(({ data }) => {
-        apply((data as BossOverride[]) ?? []);
-        if (alive) setLoaded(true);
-      });
+    function loadCustom() {
+      return supabase
+        .from("custom_bosses")
+        .select("id,boss_key,nome,mundo,camada,level,local,spawns,spawns_by_region,hidden")
+        .order("created_at")
+        .then(({ data }) => {
+          if (alive) setCustomBosses((data as CustomBossRow[]) ?? []);
+        });
+    }
+    Promise.all([
+      supabase.from("boss_overrides").select(COLS).then(({ data }) => apply((data as BossOverride[]) ?? [])),
+      loadCustom(),
+    ]).finally(() => {
+      if (alive) setLoaded(true);
+    });
 
     const ch = supabase
       .channel(`boss-overrides-${Math.random().toString(36).slice(2)}`)
@@ -48,6 +70,7 @@ export function useBosses(region?: string) {
           .select(COLS)
           .then(({ data }) => apply((data as BossOverride[]) ?? []));
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "custom_bosses" }, loadCustom)
       .subscribe();
     return () => {
       alive = false;
@@ -56,7 +79,7 @@ export function useBosses(region?: string) {
   }, []);
 
   const bosses = useMemo<Boss[]>(() => {
-    return BOSSES.filter((b) => !overrides[b.key]?.hidden).map((b) => {
+    const base = BOSSES.filter((b) => !overrides[b.key]?.hidden).map((b) => {
       const o = overrides[b.key];
       if (!o) return b;
       return {
@@ -65,7 +88,19 @@ export function useBosses(region?: string) {
         spawns: spawnsFor(b, o, region),
       };
     });
-  }, [overrides, region]);
+    const custom = customBosses.filter((b) => !b.hidden).map((b) => ({
+      key: b.boss_key,
+      nome: b.nome,
+      mundo: b.mundo,
+      camada: b.camada,
+      level: b.level,
+      local: b.local,
+      spawns: region && b.spawns_by_region?.[region]?.length
+        ? b.spawns_by_region[region]
+        : b.spawns,
+    }));
+    return [...base, ...custom];
+  }, [overrides, customBosses, region]);
 
-  return { bosses, overrides, loaded };
+  return { bosses, overrides, customBosses, loaded };
 }
