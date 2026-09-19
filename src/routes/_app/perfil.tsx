@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { Save, ArrowLeft, User, Loader2, Upload, X } from "lucide-react";
 import { fileToAvatarDataUrl } from "@/lib/image";
+import { Avatar } from "@/components/Avatar";
 
 export const Route = createFileRoute("/_app/perfil")({
   head: () => ({
@@ -58,6 +59,7 @@ function PerfilPage() {
       });
     setSaving(false);
     if (error) return toast.error(error.message);
+    window.dispatchEvent(new CustomEvent("profile-updated"));
     toast.success("Perfil atualizado!");
     navigate({ to: "/painel" });
   }
@@ -83,27 +85,7 @@ function PerfilPage() {
 
       <div className="panel p-6">
         <div className="flex items-center gap-4 mb-6">
-          <div className="grid place-items-center h-16 w-16 rounded-full bg-primary/10 border border-primary/30 overflow-hidden">
-            {avatarUrl.trim() ? (
-              <img
-                src={avatarUrl.trim()}
-                alt="Preview"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                  e.currentTarget.parentElement?.querySelector("[data-fallback]")?.removeAttribute("hidden");
-                }}
-                referrerPolicy="no-referrer"
-                className="h-16 w-16 rounded-full object-cover"
-              />
-            ) : null}
-            <span
-              data-fallback
-              hidden={!!avatarUrl.trim()}
-              className="font-display text-xl gold-text"
-            >
-              {initials}
-            </span>
-          </div>
+          <Avatar url={avatarUrl.trim()} nome={nome || initials} className="h-16 w-16 border border-primary/30" textClass="text-xl" />
           <div>
             <h1 className="font-display text-2xl gold-text">Meu Perfil</h1>
             <p className="text-sm text-muted-foreground">
