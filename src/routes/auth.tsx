@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
-import { Swords, Shield, Loader2, Mail, KeyRound, User2, ArrowLeft } from "lucide-react";
+import { Swords, ShieldCheck, Loader2, Mail, KeyRound, User2, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { useSiteSettings, themeVars } from "@/hooks/use-site-settings";
 import { useI18n } from "@/lib/i18n";
 import { LanguageSelect } from "@/components/LanguageSelect";
@@ -19,6 +19,13 @@ export const Route = createFileRoute("/auth")({
       { property: "og:title", content: "Entrar — Boss Tracker Utopia" },
       {
         property: "og:description",
+        content: "Entre ou crie sua conta para acompanhar os spawns de boss do Mir4 com a guilda.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Entrar — Boss Tracker Utopia" },
+      {
+        name: "twitter:description",
         content: "Entre ou crie sua conta para acompanhar os spawns de boss do Mir4 com a guilda.",
       },
     ],
@@ -57,17 +64,22 @@ function AuthPage() {
         setSent(true);
         toast.success(t("auth.sent"));
       } else if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/painel`,
+            emailRedirectTo: window.location.origin,
             data: { nome: nome || email.split("@")[0] },
           },
         });
         if (error) throw error;
-        toast.success(t("auth.created"));
-        navigate({ to: "/painel" });
+        if (data.session) {
+          toast.success(t("auth.created"));
+          navigate({ to: "/painel" });
+        } else {
+          setSent(true);
+          toast.success("Conta criada. Confirme seu e-mail para entrar.");
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -103,17 +115,14 @@ function AuthPage() {
       className="relative min-h-screen overflow-hidden bg-background"
       style={themeVars(settings)}
     >
-      {/* fundo */}
       <div
         className="absolute inset-0 bg-cover bg-center"
         style={{ backgroundImage: bg ? `url(${bg})` : undefined }}
       />
-      <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_-10%,color-mix(in_oklch,var(--primary)_18%,transparent),transparent_60%)]" />
-      <div className="absolute inset-0 bg-gradient-to-b from-background/85 via-background/92 to-background" />
-      <div className="pointer-events-none absolute -top-32 -left-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 -right-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+      <div className="absolute inset-0 bg-background/90" />
+      <div className="absolute inset-0 bg-gradient-to-b from-background/55 via-background/85 to-background" />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-6">
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-5 sm:px-6 sm:py-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {settings.logo_url ? (
@@ -132,59 +141,30 @@ function AuthPage() {
           <LanguageSelect />
         </div>
 
-        <div className="grid flex-1 items-center gap-10 py-8 lg:grid-cols-2">
-          {/* lado esquerdo — marca */}
-          <section className="hidden lg:block">
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
-              Mir4 · Guild Tracker
-            </span>
-            <h1 className="mt-5 font-display text-5xl leading-tight gold-text">
-              {settings.login_title || settings.site_name}
-            </h1>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
-              {settings.login_subtitle ||
-                "Marque suas kills, veja quem fez cada boss, acompanhe os spawns por fuso e converse com a guilda em tempo real."}
-            </p>
-            <div className="mt-8 grid max-w-md grid-cols-3 gap-3">
-              {[
-                { k: "30+", v: "Bosses" },
-                { k: "5", v: "Fusos" },
-                { k: "Live", v: "Chat" },
-              ].map((s) => (
-                <div
-                  key={s.v}
-                  className="rounded-lg border border-border/60 bg-card/50 p-3 text-center backdrop-blur"
-                >
-                  <div className="font-display text-xl text-primary">{s.k}</div>
-                  <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                    {s.v}
-                  </div>
+        <div className="flex flex-1 items-center justify-center py-8 sm:py-12">
+          <section className="w-full max-w-md">
+            <div className="rounded-xl border border-border/80 bg-card/90 p-5 shadow-panel backdrop-blur-xl sm:p-8">
+              <div className="mb-6 text-center">
+                <div className="mx-auto mb-4 grid h-11 w-11 place-items-center rounded-lg border border-primary/30 bg-primary/10 sm:hidden">
+                  <Swords className="h-5 w-5 text-primary" />
                 </div>
-              ))}
-            </div>
-          </section>
-
-          {/* card de login */}
-          <section className="mx-auto w-full max-w-md">
-            <div className="rounded-2xl border border-border/70 bg-card/80 p-6 shadow-panel backdrop-blur-xl sm:p-8">
-              <div className="mb-6 text-center lg:hidden">
                 <h1 className="font-display text-2xl gold-text">
                   {settings.login_title || settings.site_name}
                 </h1>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1.5 text-xs text-muted-foreground">
                   {settings.login_subtitle || settings.tagline}
                 </p>
               </div>
 
               {mode !== "forgot" ? (
-                <div className="mb-6 grid grid-cols-2 gap-1 rounded-lg border border-border/60 bg-secondary/40 p-1">
+                <div className="mb-7 grid grid-cols-2 gap-1 rounded-lg border border-border/70 bg-secondary/50 p-1">
                   {(["login", "signup"] as const).map((m) => (
                     <button
                       key={m}
                       onClick={() => setMode(m)}
                       className={`rounded-md py-2 text-sm font-semibold transition ${
                         mode === m
-                          ? "bg-primary text-primary-foreground shadow-glow"
+                           ? "bg-primary text-primary-foreground shadow-glow"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -211,9 +191,10 @@ function AuthPage() {
                 </div>
               )}
 
-              {mode === "forgot" && sent ? (
+              {sent ? (
                 <div className="rounded-lg border border-primary/30 bg-primary/10 p-4 text-center text-sm text-primary">
-                  {t("auth.sent")}
+                  <CheckCircle2 className="mx-auto mb-2 h-5 w-5" />
+                  {mode === "forgot" ? t("auth.sent") : "Confira seu e-mail para confirmar a conta."}
                 </div>
               ) : (
                 <form onSubmit={onSubmit} className="space-y-4">
@@ -268,12 +249,12 @@ function AuthPage() {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-bold uppercase tracking-wider text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+                    className="btn btn-primary w-full py-3 text-sm font-bold uppercase disabled:opacity-50"
                   >
                     {busy ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Shield className="h-4 w-4" />
+                      <ShieldCheck className="h-4 w-4" />
                     )}
                     {mode === "login"
                       ? t("auth.title")
@@ -297,7 +278,7 @@ function AuthPage() {
                   <button
                     onClick={onGoogle}
                     disabled={busy}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-secondary/70 py-3 text-sm font-semibold transition hover:border-primary/50 hover:bg-accent disabled:opacity-50"
+                    className="btn w-full py-3 text-sm font-semibold disabled:opacity-50"
                   >
                     <svg className="h-4 w-4" viewBox="0 0 48 48">
                       <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34.3 6 29.4 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/>
