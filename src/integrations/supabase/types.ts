@@ -435,25 +435,42 @@ export type Database = {
           background_url: string | null
           bg_hex: string | null
           border_hex: string | null
+          card_columns: number
           card_hex: string | null
+          content_density: string
+          danger_hex: string | null
           default_lang: string
           default_region: string
+          effect_strength: number
           font_body: string
           font_display: string
           footer_text: string | null
+          foreground_hex: string | null
+          header_style: string
+          icon_color: string | null
+          icon_overrides: Json
+          icon_pack: string
+          icon_size: number
+          icon_stroke: number
           id: boolean
+          layout_preset: string
           login_bg_url: string | null
           login_subtitle: string | null
           login_title: string | null
           logo_url: string | null
+          muted_hex: string | null
           radius_px: number
+          shadow_strength: number
           show_chat: boolean
           show_google: boolean
           show_invocations: boolean
           show_nft: boolean
           site_name: string
+          success_hex: string | null
           tagline: string
+          theme_preset: string
           updated_at: string
+          warning_hex: string | null
         }
         Insert: {
           accent_hue?: number
@@ -461,25 +478,42 @@ export type Database = {
           background_url?: string | null
           bg_hex?: string | null
           border_hex?: string | null
+          card_columns?: number
           card_hex?: string | null
+          content_density?: string
+          danger_hex?: string | null
           default_lang?: string
           default_region?: string
+          effect_strength?: number
           font_body?: string
           font_display?: string
           footer_text?: string | null
+          foreground_hex?: string | null
+          header_style?: string
+          icon_color?: string | null
+          icon_overrides?: Json
+          icon_pack?: string
+          icon_size?: number
+          icon_stroke?: number
           id?: boolean
+          layout_preset?: string
           login_bg_url?: string | null
           login_subtitle?: string | null
           login_title?: string | null
           logo_url?: string | null
+          muted_hex?: string | null
           radius_px?: number
+          shadow_strength?: number
           show_chat?: boolean
           show_google?: boolean
           show_invocations?: boolean
           show_nft?: boolean
           site_name?: string
+          success_hex?: string | null
           tagline?: string
+          theme_preset?: string
           updated_at?: string
+          warning_hex?: string | null
         }
         Update: {
           accent_hue?: number
@@ -487,25 +521,42 @@ export type Database = {
           background_url?: string | null
           bg_hex?: string | null
           border_hex?: string | null
+          card_columns?: number
           card_hex?: string | null
+          content_density?: string
+          danger_hex?: string | null
           default_lang?: string
           default_region?: string
+          effect_strength?: number
           font_body?: string
           font_display?: string
           footer_text?: string | null
+          foreground_hex?: string | null
+          header_style?: string
+          icon_color?: string | null
+          icon_overrides?: Json
+          icon_pack?: string
+          icon_size?: number
+          icon_stroke?: number
           id?: boolean
+          layout_preset?: string
           login_bg_url?: string | null
           login_subtitle?: string | null
           login_title?: string | null
           logo_url?: string | null
+          muted_hex?: string | null
           radius_px?: number
+          shadow_strength?: number
           show_chat?: boolean
           show_google?: boolean
           show_invocations?: boolean
           show_nft?: boolean
           site_name?: string
+          success_hex?: string | null
           tagline?: string
+          theme_preset?: string
           updated_at?: string
+          warning_hex?: string | null
         }
         Relationships: []
       }
