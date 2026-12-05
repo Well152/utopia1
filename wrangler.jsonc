@@ -10,5 +10,10 @@
     "directory": ".output/public",
     "binding": "ASSETS"
   },
+  // Variáveis públicas. A chave secreta (SUPABASE_SERVICE_ROLE_KEY) fica como "Secret" no painel do Cloudflare.
+  "vars": {
+    "SUPABASE_URL": "https://eootewdssuurtrebbmmz.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_Y7Bo4G5VYo-tSoScCBJQcg_bREAa4iZ"
+  },
   "observability": { "enabled": true }
 }
