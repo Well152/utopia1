@@ -100,12 +100,12 @@ function AppLayout() {
         {
           ...themeVars(settings),
           backgroundImage: settings.background_url
-            ? `linear-gradient(color-mix(in oklch, var(--background) 82%, transparent), color-mix(in oklch, var(--background) 92%, transparent)), url(${settings.background_url})`
+            ? `linear-gradient(color-mix(in oklch, var(--background) 90%, transparent), color-mix(in oklch, var(--background) 97%, transparent)), url(${settings.background_url})`
             : undefined,
         } as React.CSSProperties
       }
     >
-      <header className="site-header sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
+      <header className="site-header sticky top-0 z-40 border-b border-border/50 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/65">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <Link to="/painel" className="flex items-center gap-3 group">
             {settings.logo_url ? (
@@ -131,11 +131,12 @@ function AppLayout() {
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             <LanguageSelect className="hidden sm:inline-flex" />
+            <nav className="nav-group">
             {settings.show_invocations && (
               <Link
                 to="/invocacao"
-                className="btn btn-sm"
-                activeProps={{ className: "btn btn-sm btn-primary" }}
+                className="nav-link"
+                activeProps={{ className: "nav-link nav-link-active" }}
                 title={t("nav.invocations")}
               >
                  <ThemedIcon slot="invocation" className="h-3.5 w-3.5" />
@@ -144,8 +145,8 @@ function AppLayout() {
             )}
             <Link
               to="/nick"
-              className="btn btn-sm"
-              activeProps={{ className: "btn btn-sm btn-primary" }}
+              className="nav-link"
+              activeProps={{ className: "nav-link nav-link-active" }}
               title="Buscar personagem Mir4 pelo nick"
             >
                <ThemedIcon slot="search" className="h-3.5 w-3.5" />
@@ -154,8 +155,8 @@ function AppLayout() {
             {settings.show_nft && (
               <Link
                 to="/nft"
-                className="btn btn-sm"
-                activeProps={{ className: "btn btn-sm btn-primary" }}
+                className="nav-link"
+                activeProps={{ className: "nav-link nav-link-active" }}
                 title="Ver personagens NFT Mir4 à venda"
               >
                  <ThemedIcon slot="nft" className="h-3.5 w-3.5" />
@@ -166,13 +167,15 @@ function AppLayout() {
             {meIsAdmin && (
               <Link
                 to="/admin"
-                className="btn btn-sm border-primary/50 !bg-primary/10 !text-primary"
+                className="nav-link nav-link-admin"
+                activeProps={{ className: "nav-link nav-link-admin nav-link-active" }}
                 title={t("admin.title")}
               >
                  <ThemedIcon slot="admin" className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t("nav.admin")}</span>
               </Link>
             )}
+            </nav>
             <button
               onClick={async () => {
                 if (!user) return;
@@ -185,16 +188,16 @@ function AppLayout() {
                 if (error) return toast.error(error.message);
                 toast.success("Suas marcações de hoje foram removidas");
               }}
-              className="btn btn-sm hidden sm:inline-flex"
-              title="Limpar todas as suas marcações de hoje"
+              className="hidden h-9 w-9 place-items-center rounded-lg border border-border/70 bg-card/60 text-muted-foreground transition hover:border-destructive/50 hover:text-destructive sm:grid"
+              title={t("nav.clear")}
+              aria-label={t("nav.clear")}
             >
-              <Eraser className="h-3.5 w-3.5" />
-              {t("nav.clear")}
+              <Eraser className="h-4 w-4" />
             </button>
 
             <Link
               to="/perfil"
-              className="flex items-center gap-2 rounded-lg border border-border bg-secondary/60 px-2.5 py-1.5 transition hover:border-tactical/45 hover:bg-accent"
+              className="flex items-center gap-2 rounded-lg border border-border/70 bg-card/60 py-1 pl-1 pr-2.5 transition hover:border-primary/40"
             >
               <Avatar
                 url={profile?.avatar_url}
@@ -234,7 +237,7 @@ function AppLayout() {
                 toast.success("Sessão encerrada");
                 navigate({ to: "/auth" });
               }}
-              className="grid place-items-center h-9 w-9 rounded-md border border-border bg-secondary/60 hover:bg-destructive/20 hover:text-destructive transition"
+              className="grid place-items-center h-9 w-9 rounded-lg border border-border/70 bg-card/60 text-muted-foreground hover:border-destructive/50 hover:text-destructive transition"
               aria-label="Sair"
             >
                <ThemedIcon slot="logout" className="h-4 w-4" />

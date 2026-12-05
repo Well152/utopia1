@@ -220,8 +220,8 @@
   padding: 0.25rem 0.55rem;
   border-radius: 999px;
   border: 1px solid var(--color-border);
-  background: oklch(0.22 0.02 260 / 0.8);
-  font-size: 0.7rem;
+  background: color-mix(in oklab, var(--color-card) 85%, transparent);
+  font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -235,8 +235,8 @@
   padding: 0.35rem 0.6rem;
   border-radius: 8px;
   border: 1px solid var(--color-border);
-  background: oklch(0.22 0.02 260);
-  font-family: ui-monospace, monospace;
+  background: color-mix(in oklab, var(--color-background) 70%, var(--color-card));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.75rem;
   color: var(--color-foreground);
   transition: all 150ms ease;
@@ -268,7 +268,7 @@
   padding: 0.5rem 0.85rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
-  background: linear-gradient(180deg, oklch(0.27 0.02 260), oklch(0.21 0.02 260));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-card) 90%, white 4%), var(--color-card));
   font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -290,7 +290,7 @@
 }
 
 @utility btn-ghost {
-  background: oklch(0.22 0.02 260 / 0.5);
+  background: color-mix(in oklab, var(--color-card) 50%, transparent);
   color: var(--color-muted-foreground);
   &:hover { color: var(--color-foreground); }
 }
@@ -322,4 +322,52 @@
     linear-gradient(to bottom, color-mix(in oklab, var(--color-border) 35%, transparent) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 75%);
+}
+
+
+/* ---------- Navegação do topo ---------- */
+.nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+  background: color-mix(in oklab, var(--color-card) 60%, transparent);
+}
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2rem;
+  padding: 0 0.7rem;
+  border-radius: 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-muted-foreground);
+  transition: color 150ms ease, background 150ms ease;
+}
+.nav-link:hover { color: var(--color-foreground); background: color-mix(in oklab, var(--color-foreground) 6%, transparent); }
+.nav-link-active { color: var(--color-primary); background: color-mix(in oklab, var(--color-primary) 12%, transparent); }
+.nav-link-admin { color: color-mix(in oklab, var(--color-primary) 85%, var(--color-foreground)); }
+
+/* ---------- Cartões de boss ---------- */
+.boss-card { overflow: hidden; }
+.boss-card:hover { border-color: color-mix(in oklab, var(--color-primary) 35%, var(--color-border)); }
+.boss-card-done::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--color-primary), color-mix(in oklab, var(--color-primary) 20%, transparent));
+}
+.chip-pending {
+  color: oklch(0.8 0.13 70) !important;
+  border-color: oklch(0.8 0.13 70 / 0.35) !important;
+  background: oklch(0.8 0.13 70 / 0.08) !important;
+}
+.chip-done {
+  color: var(--color-primary) !important;
+  border-color: color-mix(in oklab, var(--color-primary) 45%, transparent) !important;
+  background: color-mix(in oklab, var(--color-primary) 10%, transparent) !important;
 }

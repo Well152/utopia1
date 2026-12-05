@@ -413,10 +413,8 @@ function PainelPage() {
           return (
             <article
               key={boss.key}
-               className={`command-panel flex flex-col gap-3 p-4 transition ${
-                pending
-                   ? "border-destructive/45 bg-destructive/[0.035]"
-                  : "opacity-95"
+               className={`command-panel boss-card relative flex flex-col gap-3 p-5 transition ${
+                pending ? "" : "boss-card-done"
               }`}
             >
               <header className="flex items-start justify-between gap-3">
@@ -426,11 +424,11 @@ function PainelPage() {
                     <span className="chip">Lv {boss.level}</span>
                     <span className="chip">{boss.camada}</span>
                     {pending ? (
-                      <span className="chip !text-destructive !border-destructive/60 inline-flex items-center gap-1">
-                        <AlertTriangle className="h-3 w-3" /> {t("panel.pendingTag")}
+                      <span className="chip chip-pending inline-flex items-center gap-1.5">
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" /> {t("panel.pendingTag")}
                       </span>
                     ) : (
-                       <span className="chip !border-tactical/60 !text-tactical inline-flex items-center gap-1">
+                       <span className="chip chip-done inline-flex items-center gap-1">
                         <Check className="h-3 w-3" /> {t("panel.doneTag")}
                       </span>
                     )}
