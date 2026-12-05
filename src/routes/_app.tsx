@@ -2,7 +2,10 @@ import { Outlet, createFileRoute, useNavigate, Link } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2, Eraser } from "lucide-react";
+import { Loader2, Eraser, LogOut, LayoutDashboard, Trophy, Users, BarChart3, Sparkles, Search, Gem, ShieldCheck, BellRing, BellOff } from "lucide-react";
+import { useBosses } from "@/hooks/use-bosses";
+import { useRegion } from "@/hooks/use-region";
+import { useSpawnAlerts } from "@/hooks/use-spawn-alerts";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Avatar } from "@/components/Avatar";
@@ -33,6 +36,9 @@ function AppLayout() {
   const { rolesOf } = useCustomRoles();
   const { t } = useI18n();
   const [profile, setProfile] = useState<{ nome: string; avatar_url: string | null } | null>(null);
+  const { region } = useRegion();
+  const { bosses } = useBosses(region);
+  const alerts = useSpawnAlerts(bosses, region);
 
 
   useEffect(() => {
@@ -79,6 +85,42 @@ function AppLayout() {
     };
   }, [user]);
 
+  const clearMine = async () => {
+    if (!user) return;
+    if (!confirm("Remover TODAS as suas marcações de hoje?")) return;
+    const { error } = await supabase.from("boss_kills").delete().eq("user_id", user.id).eq("kill_date", todayBR());
+    if (error) return toast.error(error.message);
+    toast.success("Suas marcações de hoje foram removidas");
+  };
+  const logout = async () => {
+    await supabase.auth.signOut();
+    toast.success("Sessão encerrada");
+    navigate({ to: "/auth" });
+  };
+
+  type NavItem = { to: string; label: string; short: string; icon: React.ElementType };
+  const navGroups: { title: string; items: NavItem[] }[] = [
+    {
+      title: "Guilda",
+      items: [
+        { to: "/painel", label: "Painel de bosses", short: "Painel", icon: LayoutDashboard },
+        { to: "/ranking", label: "Ranking", short: "Ranking", icon: Trophy },
+        { to: "/membros", label: "Membros", short: "Membros", icon: Users },
+        { to: "/estatisticas", label: "Estatísticas", short: "Stats", icon: BarChart3 },
+      ],
+    },
+    {
+      title: "Ferramentas",
+      items: [
+        ...(settings.show_invocations ? [{ to: "/invocacao", label: t("nav.invocations"), short: "Invocação", icon: Sparkles }] : []),
+        { to: "/nick", label: t("nav.searchNick"), short: "Nick", icon: Search },
+        ...(settings.show_nft ? [{ to: "/nft", label: t("nav.nft"), short: "NFT", icon: Gem }] : []),
+        ...(meIsAdmin ? [{ to: "/admin", label: t("nav.admin"), short: "Admin", icon: ShieldCheck }] : []),
+      ],
+    },
+  ];
+  const mobileItems = navGroups.flatMap((g) => g.items);
+
   if (loading || !session) {
     return (
       <div className="min-h-screen grid place-items-center">
@@ -92,6 +134,7 @@ function AppLayout() {
   return (
     <div
       className="site-theme command-shell min-h-screen bg-cover bg-center bg-fixed"
+      data-shell="sidebar"
       data-theme={settings.theme_preset}
       data-layout={settings.layout_preset}
       data-header={settings.header_style}
@@ -105,157 +148,127 @@ function AppLayout() {
         } as React.CSSProperties
       }
     >
-      <header className="site-header sticky top-0 z-40 border-b border-border/50 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/65">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-          <Link to="/painel" className="flex items-center gap-3 group">
-            {settings.logo_url ? (
-              <img
-                src={settings.logo_url}
-                alt={settings.site_name}
-                className="h-10 w-10 rounded-lg border border-tactical/35 object-cover shadow-[0_0_20px_-8px_var(--color-tactical)]"
-              />
-            ) : (
-              <div className="grid h-10 w-10 place-items-center rounded-lg border border-tactical/35 bg-tactical/10 transition group-hover:border-tactical/60">
-                 <ThemedIcon slot="brand" className="text-primary" />
-              </div>
-            )}
-            <div className="leading-tight">
-              <div className="command-title text-lg font-semibold text-tactical-frost">{settings.site_name}</div>
-              <div className="text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                {settings.tagline}
-              </div>
+      {/* ---------- Menu lateral (computador) ---------- */}
+      <aside className="app-sidebar fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-border/50 lg:flex">
+        <Link to="/painel" className="flex items-center gap-3 px-5 pb-5 pt-6">
+          {settings.logo_url ? (
+            <img src={settings.logo_url} alt={settings.site_name} className="h-10 w-10 rounded-xl border border-primary/40 object-cover shadow-glow" />
+          ) : (
+            <div className="grid h-10 w-10 place-items-center rounded-xl border border-primary/40 bg-primary/15">
+              <ThemedIcon slot="brand" className="text-primary" />
             </div>
-          </Link>
+          )}
+          <div className="min-w-0 leading-tight">
+            <div className="truncate text-lg font-bold tracking-tight brand-text">{settings.site_name}</div>
+            <div className="truncate text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">{settings.tagline}</div>
+          </div>
+        </Link>
 
+        <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
+          {navGroups.map((g) => (
+            <div key={g.title}>
+              <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/70">{g.title}</p>
+              <ul className="space-y-0.5">
+                {g.items.map((it) => (
+                  <li key={it.to}>
+                    <Link to={it.to} className="side-link" activeProps={{ className: "side-link side-link-active" }}>
+                      <it.icon className="h-[18px] w-[18px]" />
+                      <span>{it.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
 
-
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <LanguageSelect className="hidden sm:inline-flex" />
-            <nav className="nav-group">
-            {settings.show_invocations && (
-              <Link
-                to="/invocacao"
-                className="nav-link"
-                activeProps={{ className: "nav-link nav-link-active" }}
-                title={t("nav.invocations")}
-              >
-                 <ThemedIcon slot="invocation" className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{t("nav.invocations")}</span>
-              </Link>
-            )}
-            <Link
-              to="/nick"
-              className="nav-link"
-              activeProps={{ className: "nav-link nav-link-active" }}
-              title="Buscar personagem Mir4 pelo nick"
-            >
-               <ThemedIcon slot="search" className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t("nav.searchNick")}</span>
-            </Link>
-            {settings.show_nft && (
-              <Link
-                to="/nft"
-                className="nav-link"
-                activeProps={{ className: "nav-link nav-link-active" }}
-                title="Ver personagens NFT Mir4 à venda"
-              >
-                 <ThemedIcon slot="nft" className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{t("nav.nft")}</span>
-              </Link>
-            )}
-
-            {meIsAdmin && (
-              <Link
-                to="/admin"
-                className="nav-link nav-link-admin"
-                activeProps={{ className: "nav-link nav-link-admin nav-link-active" }}
-                title={t("admin.title")}
-              >
-                 <ThemedIcon slot="admin" className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{t("nav.admin")}</span>
-              </Link>
-            )}
-            </nav>
-            <button
-              onClick={async () => {
-                if (!user) return;
-                if (!confirm("Remover TODAS as suas marcações de hoje?")) return;
-                const { error } = await supabase
-                  .from("boss_kills")
-                  .delete()
-                  .eq("user_id", user.id)
-                  .eq("kill_date", todayBR());
-                if (error) return toast.error(error.message);
-                toast.success("Suas marcações de hoje foram removidas");
-              }}
-              className="hidden h-9 w-9 place-items-center rounded-lg border border-border/70 bg-card/60 text-muted-foreground transition hover:border-destructive/50 hover:text-destructive sm:grid"
-              title={t("nav.clear")}
-              aria-label={t("nav.clear")}
-            >
-              <Eraser className="h-4 w-4" />
-            </button>
-
-            <Link
-              to="/perfil"
-              className="flex items-center gap-2 rounded-lg border border-border/70 bg-card/60 py-1 pl-1 pr-2.5 transition hover:border-primary/40"
-            >
-              <Avatar
-                url={profile?.avatar_url}
-                nome={profile?.nome ?? "?"}
-                className="h-7 w-7 border border-tactical/30"
-                textClass="text-[10px]"
-              />
-              <span className="text-sm font-semibold hidden sm:inline">{profile?.nome ?? t("nav.profile")}</span>
-              <RoleBadge role={topRole(user?.id)} className="hidden sm:inline-flex" />
-              {rolesOf(user?.id).map((r) => (
-                <CustomRoleBadge key={r.id} role={r} className="hidden sm:inline-flex" />
+        <div className="space-y-2 border-t border-border/50 p-3">
+          <button onClick={alerts.toggle} className={`side-link w-full ${alerts.enabled ? "side-link-on" : ""}`}>
+            {alerts.enabled ? <BellRing className="h-[18px] w-[18px]" /> : <BellOff className="h-[18px] w-[18px]" />}
+            <span className="flex-1 text-left">Alerta de spawn</span>
+            <span className={`toggle ${alerts.enabled ? "toggle-on" : ""}`} />
+          </button>
+          {alerts.enabled && (
+            <div className="flex items-center gap-1 px-3 text-[11px] text-muted-foreground">
+              Avisar
+              {[2, 5, 10, 15].map((m) => (
+                <button
+                  key={m}
+                  onClick={() => alerts.setMinutes(m)}
+                  className={`rounded-md px-1.5 py-0.5 font-semibold ${alerts.minutes === m ? "bg-primary/20 text-primary" : "hover:text-foreground"}`}
+                >
+                  {m}m
+                </button>
               ))}
-               <ThemedIcon slot="profile" className="h-4 w-4 text-muted-foreground sm:hidden" />
+              antes
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <Link to="/perfil" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border/60 bg-card/50 p-2 transition hover:border-primary/40">
+              <Avatar url={profile?.avatar_url} nome={profile?.nome ?? "?"} className="h-9 w-9 rounded-full" textClass="text-[10px]" />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold text-foreground">{profile?.nome ?? t("nav.profile")}</span>
+                <span className="flex gap-1"><RoleBadge role={topRole(user?.id)} />{rolesOf(user?.id).slice(0, 1).map((r) => <CustomRoleBadge key={r.id} role={r} />)}</span>
+              </span>
             </Link>
-
-            <button
-              onClick={async () => {
-                if (!user) return;
-                if (!confirm("Remover TODAS as suas marcações de hoje?")) return;
-                const { error } = await supabase
-                  .from("boss_kills")
-                  .delete()
-                  .eq("user_id", user.id)
-                  .eq("kill_date", todayBR());
-                if (error) return toast.error(error.message);
-                toast.success("Suas marcações de hoje foram removidas");
-              }}
-              className="sm:hidden grid place-items-center h-9 w-9 rounded-md border border-border bg-secondary/60 hover:border-destructive/60 hover:text-destructive transition"
-              aria-label="Limpar marcações"
-              title="Limpar marcações"
-            >
+            <button onClick={clearMine} className="icon-btn" title={t("nav.clear")} aria-label={t("nav.clear")}>
               <Eraser className="h-4 w-4" />
             </button>
-            <button
-              onClick={async () => {
-                await supabase.auth.signOut();
-                toast.success("Sessão encerrada");
-                navigate({ to: "/auth" });
-              }}
-              className="grid place-items-center h-9 w-9 rounded-lg border border-border/70 bg-card/60 text-muted-foreground hover:border-destructive/50 hover:text-destructive transition"
-              aria-label="Sair"
-            >
-               <ThemedIcon slot="logout" className="h-4 w-4" />
+            <button onClick={logout} className="icon-btn hover:!text-destructive" title="Sair" aria-label="Sair">
+              <LogOut className="h-4 w-4" />
             </button>
           </div>
+          <LanguageSelect className="w-full justify-center" />
+        </div>
+      </aside>
+
+      {/* ---------- Topo (celular/tablet) ---------- */}
+      <header className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-border/50 bg-background/75 px-4 py-3 backdrop-blur-xl lg:hidden">
+        <Link to="/painel" className="flex min-w-0 items-center gap-2.5">
+          {settings.logo_url ? (
+            <img src={settings.logo_url} alt={settings.site_name} className="h-9 w-9 rounded-lg border border-primary/40 object-cover" />
+          ) : (
+            <div className="grid h-9 w-9 place-items-center rounded-lg border border-primary/40 bg-primary/15"><ThemedIcon slot="brand" className="text-primary" /></div>
+          )}
+          <span className="truncate text-base font-bold brand-text">{settings.site_name}</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <button onClick={alerts.toggle} className={`icon-btn ${alerts.enabled ? "!border-primary/50 !text-primary" : ""}`} aria-label="Alerta de spawn" title="Alerta de spawn">
+            {alerts.enabled ? <BellRing className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+          </button>
+          <Link to="/perfil" aria-label="Perfil">
+            <Avatar url={profile?.avatar_url} nome={profile?.nome ?? "?"} className="h-9 w-9 rounded-full border border-border" textClass="text-[10px]" />
+          </Link>
+          <button onClick={logout} className="icon-btn" aria-label="Sair"><LogOut className="h-4 w-4" /></button>
         </div>
       </header>
-      {settings.announcement?.trim() && (
-        <div className="border-b border-primary/30 bg-primary/10 px-4 py-2 text-center text-sm font-semibold text-primary">
-          {settings.announcement}
+
+      <div className="lg:pl-64">
+        {settings.announcement?.trim() && (
+          <div className="border-b border-primary/30 bg-gradient-to-r from-primary/15 via-primary/5 to-transparent px-4 py-2.5 text-center text-sm font-medium text-foreground">
+            {settings.announcement}
+          </div>
+        )}
+        <div className="pb-24 lg:pb-0">
+          <Outlet />
         </div>
-      )}
-      <Outlet />
-      {settings.footer_text?.trim() && (
-        <footer className="mt-8 border-t border-border/60 px-4 py-6 text-center text-xs text-muted-foreground">
-          {settings.footer_text}
-        </footer>
-      )}
+        {settings.footer_text?.trim() && (
+          <footer className="border-t border-border/50 px-4 py-6 pb-24 text-center text-xs text-muted-foreground lg:pb-6">
+            {settings.footer_text}
+          </footer>
+        )}
+      </div>
+
+      {/* ---------- Barra inferior (celular) ---------- */}
+      <nav className="mobile-nav fixed inset-x-0 bottom-0 z-40 flex items-stretch gap-1 overflow-x-auto border-t border-border/60 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 lg:hidden">
+        {mobileItems.map((it) => (
+          <Link key={it.to} to={it.to} className="mobile-link" activeProps={{ className: "mobile-link mobile-link-active" }}>
+            <it.icon className="h-5 w-5" />
+            <span>{it.short}</span>
+          </Link>
+        ))}
+      </nav>
+
       {settings.show_chat && <ChatPanel />}
     </div>
   );

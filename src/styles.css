@@ -40,39 +40,40 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-command: "Sora", ui-sans-serif, system-ui, sans-serif;
   --font-command-body: "Manrope", ui-sans-serif, system-ui, sans-serif;
-  --shadow-glow: 0 0 24px -6px oklch(0.78 0.16 78 / 0.55);
+  --shadow-glow: 0 0 28px -6px color-mix(in oklab, var(--primary) 65%, transparent);
   --shadow-panel: 0 8px 40px -12px oklch(0 0 0 / 0.7);
 }
 
 :root {
   --radius: 0.6rem;
-  --background: oklch(0.15 0.02 260);
+  --background: oklch(0.13 0.02 285);
   --foreground: oklch(0.95 0.01 90);
-  --card: oklch(0.19 0.02 260);
+  --card: oklch(0.17 0.025 285);
   --card-foreground: oklch(0.95 0.01 90);
-  --popover: oklch(0.18 0.02 260);
+  --popover: oklch(0.17 0.025 285);
   --popover-foreground: oklch(0.95 0.01 90);
-  --primary: oklch(0.78 0.16 78);
-  --primary-foreground: oklch(0.15 0.02 260);
-  --secondary: oklch(0.26 0.03 260);
+  --primary: oklch(0.68 0.24 295);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.22 0.03 285);
   --secondary-foreground: oklch(0.95 0.01 90);
-  --muted: oklch(0.24 0.02 260);
-  --muted-foreground: oklch(0.7 0.02 90);
-  --accent: oklch(0.32 0.06 78);
+  --muted: oklch(0.22 0.025 285);
+  --muted-foreground: oklch(0.7 0.03 285);
+  --accent: oklch(0.3 0.08 295);
   --accent-foreground: oklch(0.95 0.01 90);
   --destructive: oklch(0.6 0.22 25);
   --destructive-foreground: oklch(0.98 0 0);
   --success: oklch(0.65 0.17 145);
   --success-foreground: oklch(0.12 0.02 260);
-  --border: oklch(0.3 0.02 260);
-  --input: oklch(0.25 0.02 260);
-  --ring: oklch(0.78 0.16 78);
+  --border: oklch(0.29 0.04 285);
+  --input: oklch(0.21 0.03 285);
+  --ring: oklch(0.68 0.24 295);
   --gold: oklch(0.82 0.15 82);
+  --neon-2: oklch(0.74 0.16 235);
   --blood: oklch(0.55 0.22 22);
-  --tactical: oklch(0.74 0.12 82);
-  --tactical-soft: oklch(0.27 0.035 82);
-  --tactical-ink: oklch(0.16 0.012 82);
-  --tactical-frost: oklch(0.91 0.06 88);
+  --tactical: oklch(0.7 0.22 295);
+  --tactical-soft: oklch(0.25 0.06 295);
+  --tactical-ink: oklch(0.15 0.02 285);
+  --tactical-frost: oklch(0.96 0.02 290);
   --theme-shadow-opacity: .6;
   --theme-effect-opacity: .45;
   --icon-color: var(--primary);
@@ -91,9 +92,9 @@
   html, body { background: var(--color-background); color: var(--color-foreground); font-family: var(--font-sans); }
   body {
     background-image:
-      radial-gradient(1200px 600px at 10% -10%, oklch(0.32 0.06 78 / 0.35), transparent 60%),
-      radial-gradient(900px 500px at 100% 0%, oklch(0.35 0.12 260 / 0.35), transparent 60%),
-      linear-gradient(180deg, oklch(0.14 0.02 260), oklch(0.11 0.02 260));
+      radial-gradient(1100px 600px at 0% -10%, oklch(0.42 0.2 295 / 0.22), transparent 60%),
+      radial-gradient(900px 520px at 100% 0%, oklch(0.5 0.17 240 / 0.16), transparent 60%),
+      linear-gradient(180deg, oklch(0.13 0.02 285), oklch(0.1 0.015 285));
     background-attachment: fixed;
     min-height: 100vh;
   }
@@ -101,7 +102,7 @@
 }
 
 @utility panel {
-  background: linear-gradient(180deg, oklch(0.21 0.02 260 / 0.9), oklch(0.17 0.02 260 / 0.9));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-card) 92%, transparent), color-mix(in oklab, var(--color-background) 90%, transparent));
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-panel);
@@ -207,7 +208,7 @@
 }
 
 @utility gold-text {
-  background: linear-gradient(180deg, oklch(0.92 0.14 90), oklch(0.7 0.16 70));
+  background: linear-gradient(100deg, oklch(0.85 0.12 300), var(--color-primary) 45%, var(--neon-2));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -244,7 +245,7 @@
 }
 @utility spawn-btn-done {
   border-color: var(--color-primary);
-  background: linear-gradient(180deg, oklch(0.35 0.1 78 / 0.6), oklch(0.28 0.08 78 / 0.4));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-primary) 30%, transparent), color-mix(in oklab, var(--color-primary) 14%, transparent));
   color: var(--color-primary);
   box-shadow: var(--shadow-glow);
 }
@@ -283,7 +284,7 @@
 
 @utility btn-primary {
   border-color: color-mix(in oklab, var(--color-primary) 70%, transparent);
-  background: linear-gradient(180deg, color-mix(in oklab, var(--color-primary) 92%, white), var(--color-primary));
+  background: linear-gradient(110deg, var(--color-primary), color-mix(in oklab, var(--color-primary) 45%, var(--neon-2)));
   color: var(--color-primary-foreground);
   box-shadow: var(--shadow-glow);
   &:hover { filter: brightness(1.05); }
@@ -388,3 +389,80 @@
 }
 .boss-card { transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease; }
 .boss-card:hover { transform: translateY(-2px); box-shadow: 0 24px 48px -28px rgb(0 0 0 / 0.8), 0 0 0 1px color-mix(in oklab, var(--color-primary) 18%, transparent); }
+
+/* =========================================================
+   Tema Neon (roxo + azul) — layout com menu lateral
+   ========================================================= */
+.brand-text {
+  background: linear-gradient(100deg, oklch(0.88 0.1 300), var(--color-primary) 45%, var(--neon-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.page-shell { margin-inline: auto; max-width: 80rem; padding: 1.75rem 1rem 2rem; }
+@media (min-width: 640px) { .page-shell { padding: 2rem 1.5rem 2.5rem; } }
+
+.app-sidebar {
+  background:
+    radial-gradient(400px 300px at 0% 0%, color-mix(in oklab, var(--color-primary) 14%, transparent), transparent 70%),
+    color-mix(in oklab, var(--color-background) 82%, black 18%);
+  backdrop-filter: blur(16px);
+}
+.side-link {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.6rem 0.75rem; border-radius: 0.7rem;
+  font-size: 0.875rem; font-weight: 500;
+  color: var(--color-muted-foreground);
+  transition: color 150ms ease, background 150ms ease;
+  position: relative;
+}
+.side-link:hover { color: var(--color-foreground); background: color-mix(in oklab, var(--color-foreground) 5%, transparent); }
+.side-link-active {
+  color: var(--color-foreground);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--color-primary) 22%, transparent), color-mix(in oklab, var(--neon-2) 6%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-primary) 30%, transparent);
+}
+.side-link-active::before {
+  content: ""; position: absolute; left: -0.75rem; top: 20%; bottom: 20%; width: 3px; border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, var(--color-primary), var(--neon-2));
+  box-shadow: 0 0 12px var(--color-primary);
+}
+.side-link-active svg { color: var(--color-primary); }
+.side-link-on { color: var(--color-foreground); }
+.side-link-on svg { color: var(--color-primary); }
+
+.toggle { position: relative; width: 2rem; height: 1.1rem; border-radius: 999px; background: var(--color-secondary); border: 1px solid var(--color-border); transition: background 150ms; flex-shrink: 0; }
+.toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 0.8rem; height: 0.8rem; border-radius: 999px; background: var(--color-muted-foreground); transition: transform 150ms, background 150ms; }
+.toggle-on { background: linear-gradient(90deg, var(--color-primary), var(--neon-2)); border-color: transparent; }
+.toggle-on::after { transform: translateX(0.9rem); background: white; }
+
+.icon-btn {
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem; flex-shrink: 0;
+  border-radius: 0.65rem; border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+  background: color-mix(in oklab, var(--color-card) 60%, transparent);
+  color: var(--color-muted-foreground); transition: all 150ms ease;
+}
+.icon-btn:hover { color: var(--color-foreground); border-color: color-mix(in oklab, var(--color-primary) 45%, var(--color-border)); }
+
+.mobile-nav { background: color-mix(in oklab, var(--color-background) 85%, black 15%); backdrop-filter: blur(16px); scrollbar-width: none; }
+.mobile-nav::-webkit-scrollbar { display: none; }
+.mobile-link {
+  display: flex; flex: 1 0 auto; min-width: 3.6rem; flex-direction: column; align-items: center; gap: 0.2rem;
+  padding: 0.35rem 0.4rem; border-radius: 0.7rem; font-size: 0.65rem; font-weight: 600;
+  color: var(--color-muted-foreground);
+}
+.mobile-link-active { color: var(--color-foreground); background: color-mix(in oklab, var(--color-primary) 18%, transparent); }
+.mobile-link-active svg { color: var(--color-primary); }
+
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 0.75rem; border: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent); background: color-mix(in oklab, var(--color-card) 60%, transparent); }
+.seg-item { padding: 0.4rem 0.8rem; border-radius: 0.55rem; font-size: 0.78rem; font-weight: 600; color: var(--color-muted-foreground); transition: all 150ms; white-space: nowrap; }
+.seg-item:hover { color: var(--color-foreground); }
+.seg-item-active { color: white; background: linear-gradient(110deg, var(--color-primary), color-mix(in oklab, var(--color-primary) 40%, var(--neon-2))); box-shadow: 0 6px 18px -8px var(--color-primary); }
+
+.bar-fill { background: linear-gradient(90deg, var(--color-primary), var(--neon-2)); box-shadow: 0 0 12px -2px color-mix(in oklab, var(--color-primary) 60%, transparent); }
+.podium-first { border-color: color-mix(in oklab, var(--color-primary) 55%, var(--color-border)) !important; box-shadow: 0 30px 60px -30px var(--color-primary), 0 0 0 1px color-mix(in oklab, var(--color-primary) 25%, transparent) !important; }
+.member-card { transition: transform 180ms ease, border-color 180ms ease; }
+.member-card:hover { transform: translateY(-3px); border-color: color-mix(in oklab, var(--color-primary) 40%, var(--color-border)); }
+
+/* Menu lateral: o painel não precisa mais de margem do topo antigo */
+.site-theme[data-shell="sidebar"] .command-shell { font-family: var(--font-sans); }

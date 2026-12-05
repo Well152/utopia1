@@ -14,6 +14,9 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
+import { Route as AppRankingRouteImport } from './routes/_app/ranking'
+import { Route as AppMembrosRouteImport } from './routes/_app/membros'
+import { Route as AppEstatisticasRouteImport } from './routes/_app/estatisticas'
 import { Route as AppPainelRouteImport } from './routes/_app/painel'
 import { Route as AppNickRouteImport } from './routes/_app/nick'
 import { Route as AppNftRouteImport } from './routes/_app/nft'
@@ -43,6 +46,21 @@ const IndexRoute = IndexRouteImport.update({
 const AppPerfilRoute = AppPerfilRouteImport.update({
   id: '/perfil',
   path: '/perfil',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRankingRoute = AppRankingRouteImport.update({
+  id: '/ranking',
+  path: '/ranking',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMembrosRoute = AppMembrosRouteImport.update({
+  id: '/membros',
+  path: '/membros',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEstatisticasRoute = AppEstatisticasRouteImport.update({
+  id: '/estatisticas',
+  path: '/estatisticas',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPainelRoute = AppPainelRouteImport.update({
@@ -86,6 +104,9 @@ export interface FileRoutesByFullPath {
   '/nick': typeof AppNickRoute
   '/painel': typeof AppPainelRoute
   '/perfil': typeof AppPerfilRoute
+  '/ranking': typeof AppRankingRoute
+  '/membros': typeof AppMembrosRoute
+  '/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
 }
 export interface FileRoutesByTo {
@@ -98,6 +119,9 @@ export interface FileRoutesByTo {
   '/nick': typeof AppNickRoute
   '/painel': typeof AppPainelRoute
   '/perfil': typeof AppPerfilRoute
+  '/ranking': typeof AppRankingRoute
+  '/membros': typeof AppMembrosRoute
+  '/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
 }
 export interface FileRoutesById {
@@ -112,6 +136,9 @@ export interface FileRoutesById {
   '/_app/nick': typeof AppNickRoute
   '/_app/painel': typeof AppPainelRoute
   '/_app/perfil': typeof AppPerfilRoute
+  '/_app/ranking': typeof AppRankingRoute
+  '/_app/membros': typeof AppMembrosRoute
+  '/_app/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
 }
 export interface FileRouteTypes {
@@ -126,6 +153,9 @@ export interface FileRouteTypes {
     | '/nick'
     | '/painel'
     | '/perfil'
+    | '/ranking'
+    | '/membros'
+    | '/estatisticas'
     | '/api/public/img'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -138,6 +168,9 @@ export interface FileRouteTypes {
     | '/nick'
     | '/painel'
     | '/perfil'
+    | '/ranking'
+    | '/membros'
+    | '/estatisticas'
     | '/api/public/img'
   id:
     | '__root__'
@@ -151,6 +184,9 @@ export interface FileRouteTypes {
     | '/_app/nick'
     | '/_app/painel'
     | '/_app/perfil'
+    | '/_app/ranking'
+    | '/_app/membros'
+    | '/_app/estatisticas'
     | '/api/public/img'
   fileRoutesById: FileRoutesById
 }
@@ -197,6 +233,27 @@ declare module '@tanstack/react-router' {
       path: '/perfil'
       fullPath: '/perfil'
       preLoaderRoute: typeof AppPerfilRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ranking': {
+      id: '/_app/ranking'
+      path: '/ranking'
+      fullPath: '/ranking'
+      preLoaderRoute: typeof AppRankingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/membros': {
+      id: '/_app/membros'
+      path: '/membros'
+      fullPath: '/membros'
+      preLoaderRoute: typeof AppMembrosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/estatisticas': {
+      id: '/_app/estatisticas'
+      path: '/estatisticas'
+      fullPath: '/estatisticas'
+      preLoaderRoute: typeof AppEstatisticasRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/painel': {
@@ -251,6 +308,9 @@ interface AppRouteChildren {
   AppNickRoute: typeof AppNickRoute
   AppPainelRoute: typeof AppPainelRoute
   AppPerfilRoute: typeof AppPerfilRoute
+  AppRankingRoute: typeof AppRankingRoute
+  AppMembrosRoute: typeof AppMembrosRoute
+  AppEstatisticasRoute: typeof AppEstatisticasRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -260,6 +320,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppNickRoute: AppNickRoute,
   AppPainelRoute: AppPainelRoute,
   AppPerfilRoute: AppPerfilRoute,
+  AppRankingRoute: AppRankingRoute,
+  AppMembrosRoute: AppMembrosRoute,
+  AppEstatisticasRoute: AppEstatisticasRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

@@ -512,7 +512,7 @@ export function ChatPanel() {
     <>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-5 right-5 z-50 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-glow transition hover:scale-105 active:scale-95"
+        className="fixed bottom-24 right-4 z-50 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-primary to-[var(--neon-2)] lg:bottom-5 lg:right-5 text-primary-foreground shadow-glow transition hover:scale-105 active:scale-95"
         aria-label="Abrir chat"
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
@@ -529,7 +529,7 @@ export function ChatPanel() {
       </button>
 
       {open && (
-        <div className="panel fixed bottom-24 right-5 z-50 flex h-[78vh] max-h-[640px] w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-border/70 shadow-2xl backdrop-blur-md sm:w-[26rem]">
+        <div className="panel fixed bottom-40 right-4 z-50 flex h-[70vh] lg:bottom-24 lg:right-5 lg:h-[78vh] max-h-[640px] w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-2xl border border-border/70 shadow-2xl backdrop-blur-md sm:w-[26rem]">
           {/* header */}
           <div className="flex items-center gap-2 border-b border-border/60 bg-gradient-to-r from-primary/15 via-transparent to-transparent px-3 py-2.5">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/20 text-primary">

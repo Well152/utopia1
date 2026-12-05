@@ -103,10 +103,10 @@ const COLS =
 /** Variáveis CSS derivadas das configurações — aplique no container raiz. */
 export function themeVars(s: SiteSettings): React.CSSProperties {
   const vars: Record<string, string> = {
-    "--primary": `oklch(0.78 0.16 ${s.accent_hue})`,
-    "--accent": `oklch(0.32 0.06 ${s.accent_hue})`,
-    "--ring": `oklch(0.78 0.16 ${s.accent_hue})`,
-    "--tactical": `oklch(0.78 0.16 ${s.accent_hue})`,
+    "--primary": `oklch(0.7 0.21 ${s.accent_hue})`,
+    "--accent": `oklch(0.3 0.08 ${s.accent_hue})`,
+    "--ring": `oklch(0.7 0.21 ${s.accent_hue})`,
+    "--tactical": `oklch(0.7 0.21 ${s.accent_hue})`,
     "--tactical-frost": s.foreground_hex || "oklch(0.95 0.01 90)",
     "--radius": `${(s.radius_px ?? 10) / 16}rem`,
     "--font-display": `"${s.font_display || "Cinzel"}", Georgia, serif`,
