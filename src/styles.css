@@ -640,3 +640,84 @@
 @media (prefers-reduced-motion: reduce) {
   .hero-aurora, .hero-petals span, .hero-mascot, .uta-avatar { animation: none !important; }
 }
+
+/* ---------- Uta andando pelo site ---------- */
+.uta-walker { position: fixed; left: 0; bottom: 0; z-index: 45; width: 96px; will-change: transform; pointer-events: none; }
+.uta-walker > * { pointer-events: auto; }
+.uta-figure { width: 96px; height: 136px; cursor: grab; touch-action: none; user-select: none; transition: transform 180ms ease; }
+.uta-figure:active { cursor: grabbing; }
+.uta-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 14px rgb(255 122 198 / .25)); }
+.uta-walker .uta-bubble { position: absolute; bottom: calc(100% + 4px); width: min(20rem, calc(100vw - 2rem)); }
+.uta-bubble-left { left: 0; border-radius: 1rem 1rem 1rem .3rem; }
+.uta-bubble-right { right: 0; border-radius: 1rem 1rem .3rem 1rem; }
+
+.uta-svg * { transform-box: fill-box; }
+.uta-body { transform-origin: 50% 100%; animation: uta-breathe 3.2s ease-in-out infinite; }
+.uta-head { transform-origin: 50% 90%; animation: uta-head 4s ease-in-out infinite; }
+.uta-bun { transform-origin: 50% 100%; animation: uta-bun 3.2s ease-in-out infinite; }
+.uta-bun-r { animation-delay: .4s; }
+.uta-arm { transform-origin: 50% 0%; }
+.uta-leg { transform-origin: 50% 0%; }
+.uta-mouth-open { opacity: 0; }
+.uta-hearts { opacity: 0; transform-origin: 50% 50%; }
+.uta-screen { animation: uta-screen 2.4s ease-in-out infinite; }
+.uta-glint { animation: uta-glint 5s ease-in-out infinite; }
+
+@keyframes uta-breathe { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.02); } }
+@keyframes uta-head { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-2.5deg); } }
+@keyframes uta-bun { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes uta-screen { 0%,100% { fill: #8b9cff; } 33% { fill: #ff7ac6; } 66% { fill: #5cc8ff; } }
+@keyframes uta-glint { 0%,85%,100% { opacity: .2; } 90% { opacity: 1; } }
+
+/* andando */
+.pose-walk .uta-leg-l { animation: uta-step 0.5s ease-in-out infinite; }
+.pose-walk .uta-leg-r { animation: uta-step 0.5s ease-in-out infinite reverse; }
+.pose-walk .uta-body { animation: uta-bob .25s ease-in-out infinite alternate; }
+.pose-walk .uta-arm-l { animation: uta-swing .5s ease-in-out infinite; }
+.pose-walk .uta-arm-r { animation: uta-swing .5s ease-in-out infinite reverse; }
+@keyframes uta-step { 0%,100% { transform: rotate(14deg); } 50% { transform: rotate(-14deg); } }
+@keyframes uta-swing { 0%,100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
+@keyframes uta-bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+
+/* acenando */
+.pose-wave .uta-arm-l { animation: uta-wave .45s ease-in-out infinite alternate; }
+@keyframes uta-wave { from { transform: rotate(150deg); } to { transform: rotate(190deg); } }
+
+/* jogando videogame */
+.pose-play .uta-head { animation: uta-focus 1.6s ease-in-out infinite; }
+.pose-play .uta-arm-l, .pose-play .uta-arm-r { animation: uta-tap .18s ease-in-out infinite alternate; }
+.pose-play .uta-screen { animation-duration: .8s; }
+@keyframes uta-focus { 0%,100% { transform: rotate(4deg) translateY(1px); } 50% { transform: rotate(6deg) translateY(2px); } }
+@keyframes uta-tap { from { transform: rotate(0deg); } to { transform: rotate(-6deg); } }
+
+/* sentada */
+.pose-sit .uta-body { transform: translateY(12px); animation: none; }
+.pose-sit .uta-leg { transform: rotate(-75deg) translateY(-4px); }
+.pose-sit .uta-shadow { rx: 32; }
+
+/* carregada (arrastando) */
+.pose-fall .uta-leg-l { animation: uta-kick .3s ease-in-out infinite alternate; }
+.pose-fall .uta-leg-r { animation: uta-kick .3s ease-in-out infinite alternate-reverse; }
+.pose-fall .uta-arm-l { transform: rotate(150deg); }
+.pose-fall .uta-arm-r { transform: rotate(-150deg); }
+.pose-fall .uta-mouth-open { opacity: 1; }
+.pose-fall .uta-mouth-closed { opacity: 0; }
+.pose-fall .uta-shadow { opacity: .12; }
+@keyframes uta-kick { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+
+/* feliz */
+.pose-happy .uta-body { animation: uta-jump .4s ease-out 2; }
+.pose-happy .uta-hearts { animation: uta-hearts 1.4s ease-out forwards; }
+.pose-happy .uta-arm-l { transform: rotate(150deg); }
+.pose-happy .uta-arm-r { transform: rotate(-150deg); }
+@keyframes uta-jump { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@keyframes uta-hearts { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px) scale(1.1); } }
+
+/* falando */
+.is-talking .uta-mouth-open { animation: uta-talk .22s steps(1) infinite; }
+.is-talking .uta-mouth-closed { animation: uta-talk .22s steps(1) infinite reverse; }
+@keyframes uta-talk { 0% { opacity: 1; } 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .uta-svg *, .uta-body { animation: none !important; }
+}
