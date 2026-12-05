@@ -1,4 +1,47 @@
--- Estrutura completa do banco Utopia (todas as migrations em ordem). Cole no SQL Editor do Supabase e rode.
+-- Estrutura completa do banco Utopia. Cole no SQL Editor do Supabase e rode uma vez.
+
+-- ===== Partes que o Lovable criou fora das migrations (reconstruídas a partir do código)
+CREATE TYPE public.app_role AS ENUM ('owner', 'admin', 'gm', 'mod', 'vip', 'member');
+
+CREATE TABLE public.user_roles (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  role public.app_role NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, role)
+);
+
+CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _role public.app_role)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = _user_id AND role = _role)
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_admin(_user_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = _user_id AND role IN ('owner', 'admin'))
+$$;
+
+GRANT SELECT, INSERT, DELETE ON public.user_roles TO authenticated;
+GRANT ALL ON public.user_roles TO service_role;
+ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "roles readable by authenticated" ON public.user_roles FOR SELECT TO authenticated USING (true);
+CREATE POLICY "admins insert roles" ON public.user_roles FOR INSERT TO authenticated WITH CHECK (public.is_admin(auth.uid()));
+CREATE POLICY "admins delete roles" ON public.user_roles FOR DELETE TO authenticated USING (public.is_admin(auth.uid()));
+ALTER PUBLICATION supabase_realtime ADD TABLE public.user_roles;
+
+-- O primeiro usuário cadastrado vira "owner" automaticamente (se ainda não houver nenhum).
+CREATE OR REPLACE FUNCTION public.grant_owner_by_email()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.user_roles WHERE role = 'owner') THEN
+    INSERT INTO public.user_roles (user_id, role) VALUES (NEW.id, 'owner') ON CONFLICT DO NOTHING;
+  END IF;
+  RETURN NEW;
+END; $$;
+
+-- Bucket privado para anexos do chat
+INSERT INTO storage.buckets (id, name, public) VALUES ('chat-uploads', 'chat-uploads', false)
+ON CONFLICT (id) DO NOTHING;
 
 -- ===== supabase/migrations/20260708125128_b1043520-60d1-4e9e-beae-f803e5557169.sql
 
@@ -503,3 +546,8 @@ ALTER TABLE public.site_settings
   ADD CONSTRAINT site_settings_icon_pack_check CHECK (icon_pack IN ('classic','modern','minimal','fantasy')),
   ADD CONSTRAINT site_settings_icon_size_check CHECK (icon_size BETWEEN 14 AND 28),
   ADD CONSTRAINT site_settings_icon_stroke_check CHECK (icon_stroke BETWEEN 1 AND 3);
+
+-- ===== Gatilho de owner (depois que profiles existe)
+CREATE TRIGGER on_auth_user_created_owner
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.grant_owner_by_email();
