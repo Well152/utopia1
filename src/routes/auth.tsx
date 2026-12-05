@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
 import { Swords, ShieldCheck, Loader2, Mail, KeyRound, User2, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { useSiteSettings, themeVars } from "@/hooks/use-site-settings";
@@ -127,12 +126,12 @@ function AuthPage() {
   const onGoogle = async () => {
     setBusy(true);
     try {
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/painel` },
       });
-      if (result.error) throw result.error;
-      if (result.redirected) return;
-      navigate({ to: "/painel" });
+      if (error) throw error;
+      // O Supabase redireciona para o Google; ao voltar, a sessão é criada automaticamente.
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro no login Google");
       setBusy(false);

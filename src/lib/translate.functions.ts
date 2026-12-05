@@ -18,35 +18,43 @@ export const translateMessage = createServerFn({ method: "POST" })
     return { text, target: LANG_NAMES[target] ? target : "pt" };
   })
   .handler(async ({ data }) => {
-    const key = process.env["LOVABLE_API_KEY"];
-    if (!key) throw new Error("Tradução indisponível: chave de IA não configurada");
-
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model: "google/gemini-3.7-flash",
-        messages: [
-          {
-            role: "system",
-            content: `You are a translation engine for a gaming chat. Translate the user's message into ${LANG_NAMES[data.target]}. Reply with the translation only, no quotes, no explanation. Keep player nicknames and game terms intact.`,
-          },
-          { role: "user", content: data.text },
-        ],
-      }),
-    });
-
-    if (!response.ok) {
-      if (response.status === 429) throw new Error("Muitas traduções seguidas. Tente em alguns segundos.");
-      if (response.status === 402) throw new Error("Créditos de IA esgotados para tradução.");
-      if (response.status === 403) throw new Error("Tradução bloqueada pelas configurações da IA.");
-      throw new Error(`Falha na tradução (${response.status})`);
+    // Opção 1 (melhor qualidade): qualquer API compatível com OpenAI, configurada por variáveis de ambiente.
+    //   AI_API_KEY, AI_API_URL (padrão: Groq, que tem plano gratuito), AI_MODEL
+    const key = process.env["AI_API_KEY"];
+    if (key) {
+      const url = process.env["AI_API_URL"] || "https://api.groq.com/openai/v1/chat/completions";
+      const model = process.env["AI_MODEL"] || "llama-3.1-8b-instant";
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model,
+          messages: [
+            {
+              role: "system",
+              content: `You are a translation engine for a gaming chat. Translate the user's message into ${LANG_NAMES[data.target]}. Reply with the translation only, no quotes, no explanation. Keep player nicknames and game terms intact.`,
+            },
+            { role: "user", content: data.text },
+          ],
+        }),
+      });
+      if (response.ok) {
+        const json = (await response.json()) as { choices?: { message?: { content?: string } }[] };
+        const translated = json.choices?.[0]?.message?.content?.trim();
+        if (translated) return { translated };
+      } else if (response.status === 429) {
+        throw new Error("Muitas traduções seguidas. Tente em alguns segundos.");
+      }
     }
 
-    const json = (await response.json()) as {
-      choices?: { message?: { content?: string } }[];
-    };
-    const translated = json.choices?.[0]?.message?.content?.trim();
+    // Opção 2 (sem chave, gratuita): MyMemory.
+    const target = data.target === "zh" ? "zh-CN" : data.target === "pt" ? "pt-BR" : data.target;
+    const mm = await fetch(
+      `https://api.mymemory.translated.net/get?q=${encodeURIComponent(data.text.slice(0, 450))}&langpair=autodetect|${target}`,
+    );
+    if (!mm.ok) throw new Error(`Falha na tradução (${mm.status})`);
+    const mmJson = (await mm.json()) as { responseData?: { translatedText?: string } };
+    const translated = mmJson.responseData?.translatedText?.trim();
     if (!translated) throw new Error("Tradução vazia");
     return { translated };
   });

@@ -1,0 +1,14 @@
+// Configuração de deploy no Cloudflare Workers (plano gratuito).
+// Build:  npm run build      Deploy:  npx wrangler deploy
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "utopia",
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".output/public",
+    "binding": "ASSETS"
+  },
+  "observability": { "enabled": true }
+}
