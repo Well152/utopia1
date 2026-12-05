@@ -18,8 +18,8 @@ export function UtaCharacter({ pose, talking }: { pose: UtaPose; talking: boolea
           <stop offset="100%" stopColor="#14070e" />
         </radialGradient>
         <linearGradient id="utaSweater" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#2a2a31" />
-          <stop offset="100%" stopColor="#121216" />
+          <stop offset="0%" stopColor="#3a3a46" />
+          <stop offset="100%" stopColor="#202028" />
         </linearGradient>
       </defs>
 
@@ -29,30 +29,30 @@ export function UtaCharacter({ pose, talking }: { pose: UtaPose; talking: boolea
       <g className="uta-body">
         {/* pernas */}
         <g className="uta-leg uta-leg-l">
-          <rect x="47" y="128" width="11" height="26" rx="5" fill="#16161b" />
+          <rect x="47" y="128" width="11" height="26" rx="5" fill="#2c2c36" stroke="#4a4a58" strokeWidth="1" />
           <ellipse cx="51" cy="156" rx="8" ry="4.5" fill="#ff86bf" />
           <ellipse cx="51" cy="155" rx="8" ry="3" fill="#ffd1e6" opacity=".5" />
         </g>
         <g className="uta-leg uta-leg-r">
-          <rect x="62" y="128" width="11" height="26" rx="5" fill="#16161b" />
+          <rect x="62" y="128" width="11" height="26" rx="5" fill="#2c2c36" stroke="#4a4a58" strokeWidth="1" />
           <ellipse cx="69" cy="156" rx="8" ry="4.5" fill="#ff86bf" />
           <ellipse cx="69" cy="155" rx="8" ry="3" fill="#ffd1e6" opacity=".5" />
         </g>
 
         {/* corpo: moletom preto */}
-        <path d="M36 98 Q60 86 84 98 L88 132 Q60 140 32 132 Z" fill="url(#utaSweater)" />
+        <path d="M36 98 Q60 86 84 98 L88 132 Q60 140 32 132 Z" fill="url(#utaSweater)" stroke="#55556a" strokeWidth="1.2" />
         <path d="M52 92 Q60 98 68 92" stroke="#3a3a44" strokeWidth="2" fill="none" />
         {/* colar dourado */}
         <path d="M50 96 Q60 108 70 96" stroke="#e8c26b" strokeWidth="1.2" fill="none" strokeDasharray="1.5 1.5" />
 
         {/* braço esquerdo (acena) */}
         <g className="uta-arm uta-arm-l">
-          <path d="M38 100 Q28 112 34 124" stroke="#1d1d23" strokeWidth="10" strokeLinecap="round" fill="none" />
+          <path d="M38 100 Q28 112 34 124" stroke="#33333f" strokeWidth="10" strokeLinecap="round" fill="none" />
           <circle cx="34" cy="125" r="5" fill="#ffe1d3" />
         </g>
         {/* braço direito */}
         <g className="uta-arm uta-arm-r">
-          <path d="M82 100 Q92 112 86 124" stroke="#1d1d23" strokeWidth="10" strokeLinecap="round" fill="none" />
+          <path d="M82 100 Q92 112 86 124" stroke="#33333f" strokeWidth="10" strokeLinecap="round" fill="none" />
           <circle cx="86" cy="125" r="5" fill="#ffe1d3" />
         </g>
 
