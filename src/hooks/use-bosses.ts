@@ -8,6 +8,7 @@ export type BossOverride = {
   spawns: string[] | null;
   spawns_by_region: Record<string, string[]> | null;
   hidden: boolean;
+  image_url?: string | null;
 };
 
 export type CustomBossRow = {
@@ -23,7 +24,7 @@ export type CustomBossRow = {
   hidden: boolean;
 };
 
-const COLS = "boss_key,nome,spawns,spawns_by_region,hidden";
+const COLS = "boss_key,nome,spawns,spawns_by_region,hidden,image_url";
 
 /** Horários efetivos de um boss para um fuso: por fuso → geral → base. */
 export function spawnsFor(b: Boss, o: BossOverride | undefined, region?: string): string[] {
@@ -86,6 +87,7 @@ export function useBosses(region?: string) {
         ...b,
         nome: o.nome?.trim() ? o.nome : b.nome,
         spawns: spawnsFor(b, o, region),
+        image: o.image_url ?? undefined,
       };
     });
     const custom = customBosses.map((b) => ({

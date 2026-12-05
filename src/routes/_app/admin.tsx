@@ -12,6 +12,7 @@ import { fileToAvatarDataUrl } from "@/lib/image";
 import { useCustomRoles, type CustomRole } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge, ROLE_ICONS } from "@/components/CustomRoleBadge";
 import { BossSchedules } from "@/components/admin/BossSchedules";
+import { BossImages } from "@/components/admin/BossImages";
 import { RegionsEditor } from "@/components/admin/RegionsEditor";
 import { AppearanceEditor } from "@/components/admin/AppearanceEditor";
 
@@ -240,7 +241,7 @@ function AdminPage() {
 
       {tab === "regions" && <RegionsEditor />}
 
-      {tab === "bosses" && <BossSchedules />}
+      {tab === "bosses" && (<><BossImages /><BossSchedules /></>)}
 
       {tab === "roles" && <CustomRolesManager profiles={profiles} />}
 

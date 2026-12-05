@@ -512,7 +512,7 @@ export function ChatPanel() {
     <>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-24 right-4 z-50 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-primary to-[var(--neon-2)] lg:bottom-5 lg:right-5 text-primary-foreground shadow-glow transition hover:scale-105 active:scale-95"
+        className="fixed bottom-24 right-4 z-50 grid h-14 w-14 place-items-center rounded-2xl bg-primary lg:bottom-5 lg:right-5 text-primary-foreground shadow-glow transition hover:scale-105 active:scale-95"
         aria-label="Abrir chat"
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}

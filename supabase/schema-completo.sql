@@ -555,3 +555,6 @@ CREATE POLICY "settings readable by anon" ON public.site_settings FOR SELECT TO 
 CREATE TRIGGER on_auth_user_created_owner
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.grant_owner_by_email();
+
+-- ===== Foto dos bosses
+ALTER TABLE public.boss_overrides ADD COLUMN IF NOT EXISTS image_url text;

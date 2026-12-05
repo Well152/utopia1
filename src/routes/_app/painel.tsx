@@ -321,7 +321,7 @@ function PainelPage() {
       <section className="command-panel mb-5 p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-primary to-[var(--neon-2)] text-white shadow-glow">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/15 text-primary">
               <Clock3 className="h-4 w-4" />
             </span>
             <div>
@@ -454,7 +454,10 @@ function PainelPage() {
               }`}
             >
               <header className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+                {boss.image && (
+                  <img src={boss.image} alt={boss.nome} loading="lazy" className="h-14 w-14 shrink-0 rounded-xl border border-border/70 object-cover" />
+                )}
+                <div className="min-w-0 flex-1">
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     {pending ? (
                       <span className="chip chip-pending inline-flex items-center gap-1.5">
@@ -604,10 +607,16 @@ function PainelPage() {
 }
 
 const TONES = {
-  violet: "from-[oklch(0.68_0.24_295)] to-[oklch(0.55_0.24_285)]",
-  blue: "from-[oklch(0.74_0.16_235)] to-[oklch(0.6_0.18_255)]",
-  amber: "from-[oklch(0.8_0.15_70)] to-[oklch(0.68_0.18_45)]",
-  pink: "from-[oklch(0.72_0.2_350)] to-[oklch(0.6_0.22_320)]",
+  violet: "bg-[oklch(0.66_0.15_268/0.14)] text-[oklch(0.78_0.11_268)]",
+  blue: "bg-[oklch(0.72_0.11_230/0.14)] text-[oklch(0.8_0.09_230)]",
+  amber: "bg-[oklch(0.8_0.12_75/0.14)] text-[oklch(0.84_0.11_75)]",
+  pink: "bg-[oklch(0.72_0.12_160/0.14)] text-[oklch(0.8_0.1_160)]",
+} as const;
+const BARS = {
+  violet: "bg-[oklch(0.66_0.15_268)]",
+  blue: "bg-[oklch(0.72_0.11_230)]",
+  amber: "bg-[oklch(0.8_0.12_75)]",
+  pink: "bg-[oklch(0.72_0.12_160)]",
 } as const;
 
 function StatCard({
@@ -632,14 +641,14 @@ function StatCard({
           <div className="text-[11px] font-semibold uppercase leading-tight tracking-[0.12em] text-muted-foreground">{label}</div>
           <div className="mt-2 text-2xl font-bold tabular-nums tracking-tight text-foreground sm:text-3xl">{value}</div>
         </div>
-        <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${TONES[tone]} text-white shadow-lg [&_svg]:!text-white`}>
+        <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${TONES[tone]} [&_svg]:!text-current`}>
           {icon}
         </div>
       </div>
       {progress !== undefined ? (
         <div className="mt-3">
           <span className="block h-1.5 overflow-hidden rounded-full bg-secondary">
-            <span className={`block h-full rounded-full bg-gradient-to-r ${TONES[tone]}`} style={{ width: `${Math.round(progress * 100)}%` }} />
+            <span className={`block h-full rounded-full ${BARS[tone]}`} style={{ width: `${Math.round(progress * 100)}%` }} />
           </span>
           <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground">
             <span>{hint}</span>
@@ -677,7 +686,7 @@ function ProgressRing({ value, total }: { value: number; total: number }) {
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - pct)}
-          style={{ transition: "stroke-dashoffset 600ms ease", filter: "drop-shadow(0 0 6px var(--color-primary))" }}
+          style={{ transition: "stroke-dashoffset 600ms ease" }}
         />
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center leading-none">
