@@ -22,7 +22,7 @@ import {
 export const Route = createFileRoute("/_app/nft")({
   head: () => ({
     meta: [
-      { title: "NFT Mir4 — Boss Tracker" },
+      { title: "NFT Mir4 — Utopia" },
       { name: "description", content: "Explore personagens NFT Mir4 à venda em tempo real." },
     ],
   }),

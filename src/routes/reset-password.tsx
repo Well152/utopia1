@@ -9,10 +9,10 @@ import { useSiteSettings, themeVars } from "@/hooks/use-site-settings";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Nova senha — Boss Tracker Utopia" },
-      { name: "description", content: "Defina uma nova senha para sua conta do Boss Tracker." },
-      { property: "og:title", content: "Nova senha — Boss Tracker Utopia" },
-      { property: "og:description", content: "Defina uma nova senha para sua conta do Boss Tracker." },
+      { title: "Nova senha — Utopia" },
+      { name: "description", content: "Defina uma nova senha para sua conta do Utopia." },
+      { property: "og:title", content: "Nova senha — Utopia" },
+      { property: "og:description", content: "Defina uma nova senha para sua conta do Utopia." },
     ],
   }),
   component: ResetPasswordPage,

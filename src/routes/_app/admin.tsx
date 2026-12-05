@@ -18,10 +18,10 @@ import { AppearanceEditor } from "@/components/admin/AppearanceEditor";
 export const Route = createFileRoute("/_app/admin")({
   head: () => ({
     meta: [
-      { title: "Painel Admin — Boss Tracker" },
+      { title: "Painel Admin — Utopia" },
       { name: "description", content: "Gerenciamento de administradores." },
-      { property: "og:title", content: "Painel Admin — Boss Tracker" },
-      { property: "og:description", content: "Gerencie bosses, horários, jogadores e aparência do Boss Tracker." },
+      { property: "og:title", content: "Painel Admin — Utopia" },
+      { property: "og:description", content: "Gerencie bosses, horários, jogadores e aparência do Utopia." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

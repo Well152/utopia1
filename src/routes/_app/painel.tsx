@@ -27,12 +27,12 @@ import {
 export const Route = createFileRoute("/_app/painel")({
   head: () => ({
     meta: [
-      { title: "Painel de Bosses — Boss Tracker" },
+      { title: "Painel de Bosses — Utopia" },
       {
         name: "description",
         content: "Acompanhe os spawns semanais e marque quem fez cada boss em tempo real.",
       },
-      { property: "og:title", content: "Painel de Bosses — Boss Tracker" },
+      { property: "og:title", content: "Painel de Bosses — Utopia" },
       {
         property: "og:description",
         content: "Acompanhe spawns semanais e marcações da sua equipe em tempo real.",

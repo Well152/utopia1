@@ -20,19 +20,19 @@ import {
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Entrar — Boss Tracker Utopia" },
+      { title: "Entrar — Utopia" },
       {
         name: "description",
         content: "Entre ou crie sua conta para acompanhar os spawns de boss do Mir4 com a guilda.",
       },
-      { property: "og:title", content: "Entrar — Boss Tracker Utopia" },
+      { property: "og:title", content: "Entrar — Utopia" },
       {
         property: "og:description",
         content: "Entre ou crie sua conta para acompanhar os spawns de boss do Mir4 com a guilda.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Entrar — Boss Tracker Utopia" },
+      { name: "twitter:title", content: "Entrar — Utopia" },
       {
         name: "twitter:description",
         content: "Entre ou crie sua conta para acompanhar os spawns de boss do Mir4 com a guilda.",

@@ -11,7 +11,7 @@ import { readRememberedAccount, rememberAccount } from "@/lib/remembered-account
 export const Route = createFileRoute("/_app/perfil")({
   head: () => ({
     meta: [
-      { title: "Meu Perfil — Boss Tracker" },
+      { title: "Meu Perfil — Utopia" },
       { name: "description", content: "Configure o nome do personagem e avatar." },
     ],
   }),
