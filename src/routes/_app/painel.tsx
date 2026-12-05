@@ -181,6 +181,7 @@ function PainelPage() {
   }, [query, world, onlyPending, killsByBoss, user?.id, bosses]);
 
   const pendingCount = bosses.filter((b) => myPending(b.key)).length;
+  const myDone = bosses.length - pendingCount;
 
 
   async function toggleKill(bossKey: string, spawnTime: string) {
@@ -237,113 +238,148 @@ function PainelPage() {
 
   return (
     <main className="command-shell mx-auto max-w-7xl px-4 py-7 sm:py-8">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-tactical">Central de operações</p>
-          <h1 className="command-title text-2xl font-semibold text-tactical-frost">Visão geral dos bosses</h1>
-        </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="h-2 w-2 rounded-full bg-success shadow-[0_0_12px_var(--color-success)]" />
-          Atualização em tempo real
-        </div>
-      </div>
-
-      <section className="metric-grid mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard icon={<ThemedIcon slot="bosses" />} label={t("panel.bosses")} value={bosses.length} />
-        <StatCard
-          icon={<ThemedIcon slot="done" />}
-          label={t("panel.done")}
-          value={`${uniqueBossesDone}/${bosses.length}`}
-        />
-        <StatCard
-          icon={<ThemedIcon slot="pending" />}
-          label={t("panel.pending")}
-          value={pendingCount}
-        />
-        <StatCard icon={<ThemedIcon slot="kills" />} label={t("panel.kills")} value={totalDone} />
-      </section>
-
-      <div className="command-panel mb-5 flex flex-wrap items-center gap-4 p-4 sm:p-5">
-        <label className="flex items-center gap-2">
-           <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-             <Globe2 className="h-4 w-4 text-tactical" /> {t("panel.server")}
-          </span>
-          <select
-            value={region}
-            onChange={(e) => setRegion(e.target.value as typeof region)}
-             className="rounded-lg border border-border bg-input px-4 py-2.5 text-sm font-semibold outline-none transition focus:border-tactical"
-          >
-            {regions.map((r) => (
-              <option key={r.key} value={r.key}>
-                {r.flag} {r.label}
-              </option>
-            ))}
-          </select>
-        </label>
-         <div className="ml-auto flex items-center gap-3 rounded-lg border border-tactical/35 bg-tactical/5 px-4 py-2.5 shadow-[inset_0_1px_0_color-mix(in_oklab,var(--color-tactical-frost)_5%,transparent)]">
-           <Clock3 className="h-5 w-5 text-tactical" />
-          <div className="leading-none">
-             <div className="text-[9px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
-              {t("panel.serverTime")}
+      {/* ---------- Hero ---------- */}
+      <section className="hero-card mb-5 grid gap-6 p-6 sm:p-7 lg:grid-cols-[1.35fr_1fr] lg:items-center">
+        <div className="flex items-center gap-6">
+          <ProgressRing value={myDone} total={bosses.length} />
+          <div className="min-w-0">
+            <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success/60 motion-reduce:animate-none" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+              </span>
+              Central de operações
             </div>
-             <div className="command-title text-lg font-semibold tabular-nums text-tactical-frost">{formatClock(clock)}</div>
+            <h1 className="truncate text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              Olá, <span className="brand-text">{profiles[user?.id ?? ""]?.nome ?? "guerreiro"}</span>
+            </h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              {pendingCount === 0
+                ? "Você já fez todos os bosses. Mandou bem!"
+                : <>Você fez <b className="text-foreground">{myDone}</b> de <b className="text-foreground">{bosses.length}</b> bosses. Faltam <b className="text-foreground">{pendingCount}</b>.</>}
+            </p>
           </div>
         </div>
-      </div>
 
-      <section className="command-panel mb-5 p-4 sm:p-5">
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <span className="relative flex h-3 w-3 items-center justify-center">
-            <span className="absolute h-full w-full animate-ping rounded-full bg-tactical/40 motion-reduce:animate-none" />
-            <span className="h-2 w-2 rounded-full bg-tactical" />
-          </span>
-          <h2 className="command-title text-sm font-semibold uppercase tracking-[0.14em] text-tactical-frost">
-            {t("panel.next30")} ({region})
-          </h2>
-          <span className="chip !border-tactical/25 !bg-tactical/5 !text-[10px] !text-tactical">
-            {nextWindowMin <= 30
-              ? `${upcomingSpawns.length} ${t("panel.spawnsInWindow")}`
-              : `${t("panel.nextWave")} ${formatCountdown(nextWindowMin)}`}
-          </span>
-        </div>
-
-        {upcomingSpawns.length === 0 ? (
-          <p className="text-xs text-muted-foreground italic">
-            {t("panel.noSchedule")}
-          </p>
-        ) : (
-
-           <div className="flex gap-3 overflow-x-auto pb-1">
-            {upcomingSpawns.map((u, i) => (
+        <div className="clock-card p-5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              <Clock3 className="h-3.5 w-3.5 text-primary" /> {t("panel.serverTime")}
+            </span>
+            <span className="text-[11px] text-muted-foreground">{regions.find((r) => r.key === region)?.label ?? region}</span>
+          </div>
+          <div className="clock-digits mt-1">{formatClock(clock)}</div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {regions.map((r) => (
               <button
-                key={`${u.boss.key}-${u.spawn}-${i}`}
-                onClick={() => {
-                  setQuery(u.boss.nome);
-                  setWorld("todos");
-                }}
-                 className="spawn-command-card min-w-[210px] shrink-0 p-4 text-left"
+                key={r.key}
+                onClick={() => setRegion(r.key as typeof region)}
+                className={region === r.key ? "region-pill region-pill-active" : "region-pill"}
+                title={r.label}
               >
-                <div className="flex items-center justify-between gap-2 mb-1">
-                   <span className="chip !text-[10px]">{u.boss.mundo}</span>
-                  <span
-                    className={`text-[11px] font-bold ${
-                       u.inMin <= 15 ? "text-tactical" : "text-muted-foreground"
-                    }`}
-                  >
-                    {u.inMin === 0 ? t("panel.now") : formatCountdown(u.inMin)}
-                  </span>
-                </div>
-                 <div className="command-title mt-2 truncate text-base font-semibold text-tactical-frost">{u.boss.nome}</div>
-                <div className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                  <Clock3 className="h-3 w-3" />
-                  {formatMinutes24(u.minutes, 0)}
-                </div>
+                <span>{r.flag}</span>
+                {r.key}
               </button>
             ))}
           </div>
-        )}
+          {upcomingSpawns[0] && (
+            <p className="mt-4 flex items-center gap-2 border-t border-border/50 pt-3 text-xs text-muted-foreground">
+              <Globe2 className="h-3.5 w-3.5 text-[var(--neon-2)]" />
+              Próximo:
+              <b className="truncate text-foreground">{upcomingSpawns[0].boss.nome}</b>
+              <span className="ml-auto shrink-0 font-semibold text-primary">
+                {upcomingSpawns[0].inMin === 0 ? t("panel.now") : `em ${formatCountdown(upcomingSpawns[0].inMin)}`}
+              </span>
+            </p>
+          )}
+        </div>
       </section>
 
+      {/* ---------- Métricas ---------- */}
+      <section className="metric-grid mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatCard tone="violet" icon={<ThemedIcon slot="bosses" />} label={t("panel.bosses")} value={bosses.length} hint="no painel hoje" />
+        <StatCard
+          tone="blue"
+          icon={<ThemedIcon slot="done" />}
+          label={t("panel.done")}
+          value={`${uniqueBossesDone}/${bosses.length}`}
+          hint="pela guilda"
+          progress={bosses.length ? uniqueBossesDone / bosses.length : 0}
+        />
+        <StatCard
+          tone="amber"
+          icon={<ThemedIcon slot="pending" />}
+          label={t("panel.pending")}
+          value={pendingCount}
+          hint="só os seus"
+          progress={bosses.length ? myDone / bosses.length : 0}
+        />
+        <StatCard tone="pink" icon={<ThemedIcon slot="kills" />} label={t("panel.kills")} value={totalDone} hint="marcações no total" />
+      </section>
+
+      {/* ---------- Próximos spawns ---------- */}
+      <section className="command-panel mb-5 p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-primary to-[var(--neon-2)] text-white shadow-glow">
+              <Clock3 className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-base font-semibold text-foreground">Próximos spawns</h2>
+              <p className="text-xs text-muted-foreground">
+                {nextWindowMin <= 30
+                  ? `${upcomingSpawns.length} ${t("panel.spawnsInWindow")} • servidor ${region}`
+                  : `${t("panel.nextWave")} ${formatCountdown(nextWindowMin)}`}
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] text-muted-foreground">Clique num boss para filtrar a lista</span>
+        </div>
+
+        {upcomingSpawns.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("panel.noSchedule")}</p>
+        ) : (
+          <div className="spawn-rail">
+            {upcomingSpawns.map((u, i) => {
+              const pct = Math.max(4, Math.min(100, 100 - (u.inMin / 30) * 100));
+              return (
+                <button
+                  key={`${u.boss.key}-${u.spawn}-${i}`}
+                  onClick={() => {
+                    setQuery(u.boss.nome);
+                    setWorld("todos");
+                  }}
+                  className={`spawn-tile ${i === 0 ? "spawn-tile-first" : ""}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="leading-none">
+                      {u.inMin === 0 ? (
+                        <span className="text-2xl font-bold text-primary">{t("panel.now")}</span>
+                      ) : (
+                        <>
+                          <span className="text-3xl font-bold tabular-nums text-foreground">{u.inMin}</span>
+                          <span className="ml-1 text-xs font-medium text-muted-foreground">min</span>
+                        </>
+                      )}
+                    </div>
+                    <span className="rounded-md border border-border/60 bg-background/50 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">
+                      {u.boss.mundo}
+                    </span>
+                  </div>
+                  <p className="mt-3 truncate text-sm font-semibold text-foreground">{u.boss.nome}</p>
+                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <Clock3 className="h-3 w-3" /> {formatMinutes24(u.minutes, 0)}
+                    {i === 0 && <span className="ml-auto rounded-full bg-primary/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">Próximo</span>}
+                  </p>
+                  <span className="mt-3 block h-1 overflow-hidden rounded-full bg-secondary">
+                    <span className="block h-full rounded-full bar-fill" style={{ width: `${pct}%` }} />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <div className="command-panel mb-5 flex flex-col gap-3 p-4 md:flex-row md:items-center">
         <div className="relative flex-1">
@@ -567,23 +603,88 @@ function PainelPage() {
   );
 }
 
+const TONES = {
+  violet: "from-[oklch(0.68_0.24_295)] to-[oklch(0.55_0.24_285)]",
+  blue: "from-[oklch(0.74_0.16_235)] to-[oklch(0.6_0.18_255)]",
+  amber: "from-[oklch(0.8_0.15_70)] to-[oklch(0.68_0.18_45)]",
+  pink: "from-[oklch(0.72_0.2_350)] to-[oklch(0.6_0.22_320)]",
+} as const;
+
 function StatCard({
   icon,
   label,
   value,
+  hint,
+  tone,
+  progress,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string | number;
+  hint?: string;
+  tone: keyof typeof TONES;
+  progress?: number;
 }) {
   return (
-    <div className="command-metric flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
-      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-tactical/30 bg-tactical/10 text-tactical sm:h-12 sm:w-12">
-        {icon}
+    <div className="stat-card p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[11px] font-semibold uppercase leading-tight tracking-[0.12em] text-muted-foreground">{label}</div>
+          <div className="mt-2 text-2xl font-bold tabular-nums tracking-tight text-foreground sm:text-3xl">{value}</div>
+        </div>
+        <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${TONES[tone]} text-white shadow-lg [&_svg]:!text-white`}>
+          {icon}
+        </div>
       </div>
-      <div className="min-w-0">
-         <div className="text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-muted-foreground">{label}</div>
-         <div className="command-title mt-1 text-xl font-semibold text-tactical-frost sm:text-2xl">{value}</div>
+      {progress !== undefined ? (
+        <div className="mt-3">
+          <span className="block h-1.5 overflow-hidden rounded-full bg-secondary">
+            <span className={`block h-full rounded-full bg-gradient-to-r ${TONES[tone]}`} style={{ width: `${Math.round(progress * 100)}%` }} />
+          </span>
+          <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground">
+            <span>{hint}</span>
+            <span className="tabular-nums">{Math.round(progress * 100)}%</span>
+          </div>
+        </div>
+      ) : (
+        hint && <div className="mt-3 text-[11px] text-muted-foreground">{hint}</div>
+      )}
+    </div>
+  );
+}
+
+function ProgressRing({ value, total }: { value: number; total: number }) {
+  const pct = total ? value / total : 0;
+  const r = 42;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="relative h-28 w-28 shrink-0">
+      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+        <defs>
+          <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="var(--color-primary)" />
+            <stop offset="100%" stopColor="var(--neon-2)" />
+          </linearGradient>
+        </defs>
+        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-secondary)" strokeWidth="8" />
+        <circle
+          cx="50"
+          cy="50"
+          r={r}
+          fill="none"
+          stroke="url(#ringGrad)"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - pct)}
+          style={{ transition: "stroke-dashoffset 600ms ease", filter: "drop-shadow(0 0 6px var(--color-primary))" }}
+        />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center text-center leading-none">
+        <div>
+          <div className="text-2xl font-bold tabular-nums text-foreground">{Math.round(pct * 100)}%</div>
+          <div className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">seu progresso</div>
+        </div>
       </div>
     </div>
   );

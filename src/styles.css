@@ -466,3 +466,75 @@
 
 /* Menu lateral: o painel não precisa mais de margem do topo antigo */
 .site-theme[data-shell="sidebar"] .command-shell { font-family: var(--font-sans); }
+
+/* ---------- Painel: hero, relógio, métricas, próximos spawns ---------- */
+.hero-card {
+  position: relative; overflow: hidden; border-radius: 1.25rem;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 28%, var(--color-border));
+  background:
+    radial-gradient(600px 260px at 0% 0%, color-mix(in oklab, var(--color-primary) 26%, transparent), transparent 70%),
+    radial-gradient(500px 260px at 100% 100%, color-mix(in oklab, var(--neon-2) 18%, transparent), transparent 70%),
+    linear-gradient(135deg, color-mix(in oklab, var(--color-card) 92%, transparent), color-mix(in oklab, var(--color-background) 85%, transparent));
+  box-shadow: 0 30px 60px -40px var(--color-primary), inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+.hero-card::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35;
+  background-image: linear-gradient(to right, rgb(255 255 255 / .04) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / .04) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(90deg, black, transparent 60%);
+}
+.hero-card > * { position: relative; z-index: 1; }
+
+.clock-card {
+  border-radius: 1rem;
+  border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+  background: color-mix(in oklab, var(--color-background) 55%, transparent);
+  backdrop-filter: blur(10px);
+}
+.clock-digits {
+  font-size: clamp(2.2rem, 5vw, 3rem); font-weight: 800; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums; line-height: 1.1;
+  background: linear-gradient(100deg, #fff, oklch(0.85 0.1 300) 40%, var(--neon-2));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 18px color-mix(in oklab, var(--color-primary) 45%, transparent));
+}
+.region-pill {
+  display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .6rem; border-radius: 999px;
+  font-size: .72rem; font-weight: 700; color: var(--color-muted-foreground);
+  border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+  background: color-mix(in oklab, var(--color-card) 60%, transparent); transition: all 150ms;
+}
+.region-pill:hover { color: var(--color-foreground); border-color: color-mix(in oklab, var(--color-primary) 40%, var(--color-border)); }
+.region-pill-active { color: #fff; border-color: transparent; background: linear-gradient(110deg, var(--color-primary), color-mix(in oklab, var(--color-primary) 40%, var(--neon-2))); box-shadow: 0 6px 16px -8px var(--color-primary); }
+
+.stat-card {
+  position: relative; overflow: hidden; border-radius: 1rem;
+  border: 1px solid color-mix(in oklab, var(--color-border) 85%, transparent);
+  background: linear-gradient(160deg, color-mix(in oklab, var(--color-card) 95%, transparent), color-mix(in oklab, var(--color-background) 80%, transparent));
+  transition: transform 180ms ease, border-color 180ms ease;
+}
+.stat-card:hover { transform: translateY(-2px); border-color: color-mix(in oklab, var(--color-primary) 35%, var(--color-border)); }
+
+.spawn-rail {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: .75rem;
+  overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .5rem;
+  scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--color-primary) 50%, transparent) transparent;
+  mask-image: linear-gradient(90deg, black 92%, transparent);
+}
+.spawn-rail::-webkit-scrollbar { height: 6px; }
+.spawn-rail::-webkit-scrollbar-track { background: transparent; }
+.spawn-rail::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--color-primary) 45%, transparent); border-radius: 999px; }
+.spawn-tile {
+  scroll-snap-align: start; text-align: left; padding: 1rem; border-radius: .9rem;
+  border: 1px solid color-mix(in oklab, var(--color-border) 85%, transparent);
+  background: linear-gradient(170deg, color-mix(in oklab, var(--color-card) 90%, white 3%), color-mix(in oklab, var(--color-background) 70%, transparent));
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.spawn-tile:hover { transform: translateY(-2px); border-color: color-mix(in oklab, var(--color-primary) 45%, var(--color-border)); }
+.spawn-tile-first {
+  border-color: color-mix(in oklab, var(--color-primary) 55%, transparent);
+  background:
+    radial-gradient(240px 120px at 0% 0%, color-mix(in oklab, var(--color-primary) 25%, transparent), transparent 70%),
+    linear-gradient(170deg, color-mix(in oklab, var(--color-card) 90%, white 3%), color-mix(in oklab, var(--color-background) 70%, transparent));
+  box-shadow: 0 16px 36px -22px var(--color-primary);
+}
