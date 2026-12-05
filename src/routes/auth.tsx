@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Swords, ShieldCheck, Loader2, Mail, KeyRound, User2, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { Swords, ShieldCheck, Loader2, Mail, KeyRound, User2, ArrowLeft, CheckCircle2, Clock3, ListChecks, Users } from "lucide-react";
 import { useSiteSettings, themeVars } from "@/hooks/use-site-settings";
 import { useI18n } from "@/lib/i18n";
 import { LanguageSelect } from "@/components/LanguageSelect";
@@ -155,37 +155,75 @@ function AuthPage() {
       <div className="absolute inset-0 bg-background/90" />
       <div className="absolute inset-0 bg-gradient-to-b from-background/55 via-background/85 to-background" />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-5 sm:px-6 sm:py-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+      <div className="pointer-events-none absolute inset-0 auth-grid opacity-60" />
+      <div className="pointer-events-none absolute -left-40 top-1/4 h-[28rem] w-[28rem] rounded-full bg-primary/10 blur-[120px]" />
+      <div className="pointer-events-none absolute -right-32 bottom-0 h-[22rem] w-[22rem] rounded-full bg-primary/5 blur-[100px]" />
+
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-5 sm:px-8 sm:py-6">
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
             {settings.logo_url ? (
               <img
                 src={settings.logo_url}
                 alt={settings.site_name}
-                className="h-9 w-9 rounded-md border border-primary/30 object-cover"
+                className="h-9 w-9 rounded-lg border border-primary/30 object-cover"
               />
             ) : (
-              <div className="grid h-9 w-9 place-items-center rounded-md border border-primary/30 bg-primary/10">
-                 <ThemedIcon slot="brand" className="text-primary" />
+              <div className="grid h-9 w-9 place-items-center rounded-lg border border-primary/30 bg-primary/10">
+                <ThemedIcon slot="brand" className="text-primary" />
               </div>
             )}
-            <span className="font-display text-lg gold-text">{settings.site_name}</span>
+            <span className="font-display text-lg tracking-wide gold-text">{settings.site_name}</span>
           </div>
           <LanguageSelect />
-        </div>
+        </header>
 
-        <div className="flex flex-1 items-center justify-center py-8 sm:py-12">
-          <section className="w-full max-w-md">
-            <div className="rounded-xl border border-border/80 bg-card/90 p-5 shadow-panel backdrop-blur-xl sm:p-8">
-              <div className="mb-6 text-center">
-                <div className="mx-auto mb-4 grid h-11 w-11 place-items-center rounded-lg border border-primary/30 bg-primary/10 sm:hidden">
-                   <ThemedIcon slot="brand" className="text-primary" />
+        <div className="grid flex-1 items-center gap-12 py-8 sm:py-12 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+          <aside className="hidden lg:block">
+            <span className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-glow" />
+              MIR4 · Guilda
+            </span>
+            <h2 className="mt-6 font-display text-5xl leading-[1.05] text-foreground">
+              {settings.login_title || settings.site_name}
+            </h2>
+            <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground">
+              {settings.login_subtitle || settings.tagline}
+            </p>
+            <ul className="mt-10 space-y-5">
+              {[
+                { icon: <Clock3 className="h-4 w-4" />, title: "Spawns em tempo real", desc: "Horários dos bosses no fuso da sua região." },
+                { icon: <ListChecks className="h-4 w-4" />, title: "Quem fez cada boss", desc: "Marque o boss e todo mundo vê na hora." },
+                { icon: <Users className="h-4 w-4" />, title: "Feito para a guilda", desc: "Perfis, cargos e chat em um só lugar." },
+              ].map((f) => (
+                <li key={f.title} className="flex gap-4">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+                    {f.icon}
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">{f.title}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{f.desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </aside>
+
+          <section className="mx-auto w-full max-w-[420px]">
+            <div className="rounded-2xl border border-border/70 bg-card/80 p-6 shadow-panel ring-1 ring-white/[0.03] backdrop-blur-xl sm:p-8">
+              <div className="mb-7 text-center lg:text-left">
+                <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-xl border border-primary/30 bg-primary/10 lg:hidden">
+                  <ThemedIcon slot="brand" className="text-primary" />
                 </div>
-                <h1 className="font-display text-2xl gold-text">
-                  {settings.login_title || settings.site_name}
+                <h1 className="text-xl font-semibold tracking-tight text-foreground">
+                  {mode === "signup" ? "Criar sua conta" : mode === "forgot" ? t("auth.forgotTitle") : "Bem-vindo de volta"}
                 </h1>
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  {settings.login_subtitle || settings.tagline}
+                <p className="mt-1.5 text-sm text-muted-foreground">
+                  {mode === "signup"
+                    ? "Cadastre-se para marcar bosses e entrar no chat."
+                    : mode === "forgot"
+                      ? t("auth.forgotDesc")
+                      : "Entre para acessar o painel da guilda."}
                 </p>
               </div>
 
@@ -211,14 +249,14 @@ function AuthPage() {
               )}
 
               {mode !== "forgot" ? (
-                <div className="mb-7 grid grid-cols-2 gap-1 rounded-lg border border-border/70 bg-secondary/50 p-1">
+                <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-border/60 bg-background/50 p-1">
                   {(["login", "signup"] as const).map((m) => (
                     <button
                       key={m}
                       onClick={() => setMode(m)}
-                      className={`rounded-md py-2 text-sm font-semibold transition ${
+                      className={`rounded-lg py-2 text-sm font-semibold transition ${
                         mode === m
-                           ? "bg-primary text-primary-foreground shadow-glow"
+                          ? "bg-card text-foreground shadow-sm ring-1 ring-primary/30"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -236,13 +274,6 @@ function AuthPage() {
                 >
                   <ArrowLeft className="h-3.5 w-3.5" /> {t("auth.backToLogin")}
                 </button>
-              )}
-
-              {mode === "forgot" && (
-                <div className="mb-4">
-                  <h2 className="font-display text-lg text-primary">{t("auth.forgotTitle")}</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">{t("auth.forgotDesc")}</p>
-                </div>
               )}
 
               {sent ? (
@@ -311,7 +342,7 @@ function AuthPage() {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="btn btn-primary w-full py-3 text-sm font-bold uppercase disabled:opacity-50"
+                    className="btn btn-primary w-full rounded-xl py-3 text-sm font-semibold tracking-wide disabled:opacity-50"
                   >
                     {busy ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -340,7 +371,7 @@ function AuthPage() {
                   <button
                     onClick={onGoogle}
                     disabled={busy}
-                    className="btn w-full py-3 text-sm font-semibold disabled:opacity-50"
+                    className="btn w-full rounded-xl py-3 text-sm font-semibold disabled:opacity-50"
                   >
                     <svg className="h-4 w-4" viewBox="0 0 48 48">
                       <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34.3 6 29.4 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/>
@@ -354,8 +385,8 @@ function AuthPage() {
               )}
             </div>
 
-            <p className="mt-4 text-center text-[11px] text-muted-foreground">
-              {settings.tagline}
+            <p className="mt-5 text-center text-xs text-muted-foreground/80">
+              {settings.footer_text || `© ${new Date().getFullYear()} ${settings.site_name}`}
             </p>
           </section>
         </div>
@@ -375,11 +406,11 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
+      <span className="text-xs font-medium text-foreground/80">
         {label}
       </span>
-      <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-border bg-input/70 px-3 py-2.5 focus-within:border-primary/70 focus-within:shadow-glow transition">
-        <span className="text-primary/70">{icon}</span>
+      <div className="mt-1.5 flex items-center gap-2.5 rounded-xl border border-border/80 bg-background/60 px-3.5 py-3 transition focus-within:border-primary/60 focus-within:ring-4 focus-within:ring-primary/10">
+        <span className="text-muted-foreground">{icon}</span>
         {children}
       </div>
     </label>
