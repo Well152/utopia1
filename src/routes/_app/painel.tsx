@@ -248,7 +248,7 @@ function PainelPage() {
         </div>
       </div>
 
-      <section className="metric-grid mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="metric-grid mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard icon={<ThemedIcon slot="bosses" />} label={t("panel.bosses")} value={bosses.length} />
         <StatCard
           icon={<ThemedIcon slot="done" />}
@@ -576,13 +576,13 @@ function StatCard({
   value: string | number;
 }) {
   return (
-    <div className="command-metric flex items-center gap-4 p-5">
-      <div className="grid h-12 w-12 place-items-center rounded-lg border border-tactical/30 bg-tactical/10 text-tactical">
+    <div className="command-metric flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-tactical/30 bg-tactical/10 text-tactical sm:h-12 sm:w-12">
         {icon}
       </div>
-      <div>
-         <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">{label}</div>
-         <div className="command-title mt-1 text-2xl font-semibold text-tactical-frost">{value}</div>
+      <div className="min-w-0">
+         <div className="text-[10px] font-bold uppercase leading-tight tracking-[0.14em] text-muted-foreground">{label}</div>
+         <div className="command-title mt-1 text-xl font-semibold text-tactical-frost sm:text-2xl">{value}</div>
       </div>
     </div>
   );
