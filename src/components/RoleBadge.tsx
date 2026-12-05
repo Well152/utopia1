@@ -1,33 +1,50 @@
-import { Crown, Shield } from "lucide-react";
+import { Crown, Shield, ShieldCheck, Gem, Swords } from "lucide-react";
 import type { AppRole } from "@/hooks/use-roles";
 
-const STYLES: Record<AppRole, { label: string; cls: string; icon: React.ReactNode }> = {
-  owner: {
-    label: "Owner",
-    cls: "bg-gradient-to-r from-amber-500/30 to-yellow-500/20 text-amber-300 border-amber-500/50",
-    icon: <Crown className="h-2.5 w-2.5" />,
-  },
-  admin: {
-    label: "Admin",
-    cls: "bg-primary/20 text-primary border-primary/50",
-    icon: <Shield className="h-2.5 w-2.5" />,
-  },
-  gm: { label: "GM", cls: "bg-purple-500/20 text-purple-300 border-purple-500/50", icon: <Shield className="h-2.5 w-2.5" /> },
-  mod: { label: "Mod", cls: "bg-sky-500/20 text-sky-300 border-sky-500/50", icon: <Shield className="h-2.5 w-2.5" /> },
-  vip: { label: "VIP", cls: "bg-pink-500/20 text-pink-300 border-pink-500/50", icon: <Crown className="h-2.5 w-2.5" /> },
-  member: { label: "", cls: "", icon: null },
+const STYLES: Record<Exclude<AppRole, "member">, { label: string; c: string; icon: React.ElementType }> = {
+  owner: { label: "Owner", c: "#f5c451", icon: Crown },
+  admin: { label: "Admin", c: "#8b9cff", icon: ShieldCheck },
+  gm: { label: "GM", c: "#c08bff", icon: Swords },
+  mod: { label: "Mod", c: "#5cc8ff", icon: Shield },
+  vip: { label: "VIP", c: "#ff7ac6", icon: Gem },
 };
 
-export function RoleBadge({ role, className = "" }: { role: AppRole | null; className?: string }) {
+/** Insígnia de cargo. `compact` mostra só o brasão (nome aparece ao passar o mouse). */
+export function RoleBadge({ role, className = "", compact = false }: { role: AppRole | null; className?: string; compact?: boolean }) {
   if (!role || role === "member") return null;
   const s = STYLES[role];
+  return <Insignia color={s.c} icon={s.icon} label={s.label} compact={compact} className={className} />;
+}
+
+export function Insignia({
+  color,
+  icon: Icon,
+  label,
+  compact,
+  className = "",
+}: {
+  color: string;
+  icon: React.ElementType;
+  label: string;
+  compact?: boolean;
+  className?: string;
+}) {
+  const style = {
+    "--ins": color,
+  } as React.CSSProperties;
+  if (compact) {
+    return (
+      <span className={`insignia insignia-compact ${className}`} style={style} title={label} aria-label={label}>
+        <Icon className="h-3 w-3" strokeWidth={2.4} />
+      </span>
+    );
+  }
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider leading-none ${s.cls} ${className}`}
-      title={s.label}
-    >
-      {s.icon}
-      {s.label}
+    <span className={`insignia ${className}`} style={style} title={label}>
+      <span className="insignia-icon">
+        <Icon className="h-2.5 w-2.5" strokeWidth={2.6} />
+      </span>
+      {label}
     </span>
   );
 }

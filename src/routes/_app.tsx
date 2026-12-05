@@ -6,6 +6,7 @@ import { Loader2, Eraser, LogOut, LayoutDashboard, Trophy, Users, BarChart3, Spa
 import { useBosses } from "@/hooks/use-bosses";
 import { useRegion } from "@/hooks/use-region";
 import { useSpawnAlerts } from "@/hooks/use-spawn-alerts";
+import { MascotAssistant } from "@/components/MascotAssistant";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Avatar } from "@/components/Avatar";
@@ -269,6 +270,7 @@ function AppLayout() {
         ))}
       </nav>
 
+      <MascotAssistant bosses={bosses} region={region} userId={user?.id} nome={profile?.nome} alertsOn={alerts.enabled} toggleAlerts={alerts.toggle} />
       {settings.show_chat && <ChatPanel />}
     </div>
   );

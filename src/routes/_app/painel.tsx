@@ -12,6 +12,7 @@ import { useCustomRoles } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import { useI18n } from "@/lib/i18n";
 import { ThemedIcon } from "@/components/ThemedIcon";
+import { utaSay, MASCOT_NAME } from "@/components/MascotAssistant";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 
 import {
@@ -199,6 +200,9 @@ function PainelPage() {
       });
       if (error) return toast.error(error.message);
       toast.success("Boss marcado como feito!");
+      const nomeBoss = bosses.find((b) => b.key === bossKey)?.nome ?? "Boss";
+      const frases = [`Boa! ${nomeBoss} marcado ✅`, `${nomeBoss} no papo! Mais um pra conta 💪`, `Anotado: ${nomeBoss} feito. Partiu o próximo! ⚔️`];
+      utaSay(frases[Math.floor(Math.random() * frases.length)]);
     }
   }
 
@@ -240,9 +244,18 @@ function PainelPage() {
     <main className="command-shell mx-auto max-w-7xl px-4 py-7 sm:py-8">
       {/* ---------- Hero ---------- */}
       <section className="hero-card mb-5 grid gap-6 p-6 sm:p-7 lg:grid-cols-[1.35fr_1fr] lg:items-center">
-        <div className="flex items-center gap-6">
-          <ProgressRing value={myDone} total={bosses.length} />
-          <div className="min-w-0">
+        <div className="hero-aurora" aria-hidden />
+        <div className="hero-petals" aria-hidden>
+          {Array.from({ length: 14 }).map((_, i) => (
+            <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 1.3) % 9}s`, animationDuration: `${9 + (i % 5) * 2}s` }} />
+          ))}
+        </div>
+        <div className="flex items-center gap-5 sm:gap-6">
+          <div className="hero-mascot shrink-0">
+            <img src="/mascote.webp" alt={MASCOT_NAME} className="h-28 w-28 rounded-2xl object-cover sm:h-32 sm:w-32" />
+            <span className="hero-mascot-tag">{MASCOT_NAME} · IA</span>
+          </div>
+          <div className="min-w-0 flex-1">
             <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success/60 motion-reduce:animate-none" />
@@ -258,6 +271,12 @@ function PainelPage() {
                 ? "Você já fez todos os bosses. Mandou bem!"
                 : <>Você fez <b className="text-foreground">{myDone}</b> de <b className="text-foreground">{bosses.length}</b> bosses. Faltam <b className="text-foreground">{pendingCount}</b>.</>}
             </p>
+            <div className="mt-3 flex items-center gap-3">
+              <span className="block h-2 flex-1 overflow-hidden rounded-full bg-secondary">
+                <span className="hero-progress block h-full rounded-full" style={{ width: `${bosses.length ? Math.max(3, (myDone / bosses.length) * 100) : 0}%` }} />
+              </span>
+              <span className="text-xs font-bold tabular-nums text-foreground">{bosses.length ? Math.round((myDone / bosses.length) * 100) : 0}%</span>
+            </div>
           </div>
         </div>
 
@@ -558,34 +577,42 @@ function PainelPage() {
                         return (
                           <li
                             key={k.id}
-                            className="flex items-center gap-2 rounded-lg border border-border/40 bg-background/40 px-2 py-1.5 text-xs"
+                            className="kill-row group"
                           >
                             <Avatar
                               url={p?.avatar_url}
                               nome={p?.nome ?? "?"}
-                              className="h-6 w-6"
+                              className="h-7 w-7 rounded-full ring-1 ring-border"
                               textClass="text-[10px]"
                             />
-                            <span className="font-semibold flex-1 truncate flex items-center gap-1.5 min-w-0">
-                              <span className="truncate">{p?.nome ?? "Jogador"}</span>
-                              <RoleBadge role={topRole(k.user_id)} />
-                              {rolesOf(k.user_id).map((cr) => (
-                                <CustomRoleBadge key={cr.id} role={cr} />
-                              ))}
-                            </span>
-                            <span className="chip !text-[10px]">{k.spawn_time}</span>
-                            <span className="text-muted-foreground">{time}</span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[13px] font-semibold text-foreground">{p?.nome ?? "Jogador"}</p>
+                              <div className="mt-0.5 flex items-center gap-1">
+                                <RoleBadge role={topRole(k.user_id)} compact />
+                                {rolesOf(k.user_id).map((cr) => (
+                                  <CustomRoleBadge key={cr.id} role={cr} compact />
+                                ))}
+                              </div>
+                            </div>
+                            <div className="text-right leading-tight">
+                              <p className="text-[11px] font-semibold tabular-nums text-foreground">
+                                {(() => {
+                                  const m = parseSpawn(k.spawn_time);
+                                  return m < 0 ? "Boss" : formatMinutes24(m, 0);
+                                })()}
+                              </p>
+                              <p className="text-[10px] tabular-nums text-muted-foreground">marcou {time}</p>
+                            </div>
                             {(k.user_id === user?.id || meIsAdmin) && (
                               <button
                                 onClick={() => deleteKill(k.id)}
-                                className="ml-1 grid place-items-center h-6 w-6 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition"
+                                className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground opacity-60 transition hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
                                 aria-label="Remover marcação"
                                 title={k.user_id === user?.id ? "Remover marcação" : "Remover (admin)"}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
                             )}
-
                           </li>
                         );
                       })}
