@@ -547,6 +547,10 @@ ALTER TABLE public.site_settings
   ADD CONSTRAINT site_settings_icon_size_check CHECK (icon_size BETWEEN 14 AND 28),
   ADD CONSTRAINT site_settings_icon_stroke_check CHECK (icon_stroke BETWEEN 1 AND 3);
 
+-- ===== Login lê o visual do site sem estar logado
+GRANT SELECT ON public.site_settings TO anon;
+CREATE POLICY "settings readable by anon" ON public.site_settings FOR SELECT TO anon USING (true);
+
 -- ===== Gatilho de owner (depois que profiles existe)
 CREATE TRIGGER on_auth_user_created_owner
   AFTER INSERT ON auth.users
