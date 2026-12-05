@@ -249,9 +249,9 @@
   box-shadow: var(--shadow-glow);
 }
 @utility spawn-btn-next {
-  border-color: oklch(0.55 0.18 200);
-  color: oklch(0.85 0.14 200);
-  animation: pulse 2s ease-in-out infinite;
+  border-color: color-mix(in oklab, var(--color-primary) 70%, transparent);
+  color: var(--color-foreground);
+  background: color-mix(in oklab, var(--color-primary) 8%, var(--color-card));
 }
 
 @keyframes pulse {
@@ -371,3 +371,20 @@
   border-color: color-mix(in oklab, var(--color-primary) 45%, transparent) !important;
   background: color-mix(in oklab, var(--color-primary) 10%, transparent) !important;
 }
+
+/* ---------- Horários ---------- */
+.spawn-btn { justify-content: center; font-variant-numeric: tabular-nums; position: relative; padding: 0.45rem 0.4rem !important; }
+.spawn-btn:hover { border-color: color-mix(in oklab, var(--color-primary) 50%, var(--color-border)); color: var(--color-foreground); }
+.spawn-next-dot {
+  position: absolute; top: 4px; right: 4px;
+  width: 6px; height: 6px; border-radius: 999px;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-primary) 60%, transparent);
+  animation: next-ping 1.8s ease-out infinite;
+}
+@keyframes next-ping {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-primary) 60%, transparent); }
+  100% { box-shadow: 0 0 0 7px transparent; }
+}
+.boss-card { transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease; }
+.boss-card:hover { transform: translateY(-2px); box-shadow: 0 24px 48px -28px rgb(0 0 0 / 0.8), 0 0 0 1px color-mix(in oklab, var(--color-primary) 18%, transparent); }

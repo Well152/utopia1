@@ -419,23 +419,24 @@ function PainelPage() {
             >
               <header className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className="chip">{boss.mundo}</span>
-                    <span className="chip">Lv {boss.level}</span>
-                    <span className="chip">{boss.camada}</span>
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
                     {pending ? (
                       <span className="chip chip-pending inline-flex items-center gap-1.5">
                         <span className="h-1.5 w-1.5 rounded-full bg-current" /> {t("panel.pendingTag")}
                       </span>
                     ) : (
-                       <span className="chip chip-done inline-flex items-center gap-1">
+                      <span className="chip chip-done inline-flex items-center gap-1">
                         <Check className="h-3 w-3" /> {t("panel.doneTag")}
                       </span>
                     )}
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
+                      {boss.mundo} <span className="mx-1 opacity-40">•</span> Lv {boss.level}{" "}
+                      <span className="mx-1 opacity-40">•</span> {boss.camada}
+                    </span>
                   </div>
-                   <h3 className="command-title truncate text-lg font-semibold text-tactical-frost">{boss.nome}</h3>
+                   <h3 className="command-title truncate text-xl font-semibold tracking-tight text-tactical-frost">{boss.nome}</h3>
 
-                  <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                  <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                     <MapPin className="h-3 w-3 shrink-0" />
                     <span className="truncate">{boss.local}</span>
                   </p>
@@ -458,7 +459,7 @@ function PainelPage() {
               </header>
 
               {boss.spawns.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="grid grid-cols-4 gap-1.5">
                   {boss.spawns.map((s) => {
                     const done = myDoneSpawns.has(s);
                     const isNext = s === nextSpawn && !done;
@@ -471,7 +472,7 @@ function PainelPage() {
                         }`}
                         title={done ? "Clique para desmarcar" : "Marcar como feito"}
                       >
-                        <Clock3 className="h-3 w-3" />
+                        {isNext && <span className="spawn-next-dot" />}
                         {(() => {
                           const m = parseSpawn(s);
                           return m < 0 ? s : formatMinutes24(m, 0);
@@ -486,7 +487,7 @@ function PainelPage() {
                 </div>
               )}
 
-              <footer className="pt-2 border-t border-border/60">
+              <footer className="mt-auto border-t border-border/50 pt-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground flex items-center gap-1.5">
                     <Users2 className="h-3.5 w-3.5" />
@@ -518,7 +519,7 @@ function PainelPage() {
                         return (
                           <li
                             key={k.id}
-                            className="flex items-center gap-2 rounded-md bg-secondary/50 px-2 py-1.5 text-xs"
+                            className="flex items-center gap-2 rounded-lg border border-border/40 bg-background/40 px-2 py-1.5 text-xs"
                           >
                             <Avatar
                               url={p?.avatar_url}
