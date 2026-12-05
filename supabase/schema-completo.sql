@@ -558,3 +558,11 @@ CREATE TRIGGER on_auth_user_created_owner
 
 -- ===== Foto dos bosses
 ALTER TABLE public.boss_overrides ADD COLUMN IF NOT EXISTS image_url text;
+
+-- ===== Efeitos visuais e mascote
+ALTER TABLE public.site_settings
+  ADD COLUMN IF NOT EXISTS palette text NOT NULL DEFAULT 'grafite',
+  ADD COLUMN IF NOT EXISTS show_petals boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS animations_on boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS show_mascot boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS mascot_name text NOT NULL DEFAULT 'Liss';

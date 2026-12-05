@@ -7,6 +7,7 @@ import { useBosses } from "@/hooks/use-bosses";
 import { useRegion } from "@/hooks/use-region";
 import { useSpawnAlerts } from "@/hooks/use-spawn-alerts";
 import { MascotAssistant } from "@/components/MascotAssistant";
+import { SiteEffects } from "@/components/SiteEffects";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Avatar } from "@/components/Avatar";
@@ -136,6 +137,7 @@ function AppLayout() {
     <div
       className="site-theme command-shell min-h-screen bg-cover bg-center bg-fixed"
       data-shell="sidebar"
+      data-anim={settings.animations_on ? "on" : "off"}
       data-theme={settings.theme_preset}
       data-layout={settings.layout_preset}
       data-header={settings.header_style}
@@ -270,7 +272,10 @@ function AppLayout() {
         ))}
       </nav>
 
-      <MascotAssistant bosses={bosses} region={region} userId={user?.id} nome={profile?.nome} alertsOn={alerts.enabled} toggleAlerts={alerts.toggle} />
+      <SiteEffects petals={settings.show_petals} intensity={settings.effect_strength} animations={settings.animations_on} />
+      {settings.show_mascot && (
+        <MascotAssistant bosses={bosses} region={region} userId={user?.id} nome={profile?.nome} alertsOn={alerts.enabled} toggleAlerts={alerts.toggle} name={settings.mascot_name || "Liss"} />
+      )}
       {settings.show_chat && <ChatPanel />}
     </div>
   );

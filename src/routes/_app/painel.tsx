@@ -12,7 +12,7 @@ import { useCustomRoles } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import { useI18n } from "@/lib/i18n";
 import { ThemedIcon } from "@/components/ThemedIcon";
-import { utaSay, MASCOT_NAME } from "@/components/MascotAssistant";
+import { lissSay as utaSay, MASCOT_NAME } from "@/components/MascotAssistant";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 
 import {
@@ -93,6 +93,7 @@ function PainelPage() {
   // "now" = hora atual DO SERVIDOR escolhido (os horários de spawn são locais de cada servidor)
   const [now, setNow] = useState(0);
   const [openBoss, setOpenBoss] = useState<string | null>(null);
+  const [spawnView, setSpawnView] = useState<"next" | "recent">("next");
   const date = todayBR();
 
   const [clock, setClock] = useState(0);
@@ -238,6 +239,23 @@ function PainelPage() {
 
   const nextWindowMin = upcomingSpawns[0]?.inMin ?? 0;
 
+  // Bosses que nasceram nos últimos 30 minutos (e se alguém da guilda já marcou)
+  const recentSpawns = useMemo(() => {
+    const today = todayBR();
+    const list: { boss: (typeof bosses)[number]; spawn: string; minutes: number; ago: number; who: number }[] = [];
+    for (const b of bosses) {
+      for (const s of b.spawns) {
+        const m = parseSpawn(s);
+        if (m < 0) continue;
+        const ago = ((now - m) % 1440 + 1440) % 1440;
+        if (ago === 0 || ago > 30) continue;
+        const who = kills.filter((k) => k.boss_key === b.key && k.kill_date === today).length;
+        list.push({ boss: b, spawn: s, minutes: m, ago, who });
+      }
+    }
+    return list.sort((a, b) => a.ago - b.ago);
+  }, [now, bosses, kills]);
+
 
 
   return (
@@ -252,8 +270,8 @@ function PainelPage() {
         </div>
         <div className="flex items-center gap-5 sm:gap-6">
           <div className="hero-mascot shrink-0">
-            <img src="/mascote.webp" alt={MASCOT_NAME} className="h-28 w-28 rounded-2xl object-cover sm:h-32 sm:w-32" />
-            <span className="hero-mascot-tag">{MASCOT_NAME} · IA</span>
+            <img src="/liss/full.webp" alt={settings.mascot_name || MASCOT_NAME} className="h-36 w-auto object-contain sm:h-40" />
+            <span className="hero-mascot-tag">{settings.mascot_name || MASCOT_NAME} · IA</span>
           </div>
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
@@ -344,18 +362,59 @@ function PainelPage() {
               <Clock3 className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="text-base font-semibold text-foreground">Próximos spawns</h2>
+              <h2 className="text-base font-semibold text-foreground">{spawnView === "next" ? "Próximos spawns" : "Nasceram há pouco"}</h2>
               <p className="text-xs text-muted-foreground">
-                {nextWindowMin <= 30
-                  ? `${upcomingSpawns.length} ${t("panel.spawnsInWindow")} • servidor ${region}`
-                  : `${t("panel.nextWave")} ${formatCountdown(nextWindowMin)}`}
+                {spawnView === "recent"
+                  ? `${recentSpawns.length} boss(es) nos últimos 30 min • servidor ${region}`
+                  : nextWindowMin <= 30
+                    ? `${upcomingSpawns.length} ${t("panel.spawnsInWindow")} • servidor ${region}`
+                    : `${t("panel.nextWave")} ${formatCountdown(nextWindowMin)}`}
               </p>
             </div>
           </div>
-          <span className="text-[11px] text-muted-foreground">Clique num boss para filtrar a lista</span>
+          <div className="seg">
+            <button onClick={() => setSpawnView("next")} className={spawnView === "next" ? "seg-item seg-item-active" : "seg-item"}>Próximos</button>
+            <button onClick={() => setSpawnView("recent")} className={spawnView === "recent" ? "seg-item seg-item-active" : "seg-item"}>
+              Últimos 30 min{recentSpawns.length > 0 && <span className="ml-1.5 rounded-full bg-[#ff7ac6]/20 px-1.5 text-[10px] text-[#ff9fd3]">{recentSpawns.length}</span>}
+            </button>
+          </div>
         </div>
 
-        {upcomingSpawns.length === 0 ? (
+        {spawnView === "recent" ? (
+          recentSpawns.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum boss nasceu nos últimos 30 minutos.</p>
+          ) : (
+            <div className="spawn-rail">
+              {recentSpawns.map((u, i) => (
+                <button
+                  key={`r-${u.boss.key}-${u.spawn}-${i}`}
+                  onClick={() => {
+                    setQuery(u.boss.nome);
+                    setWorld("todos");
+                  }}
+                  className={`spawn-tile ${u.who === 0 ? "spawn-tile-alive" : ""}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="leading-none">
+                      <span className="text-[11px] font-medium text-muted-foreground">há </span>
+                      <span className="text-3xl font-bold tabular-nums text-foreground">{u.ago}</span>
+                      <span className="ml-1 text-xs font-medium text-muted-foreground">min</span>
+                    </div>
+                    <span className="rounded-md border border-border/60 bg-background/50 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{u.boss.mundo}</span>
+                  </div>
+                  <p className="mt-3 truncate text-sm font-semibold text-foreground">{u.boss.nome}</p>
+                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <Clock3 className="h-3 w-3" /> nasceu às {formatMinutes24(u.minutes, 0)}
+                  </p>
+                  <p className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${u.who > 0 ? "bg-success/15 text-success" : "bg-[#ff7ac6]/15 text-[#ff9fd3]"}`}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                    {u.who > 0 ? `${u.who} já marcaram` : "Ninguém marcou"}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )
+        ) : upcomingSpawns.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("panel.noSchedule")}</p>
         ) : (
           <div className="spawn-rail">

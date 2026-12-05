@@ -4,9 +4,9 @@ import type { Boss } from "@/data/bosses";
 import { formatMinutes24, nowMinutesInRegion } from "@/hooks/use-region";
 import { useGuildData } from "@/hooks/use-guild-data";
 import { parseSpawn, todayBR } from "@/lib/spawn";
-import { UtaCharacter, type UtaPose } from "@/components/UtaCharacter";
+import { LissCharacter, type LissPose } from "@/components/LissCharacter";
 
-export const MASCOT_NAME = "Uta";
+export const MASCOT_NAME = "Liss";
 
 type Line = { text: string; action?: { label: string; run: () => void } };
 
@@ -28,7 +28,7 @@ function greeting() {
 }
 
 /** Mensagem pública para a Uta falar algo (ex.: depois de marcar um boss). */
-export function utaSay(text: string) {
+export function lissSay(text: string) {
   window.dispatchEvent(new CustomEvent("uta-say", { detail: text }));
 }
 
@@ -39,6 +39,7 @@ export function useUtaBrain({
   nome,
   alertsOn,
   toggleAlerts,
+  name = MASCOT_NAME,
 }: {
   bosses: Boss[];
   region: string;
@@ -46,6 +47,7 @@ export function useUtaBrain({
   nome?: string;
   alertsOn: boolean;
   toggleAlerts: () => void;
+  name?: string;
 }) {
   const { kills, profiles } = useGuildData();
 
@@ -110,7 +112,7 @@ export function useUtaBrain({
     return pool[Math.floor(Math.random() * pool.length)]();
   };
 
-  return { answers, ambient, hello: (): Line => ({ text: `${greeting()} Eu sou a ${MASCOT_NAME}, assistente da Utopia. Me chama se precisar! ✨` }) };
+  return { answers, ambient, hello: (): Line => ({ text: `${greeting()} Eu sou a ${name}, assistente da Utopia. Me chama se precisar! ✨` }) };
 }
 
 export function MascotAssistant(props: Parameters<typeof useUtaBrain>[0]) {
@@ -121,7 +123,7 @@ export function MascotAssistant(props: Parameters<typeof useUtaBrain>[0]) {
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [pose, setPose] = useState<UtaPose>("idle");
+  const [pose, setPose] = useState<LissPose>("idle");
   const [dir, setDir] = useState<1 | -1>(1);
   const [side, setSide] = useState<"left" | "right">("left");
 
@@ -133,7 +135,7 @@ export function MascotAssistant(props: Parameters<typeof useUtaBrain>[0]) {
   const bounds = () => {
     const w = window.innerWidth;
     const desktop = w >= 1024;
-    return { min: desktop ? 272 : 8, max: w - (desktop ? 190 : 150), floor: desktop ? 6 : 70 };
+    return { min: desktop ? 268 : 4, max: w - (desktop ? 200 : 150), floor: desktop ? 2 : 66 };
   };
 
   const say = useCallback((l: Line) => {
@@ -232,8 +234,8 @@ export function MascotAssistant(props: Parameters<typeof useUtaBrain>[0]) {
         pos.current.tx = tx;
         setDir(tx > pos.current.x ? 1 : -1);
         setPose("walk");
-      } else if (r < 0.65) setPose("play");
-      else if (r < 0.8) setPose("sit");
+      } else if (r < 0.62) setPose("dance");
+      else if (r < 0.8) setPose(new Date().getHours() < 6 ? "sleep" : "sit");
       else if (r < 0.9) setPose("wave");
       else setPose("idle");
       setSide(pos.current.x > window.innerWidth / 2 ? "right" : "left");
@@ -291,8 +293,8 @@ export function MascotAssistant(props: Parameters<typeof useUtaBrain>[0]) {
 
   if (hidden) {
     return (
-      <button onClick={() => setHide(false)} className="uta-peek" title={`Chamar a ${MASCOT_NAME}`} aria-label={`Chamar a ${MASCOT_NAME}`}>
-        <img src="/mascote-rosto.webp" alt="" />
+      <button onClick={() => setHide(false)} className="uta-peek" title={`Chamar a ${props.name ?? MASCOT_NAME}`} aria-label={`Chamar a ${props.name ?? MASCOT_NAME}`}>
+        <img src="/liss/face.webp" alt="" />
       </button>
     );
   }
@@ -311,7 +313,7 @@ export function MascotAssistant(props: Parameters<typeof useUtaBrain>[0]) {
         <div className={`uta-bubble uta-bubble-${side}`}>
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#ff7ac6]">
-              <span className="uta-live" /> {MASCOT_NAME} · IA da guilda
+              <span className="uta-live" /> {props.name ?? MASCOT_NAME} · IA da guilda
             </span>
             <button onClick={() => { setOpen(false); setLine(null); }} className="text-muted-foreground hover:text-foreground" aria-label="Fechar">
               <X className="h-3.5 w-3.5" />
@@ -346,12 +348,15 @@ export function MascotAssistant(props: Parameters<typeof useUtaBrain>[0]) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        title={`${MASCOT_NAME} — clique para conversar, arraste para mover`}
+        title={`${props.name ?? MASCOT_NAME} — clique para conversar, arraste para mover`}
         role="button"
-        aria-label={`Conversar com a ${MASCOT_NAME}`}
+        aria-label={`Conversar com a ${props.name ?? MASCOT_NAME}`}
       >
-        <UtaCharacter pose={pose} talking={!!line && typed.length < (line?.text.length ?? 0)} />
+        <LissCharacter pose={pose} talking={!!line && typed.length < (line?.text.length ?? 0)} />
       </div>
     </div>
   );
 }
+
+/** compatibilidade */
+export const utaSay = lissSay;

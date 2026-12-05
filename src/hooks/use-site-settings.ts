@@ -41,12 +41,22 @@ export type SiteSettings = {
   icon_size: number;
   icon_stroke: number;
   icon_overrides: Record<string, string>;
+  palette: string;
+  show_petals: boolean;
+  animations_on: boolean;
+  show_mascot: boolean;
+  mascot_name: string;
 };
 
 export const DEFAULT_SETTINGS: SiteSettings = {
-  site_name: "Boss Tracker",
+  site_name: "Utopia",
   tagline: "Painel de spawns semanais",
-  accent_hue: 42,
+  accent_hue: 268,
+  palette: "grafite",
+  show_petals: true,
+  animations_on: true,
+  show_mascot: true,
+  mascot_name: "Liss",
   announcement: null,
   background_url: null,
   default_region: "SA",
@@ -98,7 +108,7 @@ export const FONT_OPTIONS = [
 ];
 
 const COLS =
-  "site_name,tagline,accent_hue,announcement,background_url,default_region,logo_url,footer_text,show_chat,show_nft,bg_hex,card_hex,border_hex,font_display,font_body,radius_px,login_bg_url,login_title,login_subtitle,show_google,show_invocations,default_lang,theme_preset,layout_preset,header_style,content_density,card_columns,foreground_hex,muted_hex,success_hex,warning_hex,danger_hex,shadow_strength,effect_strength,icon_pack,icon_color,icon_size,icon_stroke,icon_overrides";
+  "site_name,tagline,accent_hue,announcement,background_url,default_region,logo_url,footer_text,show_chat,show_nft,bg_hex,card_hex,border_hex,font_display,font_body,radius_px,login_bg_url,login_title,login_subtitle,show_google,show_invocations,default_lang,theme_preset,layout_preset,header_style,content_density,card_columns,foreground_hex,muted_hex,success_hex,warning_hex,danger_hex,shadow_strength,effect_strength,icon_pack,icon_color,icon_size,icon_stroke,icon_overrides,palette,show_petals,animations_on,show_mascot,mascot_name";
 
 /** Variáveis CSS derivadas das configurações — aplique no container raiz. */
 export function themeVars(s: SiteSettings): React.CSSProperties {

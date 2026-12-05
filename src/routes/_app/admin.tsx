@@ -179,28 +179,27 @@ function AdminPage() {
   const filtered = profiles.filter((p) => p.nome.toLowerCase().includes(filter.toLowerCase()));
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-6">
-      <section className="panel relative mb-5 overflow-hidden p-5">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-primary/20 blur-3xl" />
-        <div className="relative flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-md border border-primary/40 bg-primary/10 text-primary">
-              <ShieldAlert className="h-5 w-5" />
+    <main className="page-shell max-w-6xl">
+      <section className="hero-card mb-5 p-6">
+        <div className="hero-aurora" aria-hidden />
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/15 text-primary ring-1 ring-primary/30">
+              <ShieldAlert className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="font-display text-2xl gold-text">Painel Admin</h1>
-              <p className="text-xs text-muted-foreground">
-                Personalize o site, ajuste horários, fusos e cargos.
-              </p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">Administração</p>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">Painel Admin</h1>
+              <p className="text-xs text-muted-foreground">Visual do site, horários, fusos, cargos e dados da guilda.</p>
             </div>
           </div>
-          <Link to="/painel" className="btn btn-sm btn-ghost">
+          <Link to="/painel" className="icon-btn !w-auto gap-2 px-3 text-xs font-semibold">
             <ArrowLeft className="h-4 w-4" /> Voltar ao painel
           </Link>
         </div>
       </section>
 
-      <nav className="mb-6 flex flex-wrap gap-1 rounded-lg border border-border/60 bg-secondary/30 p-1">
+      <nav className="admin-tabs mb-6">
         {(
           [
             ["overview", "Visão geral", LayoutDashboard],
@@ -211,16 +210,8 @@ function AdminPage() {
             ["data", "Dados", Database],
           ] as const
         ).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            className={`flex flex-1 min-w-[104px] items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-bold uppercase tracking-wider transition ${
-              tab === key
-                ? "bg-primary text-primary-foreground shadow-glow"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5" />
+          <button key={key} onClick={() => setTab(key)} className={tab === key ? "admin-tab admin-tab-active" : "admin-tab"}>
+            <Icon className="h-4 w-4" />
             {label}
           </button>
         ))}
@@ -804,8 +795,8 @@ function AdminStat({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="panel flex items-center gap-3 p-4">
-      <div className="grid h-10 w-10 place-items-center rounded-md border border-primary/30 bg-primary/10 text-primary">
+    <div className="stat-card flex items-center gap-3 p-5">
+      <div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/15 text-primary">
         {icon}
       </div>
       <div>

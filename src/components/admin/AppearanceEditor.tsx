@@ -15,20 +15,28 @@ import { ICON_CHOICES, ICON_PACKS, ICON_SLOTS, getIconName, type IconSlot } from
 
 const PRESETS: { id: string; name: string; text: string; colors: string[]; patch: Partial<SiteSettings> }[] = [
   {
-    id: "classic", name: "Utopia Clássico", text: "O visual original da guilda", colors: ["#111827", "#1f2937", "#d4a72c"],
-    patch: { theme_preset: "classic", accent_hue: 78, bg_hex: "#111827", card_hex: "#1b2230", border_hex: "#374151", foreground_hex: "#f4f1e8", muted_hex: "#aaa69b", font_display: "Cinzel", font_body: "Inter", radius_px: 10, icon_pack: "classic" },
+    id: "grafite", name: "Grafite Índigo", text: "Limpo e profissional (padrão)", colors: ["#0f1013", "#16171b", "#7c86e8"],
+    patch: { palette: "grafite", theme_preset: "modern", accent_hue: 268, bg_hex: "#0f1013", card_hex: "#16171b", border_hex: "#26272d", foreground_hex: "#ededf0", muted_hex: "#8e8f99", font_display: "Sora", font_body: "Manrope", radius_px: 14 },
   },
   {
-    id: "noir", name: "Noir Premium", text: "Sóbrio, refinado e cinematográfico", colors: ["#0d0d0d", "#1a1a1a", "#c9a84c"],
-    patch: { theme_preset: "noir", accent_hue: 82, bg_hex: "#0d0d0d", card_hex: "#1a1a1a", border_hex: "#34302a", foreground_hex: "#f4ecd8", muted_hex: "#aaa18d", font_display: "Sora", font_body: "Manrope", radius_px: 12, icon_pack: "minimal" },
+    id: "rosa", name: "Rosa Liss", text: "Preto com rosa, combina com a mascote", colors: ["#120d12", "#1b141b", "#ff7ac6"],
+    patch: { palette: "rosa", theme_preset: "modern", accent_hue: 350, bg_hex: "#120d12", card_hex: "#1b141b", border_hex: "#33232f", foreground_hex: "#f6eef3", muted_hex: "#a8909e", font_display: "Sora", font_body: "Manrope", radius_px: 14 },
   },
   {
-    id: "modern", name: "Guilda Moderna", text: "Limpo, aberto e fácil de navegar", colors: ["#0b1220", "#172033", "#5ea8ff"],
-    patch: { theme_preset: "modern", accent_hue: 250, bg_hex: "#0b1220", card_hex: "#172033", border_hex: "#2b3a55", foreground_hex: "#eef5ff", muted_hex: "#9aa9c0", font_display: "Space Grotesk", font_body: "Manrope", radius_px: 16, icon_pack: "modern" },
+    id: "neon", name: "Roxo Neon", text: "Vibrante, estilo gamer", colors: ["#0b0a14", "#14122a", "#a774ff"],
+    patch: { palette: "neon", theme_preset: "modern", accent_hue: 295, bg_hex: "#0b0a14", card_hex: "#14122a", border_hex: "#2b2850", foreground_hex: "#eeedfb", muted_hex: "#9d9ac0", font_display: "Sora", font_body: "Manrope", radius_px: 14 },
   },
   {
-    id: "arcane", name: "Arcano Mir4", text: "Místico e inspirado no universo Mir4", colors: ["#100b1d", "#211534", "#a774ff"],
-    patch: { theme_preset: "arcane", accent_hue: 300, bg_hex: "#100b1d", card_hex: "#211534", border_hex: "#503a6b", foreground_hex: "#f4eeff", muted_hex: "#b3a5c6", font_display: "Cinzel", font_body: "Inter", radius_px: 8, icon_pack: "fantasy" },
+    id: "esmeralda", name: "Esmeralda", text: "Verde profundo, estilo fantasia", colors: ["#0b1210", "#121b18", "#3fc79a"],
+    patch: { palette: "esmeralda", theme_preset: "modern", accent_hue: 160, bg_hex: "#0b1210", card_hex: "#121b18", border_hex: "#22322c", foreground_hex: "#e9f5f0", muted_hex: "#8fa79d", font_display: "Sora", font_body: "Manrope", radius_px: 14 },
+  },
+  {
+    id: "oceano", name: "Azul Gelo", text: "Frio, calmo e elegante", colors: ["#0a1018", "#111a26", "#5ea8ff"],
+    patch: { palette: "oceano", theme_preset: "modern", accent_hue: 230, bg_hex: "#0a1018", card_hex: "#111a26", border_hex: "#22324a", foreground_hex: "#eaf3ff", muted_hex: "#8ea3bd", font_display: "Sora", font_body: "Manrope", radius_px: 14 },
+  },
+  {
+    id: "dourado", name: "Noir Dourado", text: "O visual dourado original", colors: ["#0d0d0d", "#1a1a1a", "#c9a84c"],
+    patch: { palette: "dourado", theme_preset: "noir", accent_hue: 78, bg_hex: "#0d0d0d", card_hex: "#1a1a1a", border_hex: "#34302a", foreground_hex: "#f4ecd8", muted_hex: "#aaa18d", font_display: "Sora", font_body: "Manrope", radius_px: 14 },
   },
 ];
 
@@ -62,7 +70,7 @@ export function AppearanceEditor() {
     const { error } = await supabase
       .from("site_settings")
       .update({
-        site_name: form.site_name.trim() || "Boss Tracker",
+        site_name: form.site_name.trim() || "Utopia",
         tagline: form.tagline.trim() || "Painel de spawns semanais",
         logo_url: form.logo_url?.trim() || null,
         footer_text: form.footer_text?.trim() || null,
@@ -100,7 +108,12 @@ export function AppearanceEditor() {
         icon_size: form.icon_size,
         icon_stroke: form.icon_stroke,
         icon_overrides: form.icon_overrides,
-      })
+        palette: form.palette,
+        show_petals: form.show_petals,
+        animations_on: form.animations_on,
+        show_mascot: form.show_mascot,
+        mascot_name: form.mascot_name?.trim() || "Liss",
+      } as never)
       .eq("id", true);
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -149,14 +162,14 @@ export function AppearanceEditor() {
         </div>
       </div>
 
-      <SectionTitle icon={<Sparkles className="h-4 w-4" />} title="Modelos completos" text="Troque a identidade do site inteiro com um clique e refine abaixo." />
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <SectionTitle icon={<Sparkles className="h-4 w-4" />} title="Paletas de cores" text="Escolha a combinação de cores do site inteiro com um clique. Depois clique em Salvar." />
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {PRESETS.map((p) => (
             <button
               key={p.id}
               type="button"
               onClick={() => applyPreset(p.patch)}
-              className={`rounded-xl border p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/60 ${form.theme_preset === p.id ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border bg-secondary/35"}`}
+              className={`rounded-xl border p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/60 ${form.palette === p.id ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border bg-secondary/35"}`}
             >
               <span className="mb-3 flex gap-1.5">{p.colors.map((c) => <span key={c} className="h-6 flex-1 rounded" style={{ backgroundColor: c }} />)}</span>
               <strong className="block text-sm">{p.name}</strong>
@@ -165,10 +178,21 @@ export function AppearanceEditor() {
           ))}
       </div>
 
-      <SectionTitle icon={<LayoutDashboard className="h-4 w-4" />} title="Layout e organização" text="Escolha como o conteúdo, o cabeçalho e os cards são distribuídos." />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SelectField label="Modelo de layout" value={form.layout_preset} options={[['command','Painel de comando'],['compact','Compacto'],['wide','Grade ampla']]} onChange={(v) => set('layout_preset', v)} />
-        <SelectField label="Cabeçalho" value={form.header_style} options={[['full','Completo'],['compact','Compacto'],['sidebar','Barra simples']]} onChange={(v) => set('header_style', v)} />
+      <SectionTitle icon={<Wand2 className="h-4 w-4" />} title="Efeitos e mascote" text="Animações do site e a assistente que anda pela tela." />
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ToggleCard label="Pétalas caindo" text="Pétalas rosa caindo por todo o site" on={form.show_petals} onChange={(v) => set("show_petals", v)} />
+        <ToggleCard label="Animações" text="Entrada suave, brilho no mouse e explosão de pétalas ao marcar boss" on={form.animations_on} onChange={(v) => set("animations_on", v)} />
+        <ToggleCard label="Mascote" text="A assistente que anda, fala e reage na tela" on={form.show_mascot} onChange={(v) => set("show_mascot", v)} />
+        <label className="block rounded-xl border border-border bg-secondary/30 p-4">
+          <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">Nome da mascote</span>
+          <input value={form.mascot_name} onChange={(e) => set("mascot_name", e.target.value)} maxLength={20} className="mt-1.5 w-full rounded-md border border-border bg-input px-3 py-2 text-sm outline-none focus:border-primary" />
+        </label>
+        <div className="rounded-xl border border-border bg-secondary/30 p-4 sm:col-span-2"><RangeField label="Quantidade de pétalas" value={form.effect_strength} onChange={(v) => set("effect_strength", v)} /></div>
+      </div>
+
+      <SectionTitle icon={<LayoutDashboard className="h-4 w-4" />} title="Layout e organização" text="Como o conteúdo e os cards são distribuídos." />
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <SelectField label="Largura do conteúdo" value={form.layout_preset} options={[['command','Padrão'],['compact','Compacto'],['wide','Grade ampla']]} onChange={(v) => set('layout_preset', v)} />
         <SelectField label="Espaçamento" value={form.content_density} options={[['compact','Compacto'],['comfortable','Confortável'],['spacious','Espaçoso']]} onChange={(v) => set('content_density', v)} />
         <SelectField label="Colunas de bosses" value={String(form.card_columns)} options={[["2","2 colunas"],["3","3 colunas"],["4","4 colunas"]]} onChange={(v) => set('card_columns', Number(v))} />
       </div>
@@ -486,4 +510,16 @@ function SelectField({ label, value, options, onChange }: { label: string; value
 
 function RangeField({ label, value, min = 0, max = 100, onChange }: { label: string; value: number; min?: number; max?: number; onChange: (value: number) => void }) {
   return <label className="block"><span className="text-[10px] font-bold uppercase tracking-[0.15em] text-muted-foreground">{label}: {value}</span><input type="range" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} className="mt-3 w-full accent-primary" /></label>;
+}
+
+function ToggleCard({ label, text, on, onChange }: { label: string; text: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" onClick={() => onChange(!on)} className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${on ? "border-primary/50 bg-primary/10" : "border-border bg-secondary/30 hover:border-primary/30"}`}>
+      <span className={`toggle mt-0.5 ${on ? "toggle-on" : ""}`} />
+      <span>
+        <strong className="block text-sm">{label}</strong>
+        <span className="mt-0.5 block text-[11px] text-muted-foreground">{text}</span>
+      </span>
+    </button>
+  );
 }
