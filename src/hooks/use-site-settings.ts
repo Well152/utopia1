@@ -46,6 +46,7 @@ export type SiteSettings = {
   animations_on: boolean;
   show_mascot: boolean;
   mascot_name: string;
+  show_discord: boolean;
 };
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -57,6 +58,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   animations_on: true,
   show_mascot: true,
   mascot_name: "Liss",
+  show_discord: false,
   announcement: null,
   background_url: null,
   default_region: "SA",
@@ -108,7 +110,7 @@ export const FONT_OPTIONS = [
 ];
 
 const COLS =
-  "site_name,tagline,accent_hue,announcement,background_url,default_region,logo_url,footer_text,show_chat,show_nft,bg_hex,card_hex,border_hex,font_display,font_body,radius_px,login_bg_url,login_title,login_subtitle,show_google,show_invocations,default_lang,theme_preset,layout_preset,header_style,content_density,card_columns,foreground_hex,muted_hex,success_hex,warning_hex,danger_hex,shadow_strength,effect_strength,icon_pack,icon_color,icon_size,icon_stroke,icon_overrides,palette,show_petals,animations_on,show_mascot,mascot_name";
+  "site_name,tagline,accent_hue,announcement,background_url,default_region,logo_url,footer_text,show_chat,show_nft,bg_hex,card_hex,border_hex,font_display,font_body,radius_px,login_bg_url,login_title,login_subtitle,show_google,show_invocations,default_lang,theme_preset,layout_preset,header_style,content_density,card_columns,foreground_hex,muted_hex,success_hex,warning_hex,danger_hex,shadow_strength,effect_strength,icon_pack,icon_color,icon_size,icon_stroke,icon_overrides,palette,show_petals,animations_on,show_mascot,mascot_name,show_discord";
 
 /** Variáveis CSS derivadas das configurações — aplique no container raiz. */
 export function themeVars(s: SiteSettings): React.CSSProperties {

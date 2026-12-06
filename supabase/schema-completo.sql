@@ -566,3 +566,6 @@ ALTER TABLE public.site_settings
   ADD COLUMN IF NOT EXISTS animations_on boolean NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS show_mascot boolean NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS mascot_name text NOT NULL DEFAULT 'Liss';
+
+-- ===== Login com Discord (liga/desliga no Admin)
+ALTER TABLE public.site_settings ADD COLUMN IF NOT EXISTS show_discord boolean NOT NULL DEFAULT false;

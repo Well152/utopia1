@@ -123,11 +123,12 @@ function AuthPage() {
     }
   };
 
-  const onGoogle = async () => {
+  const onGoogle = (provider: "google" | "discord" = "google") => onOAuth(provider);
+  const onOAuth = async (provider: "google" | "discord") => {
     setBusy(true);
     try {
       const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
+        provider,
         options: { redirectTo: `${window.location.origin}/painel` },
       });
       if (error) throw error;
@@ -358,7 +359,7 @@ function AuthPage() {
                 </form>
               )}
 
-              {settings.show_google && mode !== "forgot" && (
+              {(settings.show_google || settings.show_discord) && mode !== "forgot" && (
                 <>
                   <div className="my-6 flex items-center gap-3">
                     <div className="h-px flex-1 bg-border" />
@@ -368,8 +369,10 @@ function AuthPage() {
                     <div className="h-px flex-1 bg-border" />
                   </div>
 
+                  <div className="grid gap-2.5">
+                  {settings.show_google && (
                   <button
-                    onClick={onGoogle}
+                    onClick={() => onGoogle("google")}
                     disabled={busy}
                     className="btn w-full rounded-xl py-3 text-sm font-semibold disabled:opacity-50"
                   >
@@ -381,6 +384,20 @@ function AuthPage() {
                     </svg>
                     {t("auth.google")}
                   </button>
+                  )}
+                  {settings.show_discord && (
+                    <button
+                      onClick={() => onOAuth("discord")}
+                      disabled={busy}
+                      className="btn w-full rounded-xl py-3 text-sm font-semibold text-white disabled:opacity-50 !border-[#5865F2]/60 !bg-[#5865F2] hover:!bg-[#4752c4]"
+                    >
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                        <path d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.2.5a18 18 0 0 1 4.4 1.4 15.4 15.4 0 0 0-15.2 0A18 18 0 0 1 8.8 3.5L8.6 3a19.6 19.6 0 0 0-4.9 1.4C.6 9-.3 13.5.1 18a19.8 19.8 0 0 0 6 3l1.3-2a12.8 12.8 0 0 1-2-1l.5-.4a14 14 0 0 0 12.2 0l.5.4a12.8 12.8 0 0 1-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.6ZM8.5 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z" />
+                      </svg>
+                      Continuar com Discord
+                    </button>
+                  )}
+                  </div>
                 </>
               )}
             </div>

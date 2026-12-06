@@ -215,7 +215,7 @@ function AppLayout() {
               <Avatar url={profile?.avatar_url} nome={profile?.nome ?? "?"} className="h-9 w-9 rounded-full" textClass="text-[10px]" />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold text-foreground">{profile?.nome ?? t("nav.profile")}</span>
-                <span className="flex gap-1"><RoleBadge role={topRole(user?.id)} />{rolesOf(user?.id).slice(0, 1).map((r) => <CustomRoleBadge key={r.id} role={r} />)}</span>
+                <span className="mt-0.5 flex items-center gap-1"><RoleBadge role={topRole(user?.id)} compact />{rolesOf(user?.id).slice(0, 4).map((r) => <CustomRoleBadge key={r.id} role={r} compact />)}</span>
               </span>
             </Link>
             <button onClick={clearMine} className="icon-btn" title={t("nav.clear")} aria-label={t("nav.clear")}>

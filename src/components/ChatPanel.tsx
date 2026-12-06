@@ -440,9 +440,9 @@ export function ChatPanel() {
               >
                 {p?.nome ?? "Jogador"}
               </button>
-              <RoleBadge role={topRole(userId)} />
+              <RoleBadge role={topRole(userId)} compact />
               {rolesOf(userId).map((cr) => (
-                <CustomRoleBadge key={cr.id} role={cr} />
+                <CustomRoleBadge key={cr.id} role={cr} compact />
               ))}
               <span className="text-[10px] text-muted-foreground">{time}</span>
             </div>
@@ -596,9 +596,9 @@ export function ChatPanel() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="truncate font-display text-base gold-text">{vp.nome}</span>
-                    <RoleBadge role={topRole(vp.id)} />
+                    <RoleBadge role={topRole(vp.id)} compact />
                     {rolesOf(vp.id).map((cr) => (
-                      <CustomRoleBadge key={cr.id} role={cr} />
+                      <CustomRoleBadge key={cr.id} role={cr} compact />
                     ))}
                   </div>
                   {vp.classe && <div className="text-xs text-muted-foreground">{vp.classe}</div>}
@@ -665,9 +665,9 @@ export function ChatPanel() {
                       >
                         <span className="flex items-center gap-1.5 text-sm font-semibold">
                           <span className="truncate">{p.nome}</span>
-                          <RoleBadge role={topRole(p.id)} />
+                          <RoleBadge role={topRole(p.id)} compact />
                           {rolesOf(p.id).map((cr) => (
-                            <CustomRoleBadge key={cr.id} role={cr} />
+                            <CustomRoleBadge key={cr.id} role={cr} compact />
                           ))}
                           {p.id === user?.id && (
                             <span className="text-[10px] text-muted-foreground">(você)</span>

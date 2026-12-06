@@ -84,6 +84,7 @@ export function AppearanceEditor() {
         login_title: form.login_title?.trim() || null,
         login_subtitle: form.login_subtitle?.trim() || null,
         show_google: form.show_google,
+        show_discord: form.show_discord,
         show_invocations: form.show_invocations,
         default_lang: form.default_lang,
         accent_hue: Number(form.accent_hue) || DEFAULT_SETTINGS.accent_hue,
@@ -469,6 +470,7 @@ export function AppearanceEditor() {
           {(
             [
                ["show_google", "Login com Google"],
+               ["show_discord", "Login com Discord"],
                ["show_invocations", "Invocação e reações"],
                ["show_chat", "Chat flutuante"],
                ["show_nft", "Página NFT Mir4"],
