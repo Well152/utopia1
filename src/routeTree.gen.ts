@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
@@ -24,6 +25,11 @@ import { Route as AppInvocacaoRouteImport } from './routes/_app/invocacao'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as ApiPublicImgRouteImport } from './routes/api/public/img'
 
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -98,6 +104,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/admin': typeof AppAdminRoute
   '/invocacao': typeof AppInvocacaoRoute
   '/nft': typeof AppNftRoute
@@ -113,6 +120,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/admin': typeof AppAdminRoute
   '/invocacao': typeof AppInvocacaoRoute
   '/nft': typeof AppNftRoute
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/_app/admin': typeof AppAdminRoute
   '/_app/invocacao': typeof AppInvocacaoRoute
   '/_app/nft': typeof AppNftRoute
@@ -147,6 +156,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/privacidade'
     | '/admin'
     | '/invocacao'
     | '/nft'
@@ -162,6 +172,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/privacidade'
     | '/admin'
     | '/invocacao'
     | '/nft'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/auth'
     | '/reset-password'
+    | '/privacidade'
     | '/_app/admin'
     | '/_app/invocacao'
     | '/_app/nft'
@@ -195,11 +207,19 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
   ApiPublicImgRoute: typeof ApiPublicImgRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -332,6 +352,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
   ApiPublicImgRoute: ApiPublicImgRoute,
 }
 export const routeTree = rootRouteImport

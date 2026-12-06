@@ -404,6 +404,10 @@ function AuthPage() {
 
             <p className="mt-5 text-center text-xs text-muted-foreground/80">
               {settings.footer_text || `© ${new Date().getFullYear()} ${settings.site_name}`}
+              {" · "}
+              <a href="/privacidade" className="underline-offset-2 hover:text-primary hover:underline">
+                Privacidade e termos
+              </a>
             </p>
           </section>
         </div>
