@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Backpack, Coins, FlaskConical, Map as MapIcon, Pause, Play, Store, Swords, X, Sparkles, Trophy, Users } from "lucide-react";
 import type { LissPose } from "@/components/LissCharacter";
@@ -128,20 +129,24 @@ function AdventureInner({ className }: { className: string }) {
 
   // ganhos offline + salvar
   useEffect(() => {
-    const off = store.offline();
-    if (off) {
-      setTimeout(
-        () =>
-          toast.success(`Enquanto você esteve fora (${off.mins} min), o grupo derrotou ${fmt(off.kills)} monstros`, {
-            description: `+${fmt(off.gold)} de ouro · +${fmt(off.xp)} XP${off.up ? ` · subiu ${off.up} nível(is)` : ""}${off.items ? ` · ${off.items} item(ns) na mochila` : ""}`,
-          }),
-        1200,
-      );
-    }
+    let alive = true;
+    store.ready.then(() => {
+      if (!alive) return;
+      const off = store.offline();
+      if (off)
+        setTimeout(
+          () =>
+            toast.success(`Enquanto você esteve fora (${off.mins} min), o grupo derrotou ${fmt(off.kills)} monstros`, {
+              description: `+${fmt(off.gold)} de ouro · +${fmt(off.xp)} XP${off.up ? ` · subiu ${off.up} nível(is)` : ""}${off.items ? ` · ${off.items} item(ns) na mochila` : ""}`,
+            }),
+          1200,
+        );
+    });
     const save = () => store.persist();
     window.addEventListener("beforeunload", save);
     const iv = setInterval(save, 15000);
     return () => {
+      alive = false;
       save();
       window.removeEventListener("beforeunload", save);
       clearInterval(iv);
@@ -548,6 +553,9 @@ function AdventureInner({ className }: { className: string }) {
             <Backpack className="h-3.5 w-3.5" />
             {chests > 0 && <span className="adv-dot">{chests}</span>}
           </button>
+          <Link to="/arena" className="adv-btn" title="Arena: batalhe contra o grupo de outros membros">
+            <Swords className="h-3.5 w-3.5" />
+          </Link>
           <button className="adv-btn" onClick={() => setPanel("shop")} title="Loja">
             <Store className="h-3.5 w-3.5" />
           </button>

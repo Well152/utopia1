@@ -4,6 +4,7 @@
  * O progresso fica salvo no navegador (por conta) e continua rendendo offline.
  */
 import { useSyncExternalStore } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 /* ------------------------------------------------------------------ */
 /* Heróis                                                              */
@@ -449,11 +450,15 @@ function fresh(): Save {
     cos: { owned: [], eq: { liss: {}, kael: {}, nyra: {}, tora: {} } },
     rec: { dmg: { liss: 0, kael: 0, nyra: 0, tora: 0 }, best: { liss: 0, kael: 0, nyra: 0, tora: 0 }, wipes: 0, mapBosses: 0, time: 0, elites: 0 },
     inv: [], potions: 3, autoPot: true, auto: true,
-    chests: { c: 1, r: 0, e: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: Date.now(),
+    chests: { c: 1, r: 0, e: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
   };
 }
 
 /** converte o save antigo (só a Liss) para o novo */
+export function normalizeSave(raw: Record<string, unknown>): Save {
+  return migrate(raw);
+}
+
 function migrate(raw: Record<string, unknown>): Save {
   const f = fresh();
   if (raw.v === 2) {
@@ -608,8 +613,14 @@ export class AdvStore {
   private ls = new Set<() => void>();
   private key: string;
   private saveT: number | null = null;
+  private user: string;
+  private cloudOk = false;
+  private lastPush = 0;
+  private pushT: number | null = null;
+  ready: Promise<void>;
 
   constructor(user: string) {
+    this.user = user;
     this.key = `liss-adventure:${user}`;
     let s: Save | null = null;
     try {
@@ -619,6 +630,49 @@ export class AdvStore {
       /* sem storage */
     }
     this.s = s ?? fresh();
+    this.ready = this.pullCloud();
+  }
+
+  /* ---------- nuvem (cada membro tem o próprio save, em qualquer aparelho) ---------- */
+  private async pullCloud() {
+    if (this.user === "anon") return;
+    try {
+      const { data, error } = await supabase.from("adventure_saves" as never).select("data").eq("user_id", this.user).maybeSingle();
+      if (error) throw error;
+      const remote = (data as { data?: Record<string, unknown> } | null)?.data;
+      if (remote) {
+        const r = migrate(remote);
+        const localFresh = this.s.total === 0 && this.s.lvl === 1;
+        if (localFresh || (r.lastSeen || 0) > (this.s.lastSeen || 0)) {
+          this.s = r;
+          this.persistLocal();
+          this.emit(false);
+        }
+      }
+      this.cloudOk = true;
+      this.pushCloud(true);
+    } catch {
+      /* sem conexão: segue só no navegador */
+    }
+  }
+  pushCloud(force = false) {
+    if (!this.cloudOk || this.user === "anon") return;
+    const wait = 20000 - (Date.now() - this.lastPush);
+    if (!force && wait > 0) {
+      if (this.pushT == null) this.pushT = window.setTimeout(() => { this.pushT = null; this.pushCloud(true); }, wait);
+      return;
+    }
+    this.lastPush = Date.now();
+    const s = this.s;
+    s.lastSeen = Date.now();
+    void supabase.from("adventure_saves" as never).upsert({ user_id: this.user, data: s, power: this.power, best: s.best, lvl: s.lvl } as never);
+  }
+  private persistLocal() {
+    try {
+      localStorage.setItem(this.key, JSON.stringify(this.s));
+    } catch {
+      /* cheio */
+    }
   }
 
   subscribe = (fn: () => void) => {
@@ -638,12 +692,9 @@ export class AdvStore {
     }
   }
   persist() {
-    try {
-      this.s.lastSeen = Date.now();
-      localStorage.setItem(this.key, JSON.stringify(this.s));
-    } catch {
-      /* cheio */
-    }
+    this.s.lastSeen = Date.now();
+    this.persistLocal();
+    this.pushCloud();
   }
 
   stats(h: HeroId) {

@@ -2,7 +2,7 @@ import { Outlet, createFileRoute, useNavigate, Link, useRouterState } from "@tan
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2, Eraser, LogOut, LayoutDashboard, Trophy, Users, BarChart3, Sparkles, Search, Gem, ShieldCheck, BellRing, BellOff } from "lucide-react";
+import { Loader2, Eraser, LogOut, LayoutDashboard, Trophy, Users, BarChart3, Sparkles, Search, Gem, ShieldCheck, BellRing, BellOff, Swords } from "lucide-react";
 import { useBosses } from "@/hooks/use-bosses";
 import { useRegion } from "@/hooks/use-region";
 import { useSpawnAlerts } from "@/hooks/use-spawn-alerts";
@@ -108,6 +108,7 @@ function AppLayout() {
       items: [
         { to: "/painel", label: "Painel de bosses", short: "Painel", icon: LayoutDashboard },
         { to: "/ranking", label: "Ranking", short: "Ranking", icon: Trophy },
+        { to: "/arena", label: "Arena", short: "Arena", icon: Swords },
         { to: "/membros", label: "Membros", short: "Membros", icon: Users },
         { to: "/estatisticas", label: "Estatísticas", short: "Stats", icon: BarChart3 },
       ],
