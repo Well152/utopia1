@@ -124,6 +124,11 @@ export function LissProvider({ value, children }: { value: BrainProps; children:
   return <LissCtx.Provider value={value}>{children}</LissCtx.Provider>;
 }
 
+/** Dados da guilda para outros palcos (ex.: modo aventura). */
+export function useLissCtx() {
+  return useContext(LissCtx);
+}
+
 /** Faz a Liss comemorar (pulo + corações). */
 export function lissCheer() {
   window.dispatchEvent(new CustomEvent("liss-cheer"));

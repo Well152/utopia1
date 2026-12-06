@@ -12,7 +12,8 @@ import { useCustomRoles } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import { useI18n } from "@/lib/i18n";
 import { ThemedIcon } from "@/components/ThemedIcon";
-import { lissSay as utaSay, lissCheer, LissStage } from "@/components/MascotAssistant";
+import { lissSay as utaSay, lissCheer } from "@/components/MascotAssistant";
+import { LissAdventure } from "@/components/LissAdventure";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 
 import {
@@ -328,7 +329,7 @@ function PainelPage() {
             </p>
           )}
         </div>
-        <LissStage className="lg:col-span-2 -mx-6 -mb-6 sm:-mx-7 sm:-mb-7" />
+        <LissAdventure className="lg:col-span-2 -mx-6 -mb-6 sm:-mx-7 sm:-mb-7" />
       </section>
 
       {/* ---------- Métricas ---------- */}

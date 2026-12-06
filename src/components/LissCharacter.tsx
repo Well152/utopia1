@@ -1,7 +1,7 @@
 /** Liss — personagem original desenhada em SVG (cada parte do corpo anima separada). */
-export type LissPose = "idle" | "walk" | "run" | "wave" | "dance" | "sit" | "sleep" | "happy" | "point" | "look" | "stretch";
+export type LissPose = "idle" | "walk" | "run" | "wave" | "dance" | "sit" | "sleep" | "happy" | "point" | "look" | "stretch" | "attack" | "attack2" | "hurt" | "dead" | "cast";
 
-export function LissCharacter({ pose, talking, blush }: { pose: LissPose; talking: boolean; blush?: boolean }) {
+export function LissCharacter({ pose, talking, blush, weapon }: { pose: LissPose; talking: boolean; blush?: boolean; weapon?: string | null }) {
   return (
     <svg viewBox="0 0 100 150" className={`liss pose-${pose} ${talking ? "is-talking" : ""} ${blush ? "is-blush" : ""}`} aria-hidden>
       <defs>
@@ -74,6 +74,14 @@ export function LissCharacter({ pose, talking, blush }: { pose: LissPose; talkin
           <path d="M66 76 Q75 86 72 96" stroke="#2c2731" strokeWidth="8" strokeLinecap="round" fill="none" />
           <path d="M66 76 Q75 86 72 96" stroke="#120f14" strokeWidth="8.8" strokeLinecap="round" fill="none" opacity=".25" />
           <circle cx="72" cy="98" r="3.6" fill="#ffe3d6" stroke="#d9a593" strokeWidth=".6" />
+          {weapon && (
+            <g className="l-weapon" transform="translate(72 98) rotate(-35)">
+              <rect x="-1.6" y="-1" width="3.2" height="8" rx="1" fill="#5a3a2a" />
+              <rect x="-6" y="-3" width="12" height="2.6" rx="1.2" fill="#e8c26b" stroke="#8a6a2a" strokeWidth=".5" />
+              <path d="M-2.6 -3 L-2.6 -30 L0 -36 L2.6 -30 L2.6 -3 Z" fill="#eef2f7" stroke={weapon} strokeWidth="1.4" />
+              <path d="M0 -6 L0 -31" stroke={weapon} strokeWidth="1" opacity=".8" />
+            </g>
+          )}
         </g>
 
         {/* ---------- cabeça ---------- */}
