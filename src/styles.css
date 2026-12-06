@@ -1852,3 +1852,5 @@ button.mhud-cur:active { transform: scale(.95); }
 .mfeed-row { display: flex; align-items: center; gap: .6rem; padding: .5rem .65rem; border-radius: .75rem;
   background: linear-gradient(90deg, color-mix(in oklab, var(--rc) 12%, transparent), transparent 55%); border: 1px solid color-mix(in oklab, var(--rc) 25%, transparent); }
 .mfeed-gem { color: var(--rc); font-size: 1rem; text-shadow: 0 0 10px var(--rc); }
+.mfeed { background: linear-gradient(90deg, rgb(14 10 4 / .55), rgb(22 16 6 / .95) 14%, rgb(22 16 6 / .95) 86%, rgb(14 10 4 / .55)); }
+.mfeed-text { color: #fff; font-size: .76rem; }
