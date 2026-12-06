@@ -1173,7 +1173,7 @@ function TickerLine({ row }: { row: FeedRow }) {
     <div className={`mfeed ${row.rarity >= 5 ? "is-epic" : ""}`} style={{ ["--rc" as string]: color }}>
       <span className="mfeed-tag">📢</span>
       <div className="mfeed-track">
-        <span className="mfeed-text" onAnimationEnd={shiftFeedQueue}>
+        <span className="mfeed-text">
           <b className="text-white">{row.nome ?? "Membro"}</b> obteve {row.kind === "pet" ? "o pet " : ""}
           <b style={{ color }}>[{row.name}]</b> <span style={{ color }}>({rar?.name})</span> {SOURCE_LABEL[row.source]}!
         </span>
