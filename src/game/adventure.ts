@@ -665,6 +665,30 @@ function migrate(raw: Record<string, unknown>): Save {
   return s;
 }
 
+/* ------------------------------------------------------------------ */
+/* Bônus de conjunto (estilo MIR4): raridade mínima dos 7 itens e soma dos aprimoramentos */
+/* ------------------------------------------------------------------ */
+export const RARITY_SET = [
+  { r: 2, pct: 3 }, { r: 3, pct: 6 }, { r: 4, pct: 10 }, { r: 5, pct: 15 }, { r: 6, pct: 22 }, { r: 7, pct: 30 },
+];
+export const PLUS_SET = [
+  { plus: 14, pct: 2 }, { plus: 35, pct: 5 }, { plus: 56, pct: 9 }, { plus: 84, pct: 14 }, { plus: 105, pct: 20 },
+];
+export function setInfo(s: Save, h: HeroId) {
+  const eq = s.heroes[h]?.eq ?? {};
+  const items = SLOTS.map((x) => eq[x.id]).filter(Boolean) as Item[];
+  const full = items.length === SLOTS.length;
+  const minR = full ? Math.min(...items.map((x) => x.r)) : -1;
+  const plusTotal = items.reduce((a, x) => a + x.plus, 0);
+  const rSet = [...RARITY_SET].reverse().find((x) => minR >= x.r) ?? null;
+  const rNext = RARITY_SET.find((x) => x.r > minR) ?? null;
+  const pSet = [...PLUS_SET].reverse().find((x) => plusTotal >= x.plus) ?? null;
+  const pNext = PLUS_SET.find((x) => x.plus > plusTotal) ?? null;
+  // quantos itens já têm a raridade do próximo nível de conjunto
+  const rNextHave = rNext ? items.filter((x) => x.r >= rNext.r).length : SLOTS.length;
+  return { full, minR, plusTotal, rSet, rNext, rNextHave, pSet, pNext, pct: (rSet?.pct ?? 0) + (pSet?.pct ?? 0) };
+}
+
 export function heroStats(s: Save, h: HeroId) {
   const b = HEROES[h].base;
   const t = treeMods(s, h);
@@ -677,9 +701,10 @@ export function heroStats(s: Save, h: HeroId) {
   const U = upMods(s);
   const P = petMods(s);
   U.atk += P.atk; U.hp += P.hp; U.def += P.def; U.crit += P.crit;
-  atk *= (1 + t.atkPct / 100) * (1 + U.atk / 100);
-  hp *= (1 + t.hpPct / 100) * (1 + U.hp / 100);
-  def *= (1 + t.defPct / 100) * (1 + U.def / 100);
+  const SB = setInfo(s, h).pct;
+  atk *= (1 + t.atkPct / 100) * (1 + U.atk / 100) * (1 + SB / 100);
+  hp *= (1 + t.hpPct / 100) * (1 + U.hp / 100) * (1 + SB / 100);
+  def *= (1 + t.defPct / 100) * (1 + U.def / 100) * (1 + SB / 100);
   crit += t.crit + U.crit;
   spd += t.aspdPct + U.spd;
   const aspd = Math.min(4, b.aspd * (1 + spd / 100));
@@ -1396,6 +1421,35 @@ export class AdvStore {
     }
     this.emit();
     return n;
+  }
+  /** melhor item da mochila para este herói neste espaço (ou null se o equipado já é melhor) */
+  bestFor(h: HeroId, slot: Slot) {
+    const best = this.s.inv.filter((x) => x.slot === slot && this.canUse(h, x)).sort((a, b) => itemScore(b) - itemScore(a))[0];
+    const cur = this.s.heroes[h].eq[slot];
+    return best && (!cur || itemScore(best) > itemScore(cur)) ? best : null;
+  }
+  /** equipa o melhor da mochila só neste herói */
+  autoEquipHero(h: HeroId) {
+    let n = 0;
+    for (const { id } of SLOTS) {
+      const b = this.bestFor(h, id);
+      if (b && this.equip(h, b.id)) n++;
+    }
+    this.emit();
+    return n;
+  }
+  /** tenta aprimorar várias vezes seguidas até subir 1 nível (ou acabar o ouro / tentativas) */
+  enhanceUntil(h: HeroId, slot: Slot, tries = 10) {
+    let n = 0, spent = 0;
+    while (n < tries) {
+      const it = this.s.heroes[h].eq[slot];
+      if (!it || it.plus >= MAX_PLUS) break;
+      const c = enhanceCost(it);
+      if (this.s.gold < c) break;
+      n++; spent += c;
+      if (this.enhance(h, slot) === "ok") return { ok: true, n, spent };
+    }
+    return { ok: false, n, spent };
   }
   enhance(h: HeroId, slot: Slot) {
     const s = this.s;

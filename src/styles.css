@@ -1768,3 +1768,52 @@ button.mhud-cur:active { transform: scale(.95); }
   .mhud-bar .mhud-menu { width: 100%; justify-content: space-between; }
   .mhud-bar .mhud-btn { width: auto; flex: 1; font-size: 0; height: 2.6rem; }
 }
+
+/* ===================== Ficha do herói estilo MIR4 ===================== */
+.mir-sheet { display: grid; gap: 1rem; }
+@media (min-width: 900px) { .mir-sheet { grid-template-columns: minmax(300px, 360px) 1fr; align-items: start; } }
+.mir-char { position: relative; display: flex; flex-direction: column; gap: .7rem; padding: .9rem; border-radius: 1rem; overflow: hidden;
+  background:
+    radial-gradient(120% 70% at 50% 35%, color-mix(in oklab, var(--hc) 18%, transparent), transparent 65%),
+    linear-gradient(180deg, #15171f, #0c0d13);
+  border: 1px solid rgb(217 181 90 / .35); box-shadow: inset 0 1px 0 rgb(255 255 255 / .05), 0 20px 40px -30px #000; }
+.mir-char::before { content: ""; position: absolute; inset: 6px; border-radius: .75rem; pointer-events: none; border: 1px solid rgb(217 181 90 / .12); }
+.mir-char-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+.mir-name { font-family: var(--font-display); font-size: 1.1rem; font-weight: 800; line-height: 1.1; }
+.mir-cls { font-size: 11px; color: var(--color-muted-foreground); }
+.mir-cp { text-align: right; line-height: 1; }
+.mir-cp small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgb(243 217 140 / .7); }
+.mir-cp b { font-family: var(--font-display); font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #fff4cf, #e2b44f 70%, #a87b22); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 6px rgb(226 180 79 / .35)); }
+.mir-doll { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .4rem; }
+.mir-col { display: flex; flex-direction: column; gap: .45rem; }
+.mir-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.mir-slot-lbl { font-size: 9px; color: var(--color-muted-foreground); }
+.mir-better { position: absolute; top: -4px; left: -4px; z-index: 2; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 999px;
+  color: #052e16; background: #4ade80; box-shadow: 0 0 0 2px #0c0d13, 0 0 8px #4ade80; animation: mir-pulse 1.6s ease-in-out infinite; }
+@keyframes mir-pulse { 50% { transform: translateY(-2px); } }
+.mir-fig { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 190px; }
+.mir-fig-in { position: relative; width: 120px; height: 172px; margin-bottom: 18px; }
+.mir-fig-in > * { width: 100%; height: 100%; }
+.mir-aura { position: absolute; left: 50%; bottom: 26px; width: 120px; height: 26px; transform: translateX(-50%); border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--hc) 55%, transparent), transparent); filter: blur(2px); }
+.mir-sets { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); display: flex; gap: .25rem; white-space: nowrap; }
+.mir-set { padding: .1rem .45rem; border-radius: 999px; font-size: 9.5px; font-weight: 700; color: var(--color-muted-foreground); background: rgb(255 255 255 / .05); border: 1px solid rgb(255 255 255 / .08); }
+.mir-set.on { color: var(--rc); border-color: color-mix(in oklab, var(--rc) 50%, transparent); background: color-mix(in oklab, var(--rc) 12%, transparent); }
+.mir-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: .3rem; }
+.mir-stats > span { display: flex; align-items: center; gap: .35rem; padding: .35rem .55rem; border-radius: .55rem; font-size: 11px; color: var(--color-muted-foreground);
+  background: rgb(255 255 255 / .03); border: 1px solid rgb(255 255 255 / .06); }
+.mir-stats b { margin-left: auto; color: var(--color-foreground); font-variant-numeric: tabular-nums; }
+.mir-stats > span.text-\[\#ff8a3d\] b { color: #ff8a3d; }
+.mir-sec { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgb(243 217 140 / .75); }
+.mir-attr { border-radius: .8rem; overflow: hidden; border: 1px solid rgb(255 255 255 / .07); }
+.mir-attr > div { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem .75rem; font-size: 12px; }
+.mir-attr > div:nth-child(odd) { background: rgb(255 255 255 / .025); }
+.mir-attr > div span { color: var(--color-muted-foreground); }
+.mir-attr > div b { font-variant-numeric: tabular-nums; }
+.mir-attr > div.is-cp { background: linear-gradient(90deg, rgb(217 181 90 / .16), transparent); }
+.mir-attr > div.is-cp b { color: #f3d98c; font-size: 14px; }
+.mir-setcard { padding: .75rem; border-radius: .8rem; font-size: 12px; background: rgb(255 255 255 / .025); border: 1px solid rgb(217 181 90 / .2); }
+.mir-tier { display: flex; justify-content: space-between; padding: .25rem .5rem; border-radius: .45rem; font-size: 11px; color: var(--color-muted-foreground); background: rgb(255 255 255 / .02); }
+.mir-tier.on { color: var(--rc); background: color-mix(in oklab, var(--rc) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--rc) 35%, transparent); }

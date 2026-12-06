@@ -3,12 +3,12 @@ import { toast } from "sonner";
 import {
   Coins, FlaskConical, Hammer, Lock, RefreshCw, Shield, Sparkles, Swords, Heart, Zap, Crosshair, Wand2, Trash2, MapPin, Check,
   Flame, Timer, Skull, Crown, Star, RotateCcw, Shirt, X, ChevronLeft, ChevronRight, Unlock, Gift, Box, LockOpen,
-  Users, PawPrint, Backpack, Store, ScrollText, Trophy, Map as MapIcon, UserRound,
+  Users, PawPrint, Backpack, Store, ScrollText, Trophy, Map as MapIcon, UserRound, ArrowUp, Wand, BarChart3,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   BAG_SIZE, CHESTS, COSMETICS, DAILY, ACHIEVEMENTS, PETS, PET_RARITIES, PET_MAX_STARS, PITY_LEGEND, petById, petPower, summonCost, type PetDef, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, cubeCost, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
-  chestOdds, chestPrice, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
+  chestOdds, chestPrice, setInfo, RARITY_SET, PLUS_SET, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
 import { SLOT_ICON } from "@/game/sprites";
@@ -394,11 +394,8 @@ function HeroPicker({ store, hero, onPick }: { store: AdvStore; hero: HeroId; on
 function HeroesTab({ store }: { store: AdvStore }) {
   const s = store.s;
   const [hero, setHero] = useState<HeroId>(store.lineup[0] ?? "liss");
-  const [sub, setSub] = useState<"equip" | "tree" | "look">("equip");
-  const def = HEROES[hero];
-  const owned = s.heroes[hero].owned;
-  const st = store.stats(hero);
-  const lk = lookOf(s, hero);
+  const [sub, setSub] = useState<"equip" | "attr" | "tree" | "look">("equip");
+  const [sel, setSel] = useState<Slot>("weapon");
   const pts = pointsLeft(s);
 
   return (
@@ -422,62 +419,20 @@ function HeroesTab({ store }: { store: AdvStore }) {
       </div>
       <HeroPicker store={store} hero={hero} onPick={setHero} />
 
-      <div className="grid gap-4 md:grid-cols-[210px_1fr]">
-        <div className="adv-doll" style={{ ["--hc" as string]: def.color }}>
-          <div className="text-center">
-            <p className="text-sm font-bold" style={{ color: def.color }}>{def.name}</p>
-            <p className="text-[11px] text-muted-foreground">{def.cls} · {def.role}</p>
-          </div>
-          <div className={`adv-doll-fig ${owned ? "" : "grayscale opacity-50"}`}>
-            <HeroSprite id={hero} pose="idle" weapon={lk.weapon} wr={lk.wr} look={lk.look} />
-          </div>
-          {owned ? (
-            <div className="grid w-full grid-cols-2 gap-1 text-[11px]">
-              <span className="adv-mini"><Swords className="h-3 w-3" /> {fmt(st.atk)}</span>
-              <span className="adv-mini"><Heart className="h-3 w-3" /> {fmt(st.hp)}</span>
-              <span className="adv-mini"><Shield className="h-3 w-3" /> {fmt(st.def)}</span>
-              <span className="adv-mini"><Crosshair className="h-3 w-3" /> {st.crit.toFixed(0)}%</span>
-              <span className="adv-mini"><Zap className="h-3 w-3" /> {st.aspd.toFixed(2)}/s</span>
-              <span className="adv-mini text-[#ff8a3d]"><Flame className="h-3 w-3" /> {fmt(st.dps)} DPS</span>
-              <button
-                className={`col-span-2 ${s.party.includes(hero) ? btnS : btnP} justify-center`}
-                onClick={() => {
-                  const inP = s.party.includes(hero);
-                  if (!store.toggleParty(hero)) toast.error(inP ? "O grupo precisa de pelo menos 1 herói" : "Grupo cheio (4 heróis). Tire alguém primeiro.");
-                }}
-              >
-                {s.party.includes(hero) ? `Tirar do grupo (${s.party.length}/4)` : `Colocar no grupo (${s.party.length}/4)`}
-              </button>
-            </div>
-          ) : (
-            <div className="w-full space-y-2 text-xs">
-              <p className="text-center text-muted-foreground"><Lock className="mr-1 inline h-3 w-3" /> Herói bloqueado. Requisitos:</p>
-              <Req label="Poder do grupo" icon="⚡" have={store.power} need={def.req.power} />
-              <Req label="Moedas" icon="🪙" have={s.gold} need={def.req.gold} />
-              <button
-                className={`${btnP} w-full justify-center`}
-                disabled={!store.canRecruit(hero)}
-                onClick={() => {
-                  const r = store.recruit(hero);
-                  if (r === "ok") toast.success(`${def.name} foi liberado e entrou para o grupo! 🎉`);
-                  else toast.error(r === "power" ? "Poder do grupo insuficiente: melhore os equipamentos e a árvore" : "Moedas insuficientes");
-                }}
-              >
-                <Unlock className="h-3.5 w-3.5" /> Liberar por {fmt(def.req.gold)} moedas
-              </button>
-            </div>
-          )}
-        </div>
+      <div className="mir-sheet">
+        <CharSheet store={store} hero={hero} sel={sel} onSel={(x) => { setSel(x); setSub("equip"); }} />
 
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <div className="adv-seg">
             <button className={sub === "equip" ? "on" : ""} onClick={() => setSub("equip")}>Equipamento</button>
+            <button className={sub === "attr" ? "on" : ""} onClick={() => setSub("attr")}>Atributos</button>
             <button className={sub === "tree" ? "on" : ""} onClick={() => setSub("tree")}>
               Árvore {pts > 0 && <span className="adv-dot-inline">{pts}</span>}
             </button>
             <button className={sub === "look" ? "on" : ""} onClick={() => setSub("look")}>Visual</button>
           </div>
-          {sub === "equip" && <EquipPane store={store} hero={hero} />}
+          {sub === "equip" && <EquipPane store={store} hero={hero} sel={sel} />}
+          {sub === "attr" && <AttrPane store={store} hero={hero} />}
           {sub === "tree" && <TreePane store={store} hero={hero} />}
           {sub === "look" && <LookPane store={store} hero={hero} />}
         </div>
@@ -486,30 +441,174 @@ function HeroesTab({ store }: { store: AdvStore }) {
   );
 }
 
-function EquipPane({ store, hero }: { store: AdvStore; hero: HeroId }) {
+/** Ficha do personagem estilo MIR4: equipamentos ao redor do boneco, Poder de Combate em destaque */
+function CharSheet({ store, hero, sel, onSel }: { store: AdvStore; hero: HeroId; sel: Slot; onSel: (s: Slot) => void }) {
   const s = store.s;
-  const [sel, setSel] = useState<Slot>("weapon");
+  const def = HEROES[hero];
+  const owned = s.heroes[hero].owned;
+  const st = store.stats(hero);
+  const lk = lookOf(s, hero);
+  const set = setInfo(s, hero);
+  const left = SLOTS.slice(0, 4), right = SLOTS.slice(4);
+  const upgradable = owned ? SLOTS.filter((x) => store.bestFor(hero, x.id)).length : 0;
+  const slot = (x: (typeof SLOTS)[number]) => {
+    const better = owned && !!store.bestFor(hero, x.id);
+    return (
+      <div key={x.id} className="mir-slot">
+        <ItemTile it={s.heroes[hero].eq[x.id]} empty={x.id} active={owned && sel === x.id} onClick={() => owned && onSel(x.id)} />
+        {better && <span className="mir-better" title="Tem item melhor na mochila"><ArrowUp className="h-2.5 w-2.5" /></span>}
+        <span className="mir-slot-lbl">{x.label}</span>
+      </div>
+    );
+  };
+  return (
+    <div className="mir-char" style={{ ["--hc" as string]: def.color }}>
+      <div className="mir-char-head">
+        <div className="min-w-0">
+          <p className="mir-name" style={{ color: def.color }}>{def.name}</p>
+          <p className="mir-cls">{def.cls} · {def.role} · Nv {s.lvl}</p>
+        </div>
+        {owned && (
+          <div className="mir-cp" title="Poder de Combate deste herói">
+            <small>Poder de Combate</small>
+            <b>{st.power.toLocaleString("pt-BR")}</b>
+          </div>
+        )}
+      </div>
+
+      <div className="mir-doll">
+        <div className="mir-col">{left.map(slot)}</div>
+        <div className={`mir-fig ${owned ? "" : "grayscale opacity-50"}`}>
+          <span className="mir-aura" />
+          <div className="mir-fig-in"><HeroSprite id={hero} pose="idle" weapon={lk.weapon} wr={lk.wr} look={lk.look} /></div>
+          {owned && (
+            <div className="mir-sets">
+              <span className={`mir-set ${set.rSet ? "on" : ""}`} style={set.rSet ? { ["--rc" as string]: RARITIES[set.rSet.r].color } : undefined} title="Conjunto de raridade: todos os 7 itens com a mesma raridade ou maior">
+                {set.rSet ? `${RARITIES[set.rSet.r].name} +${set.rSet.pct}%` : "Sem conjunto"}
+              </span>
+              <span className={`mir-set ${set.pSet ? "on" : ""}`} style={set.pSet ? { ["--rc" as string]: "#f3d98c" } : undefined} title="Soma dos aprimoramentos (+) dos 7 itens">
+                +{set.plusTotal}{set.pSet ? ` · +${set.pSet.pct}%` : ""}
+              </span>
+            </div>
+          )}
+        </div>
+        <div className="mir-col">{right.map(slot)}</div>
+      </div>
+
+      {owned ? (
+        <>
+          <div className="mir-stats">
+            <span><Swords className="h-3 w-3" /> Ataque <b>{fmt(st.atk)}</b></span>
+            <span><Heart className="h-3 w-3" /> Vida <b>{fmt(st.hp)}</b></span>
+            <span><Shield className="h-3 w-3" /> Defesa <b>{fmt(st.def)}</b></span>
+            <span><Crosshair className="h-3 w-3" /> Crítico <b>{st.crit.toFixed(0)}%</b></span>
+            <span><Zap className="h-3 w-3" /> Vel. <b>{st.aspd.toFixed(2)}/s</b></span>
+            <span className="text-[#ff8a3d]"><Flame className="h-3 w-3" /> DPS <b>{fmt(st.dps)}</b></span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              className={`${btnP} justify-center`}
+              disabled={!upgradable}
+              onClick={() => {
+                const before = st.power;
+                const n = store.autoEquipHero(hero);
+                const after = store.stats(hero).power;
+                sfx("item");
+                toast.success(`${n} ${n === 1 ? "item trocado" : "itens trocados"} · Poder ${fmt(before)} → ${fmt(after)}`);
+              }}
+              title="Equipa automaticamente o melhor da mochila neste herói"
+            >
+              <Wand className="h-3.5 w-3.5" /> Equipar melhor{upgradable ? ` (${upgradable})` : ""}
+            </button>
+            <button
+              className={`${s.party.includes(hero) ? btnS : btnP} justify-center`}
+              onClick={() => {
+                const inP = s.party.includes(hero);
+                if (!store.toggleParty(hero)) toast.error(inP ? "O grupo precisa de pelo menos 1 herói" : "Grupo cheio (4 heróis). Tire alguém primeiro.");
+              }}
+            >
+              {s.party.includes(hero) ? `Tirar do grupo` : `Pôr no grupo`} ({s.party.length}/4)
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="w-full space-y-2 text-xs">
+          <p className="text-center text-muted-foreground"><Lock className="mr-1 inline h-3 w-3" /> Herói bloqueado. Requisitos:</p>
+          <Req label="Poder do grupo" icon="⚡" have={store.power} need={def.req.power} />
+          <Req label="Moedas" icon="🪙" have={s.gold} need={def.req.gold} />
+          <button
+            className={`${btnP} w-full justify-center`}
+            disabled={!store.canRecruit(hero)}
+            onClick={() => {
+              const r = store.recruit(hero);
+              if (r === "ok") toast.success(`${def.name} foi liberado e entrou para o grupo! 🎉`);
+              else toast.error(r === "power" ? "Poder do grupo insuficiente: melhore os equipamentos e a árvore" : "Moedas insuficientes");
+            }}
+          >
+            <Unlock className="h-3.5 w-3.5" /> Liberar por {fmt(def.req.gold)} moedas
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EquipPane({ store, hero, sel }: { store: AdvStore; hero: HeroId; sel: Slot }) {
+  const s = store.s;
   const owned = s.heroes[hero].owned;
   const it = s.heroes[hero].eq[sel];
   const def = HEROES[hero];
+  const better = owned ? store.bestFor(hero, sel) : null;
+  const slotLabel = SLOTS.find((x) => x.id === sel)?.label;
   const enhance = () => {
     const r = store.enhance(hero, sel);
     if (r === "gold") toast.error("Ouro insuficiente");
-    else if (r === "ok") toast.success(`Sucesso! Agora está +${s.heroes[hero].eq[sel]?.plus}`);
+    else if (r === "ok") { sfx("level"); toast.success(`Sucesso! Agora está +${s.heroes[hero].eq[sel]?.plus}`); }
     else if (r === "fail") toast.error("O aprimoramento falhou… (o item não quebra)");
+  };
+  const enhanceAuto = () => {
+    const r = store.enhanceUntil(hero, sel, 10);
+    if (!r.n) return toast.error("Ouro insuficiente");
+    if (r.ok) { sfx("level"); toast.success(`Subiu para +${s.heroes[hero].eq[sel]?.plus} na ${r.n}ª tentativa (gastou ${fmt(r.spent)})`); }
+    else toast.error(`${r.n} tentativas sem sucesso (gastou ${fmt(r.spent)})`);
   };
   return (
     <div className="space-y-3">
+      {!owned && <p className="text-xs text-muted-foreground">Libere o herói para equipar itens.</p>}
       {owned && (
-        <div className="grid grid-cols-7 gap-1.5">
-          {SLOTS.map((x) => (
-            <div key={x.id} className="flex flex-col items-center gap-0.5">
-              <ItemTile it={s.heroes[hero].eq[x.id]} empty={x.id} active={sel === x.id} onClick={() => setSel(x.id)} />
-              <span className="text-[9.5px] text-muted-foreground">{x.label}</span>
-            </div>
-          ))}
-        </div>
+        <>
+          <p className="mir-sec">{slotLabel} equipado</p>
+          {it ? (
+            <ItemCard it={it}>
+              <button className={btnP} disabled={it.plus >= MAX_PLUS || s.gold < enhanceCost(it)} onClick={enhance}>
+                <Hammer className="h-3.5 w-3.5" />
+                {it.plus >= MAX_PLUS ? "Máximo" : `Aprimorar +${it.plus + 1} · ${fmt(enhanceCost(it))} · ${enhanceChance(it)}%`}
+              </button>
+              {it.plus < MAX_PLUS && (
+                <button className={btnS} disabled={s.gold < enhanceCost(it)} onClick={enhanceAuto} title="Tenta até 10 vezes seguidas e para quando conseguir">
+                  <RefreshCw className="h-3.5 w-3.5" /> Tentar até conseguir (×10)
+                </button>
+              )}
+              <button className={btnS} onClick={() => { if (!store.unequip(hero, sel)) toast.error("Mochila cheia"); }}>Tirar</button>
+            </ItemCard>
+          ) : (
+            <p className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+              Nada equipado em {slotLabel}. Pegue itens na Mochila, na Loja ou abrindo baús.
+            </p>
+          )}
+          {better && (
+            <>
+              <p className="mir-sec text-emerald-400"><ArrowUp className="mr-1 inline h-3 w-3" />Melhor na mochila</p>
+              <ItemCard it={better} cmp={it} cmpLabel={it ? "Verde = melhor que o equipado agora" : undefined}>
+                <button className={btnP} onClick={() => { store.equip(hero, better.id); sfx("item"); toast.success(`${better.name} equipado`); }}>
+                  <Check className="h-3.5 w-3.5" /> Equipar
+                </button>
+              </ItemCard>
+            </>
+          )}
+        </>
       )}
+      <p className="mir-sec">Habilidades</p>
       <div className="space-y-1.5">
         {def.skills.map((k) => (
           <div key={k.name} className="adv-skill" style={{ ["--hc" as string]: def.color }}>
@@ -521,20 +620,75 @@ function EquipPane({ store, hero }: { store: AdvStore; hero: HeroId }) {
           </div>
         ))}
       </div>
-      {owned &&
-        (it ? (
-          <ItemCard it={it}>
-            <button className={btnP} disabled={it.plus >= MAX_PLUS || s.gold < enhanceCost(it)} onClick={enhance}>
-              <Hammer className="h-3.5 w-3.5" />
-              {it.plus >= MAX_PLUS ? "Máximo" : `Aprimorar +${it.plus + 1} · ${fmt(enhanceCost(it))} · ${enhanceChance(it)}%`}
-            </button>
-            <button className={btnS} onClick={() => { if (!store.unequip(hero, sel)) toast.error("Mochila cheia"); }}>Tirar</button>
-          </ItemCard>
-        ) : (
-          <p className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-            Nada equipado em {SLOTS.find((x) => x.id === sel)?.label}. Pegue itens na Mochila ou na Loja.
-          </p>
+    </div>
+  );
+}
+
+/** Atributos detalhados + bônus de conjunto (estilo MIR4) */
+function AttrPane({ store, hero }: { store: AdvStore; hero: HeroId }) {
+  const s = store.s;
+  if (!s.heroes[hero].owned) return <p className="text-xs text-muted-foreground">Libere o herói para ver os atributos.</p>;
+  const st = store.stats(hero);
+  const set = setInfo(s, hero);
+  const U = upMods(s);
+  const t = st.mods;
+  const rows: [string, string][] = [
+    ["Poder de Combate", st.power.toLocaleString("pt-BR")],
+    ["Ataque", fmt(st.atk)], ["Vida", fmt(st.hp)], ["Defesa", fmt(st.def)],
+    ["Chance de crítico", `${st.crit.toFixed(1)}%`], ["Ataques por segundo", st.aspd.toFixed(2)],
+    ["Dano por segundo (DPS)", fmt(st.dps)], ["Bônus de ouro", `+${st.gold.toFixed(0)}%`],
+  ];
+  const srcs: [string, string][] = [
+    ["Árvore de habilidades", `Atq +${t.atkPct}% · Vida +${t.hpPct}% · Def +${t.defPct}%`],
+    ["Mapa de melhorias", `Atq +${U.atk}% · Vida +${U.hp}% · Def +${U.def}%`],
+    ["Conjunto de raridade", set.rSet ? `+${set.rSet.pct}% em tudo (${RARITIES[set.rSet.r].name})` : "inativo"],
+    ["Conjunto de aprimoramento", set.pSet ? `+${set.pSet.pct}% em tudo (+${set.plusTotal})` : `inativo (+${set.plusTotal})`],
+  ];
+  return (
+    <div className="space-y-3">
+      <div className="mir-attr">
+        {rows.map(([k, v], i) => (
+          <div key={k} className={i === 0 ? "is-cp" : ""}><span>{k}</span><b>{v}</b></div>
         ))}
+      </div>
+
+      <p className="mir-sec">Bônus de conjunto</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="mir-setcard">
+          <p className="font-bold">Conjunto de raridade</p>
+          <p className="text-[11px] text-muted-foreground">Os 7 itens com a mesma raridade (ou maior) dão bônus em ataque, vida e defesa.</p>
+          <div className="mt-2 space-y-1">
+            {RARITY_SET.map((x) => (
+              <div key={x.r} className={`mir-tier ${set.rSet && set.rSet.r >= x.r ? "on" : ""}`} style={{ ["--rc" as string]: RARITIES[x.r].color }}>
+                <span>7× {RARITIES[x.r].name}</span><b>+{x.pct}%</b>
+              </div>
+            ))}
+          </div>
+          {set.rNext && <p className="mt-2 text-[11px]">Próximo: <b style={{ color: RARITIES[set.rNext.r].color }}>{RARITIES[set.rNext.r].name}</b> — {set.rNextHave}/7 itens</p>}
+        </div>
+        <div className="mir-setcard">
+          <p className="font-bold">Conjunto de aprimoramento</p>
+          <p className="text-[11px] text-muted-foreground">Some os + de todos os itens equipados. Quanto mais aprimorado, maior o bônus.</p>
+          <div className="mt-2 space-y-1">
+            {PLUS_SET.map((x) => (
+              <div key={x.plus} className={`mir-tier ${set.plusTotal >= x.plus ? "on" : ""}`} style={{ ["--rc" as string]: "#f3d98c" }}>
+                <span>Total +{x.plus}</span><b>+{x.pct}%</b>
+              </div>
+            ))}
+          </div>
+          {set.pNext && (
+            <>
+              <p className="mt-2 text-[11px]">Próximo: total <b>+{set.pNext.plus}</b> — você tem +{set.plusTotal}</p>
+              <span className="adv-dmgbar mt-1 block"><span style={{ width: `${Math.min(100, (set.plusTotal / set.pNext.plus) * 100)}%`, background: "#f3d98c" }} /></span>
+            </>
+          )}
+        </div>
+      </div>
+
+      <p className="mir-sec">De onde vem o bônus</p>
+      <div className="mir-attr">
+        {srcs.map(([k, v]) => <div key={k}><span>{k}</span><b className="text-right">{v}</b></div>)}
+      </div>
     </div>
   );
 }
