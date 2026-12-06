@@ -1660,3 +1660,111 @@ button.chip:active, .region-pill:active, .seg-item:active { transform: scale(.95
 @media (prefers-reduced-motion: reduce) {
   .side-link, .side-ico, .icon-btn, .spawn-btn, .spawn-tile, .stat-card, .chip, .region-pill, .seg-item { transition: none !important; transform: none !important; }
 }
+
+/* ===================== Aventura grande: HUD estilo MIR4 ===================== */
+.adv-stage.is-big .adv-hud, .adv-stage.is-big .adv-bubble { display: none; }
+.adv-stage.is-big .adv-pickups { right: auto; left: 50%; transform: translateX(-50%); top: 6px; align-items: center; }
+.adv-big { --gold: #d9b55a; --gold2: #f3d98c; border-color: color-mix(in oklab, var(--gold) 45%, #000); box-shadow: 0 30px 60px -30px rgb(0 0 0 / .85), inset 0 0 0 1px rgb(255 255 255 / .03); }
+.adv-big::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 19; border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(217 181 90 / .25), inset 0 0 60px rgb(0 0 0 / .45); }
+.mhud { position: absolute; inset: 0; z-index: 20; pointer-events: none; font-family: var(--font-sans); }
+.mhud > * { pointer-events: auto; }
+.mhud button, .mhud a { -webkit-tap-highlight-color: transparent; }
+
+/* placa do mapa (topo esquerdo) */
+.mhud-plate { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: .65rem; max-width: min(46%, 360px);
+  padding: .45rem .9rem .5rem .45rem; border-radius: .9rem; text-align: left;
+  background: linear-gradient(180deg, rgb(14 16 24 / .88), rgb(8 9 14 / .82));
+  border: 1px solid rgb(217 181 90 / .45); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 10px 24px -14px #000; backdrop-filter: blur(6px);
+  transition: border-color .15s, transform .15s; }
+.mhud-plate:hover { border-color: var(--gold2); transform: translateY(-1px); }
+.mhud-emblem { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex-shrink: 0; font-size: 1.35rem; border-radius: .7rem;
+  background: radial-gradient(circle at 35% 30%, rgb(243 217 140 / .35), rgb(217 181 90 / .08) 70%); box-shadow: inset 0 0 0 1px rgb(217 181 90 / .55); }
+.mhud-title { display: block; font-family: var(--font-display); font-weight: 800; font-size: .95rem; color: #fff; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; }
+.mhud-sub { display: flex; align-items: center; gap: .5rem; font-size: .72rem; font-weight: 700; color: rgb(255 255 255 / .7); }
+.mhud-pw { padding: 0 .4rem; border-radius: 999px; font-weight: 800; }
+.mhud-pw.ok { color: #86efac; background: rgb(34 197 94 / .14); }
+.mhud-pw.low { color: #fca5a5; background: rgb(239 68 68 / .16); }
+.mhud-pips { display: flex; align-items: center; gap: 3px; margin-top: .3rem; }
+.mhud-pips i { width: 9px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .16); }
+.mhud-pips i.on { background: linear-gradient(90deg, var(--gold), var(--gold2)); box-shadow: 0 0 6px rgb(243 217 140 / .6); }
+.mhud-pips i.boss { width: 14px; height: 7px; border-radius: 2px; background: rgb(239 68 68 / .35); box-shadow: inset 0 0 0 1px rgb(239 68 68 / .7); }
+.mhud-pips i.boss.on { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+/* recursos (topo direito) */
+.mhud-res { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: .4rem; }
+.mhud-lv, .mhud-cur { display: inline-flex; align-items: center; gap: .4rem; height: 2rem; padding: 0 .7rem; border-radius: 999px;
+  font-size: .78rem; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, rgb(14 16 24 / .88), rgb(8 9 14 / .82)); border: 1px solid rgb(217 181 90 / .35); backdrop-filter: blur(6px); }
+button.mhud-cur { transition: border-color .15s, transform .12s; }
+button.mhud-cur:hover { border-color: var(--gold2); }
+button.mhud-cur:active { transform: scale(.95); }
+.mhud-lv b { color: var(--gold2); }
+.mhud-xp { width: 70px; height: 5px; border-radius: 99px; background: rgb(255 255 255 / .15); overflow: hidden; }
+.mhud-xp span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8b5cf6, #c4b5fd); }
+
+/* menu (lado direito) */
+.mhud-menu { position: absolute; right: 12px; top: 56px; display: grid; grid-template-columns: repeat(3, 3.4rem); gap: .35rem; }
+.mhud-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; height: 3.2rem; border-radius: .7rem;
+  color: rgb(255 255 255 / .82); font-size: .6rem; font-weight: 700; letter-spacing: .02em;
+  background: linear-gradient(180deg, rgb(26 28 40 / .9), rgb(10 11 17 / .9));
+  border: 1px solid rgb(217 181 90 / .3); box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 6px 14px -10px #000; backdrop-filter: blur(6px);
+  transition: color .15s, border-color .15s, transform .12s, box-shadow .15s; }
+.mhud-btn svg { color: var(--gold2); filter: drop-shadow(0 1px 2px rgb(0 0 0 / .6)); }
+.mhud-btn:hover { color: #fff; border-color: var(--gold2); transform: translateY(-1px); box-shadow: 0 0 0 1px rgb(243 217 140 / .2), 0 8px 18px -10px rgb(217 181 90 / .8); }
+.mhud-btn:active { transform: scale(.94); }
+.mhud-btn.is-on { color: #fff; border-color: var(--gold2); background: linear-gradient(180deg, rgb(120 92 30 / .85), rgb(44 34 12 / .9)); }
+.mhud-btn.is-warn { border-color: #f87171; }
+.mhud-btn-arena { background: linear-gradient(180deg, rgb(127 29 29 / .85), rgb(40 10 12 / .9)); border-color: rgb(248 113 113 / .5); }
+.mhud-btn-arena svg { color: #fecaca; }
+.mhud-dot { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; display: grid; place-items: center; border-radius: 999px;
+  font-style: normal; font-size: 10px; font-weight: 800; color: #fff; background: #ef4444; box-shadow: 0 0 0 2px #0b0c12; }
+
+/* sistema (embaixo esquerda) */
+.mhud-sys { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: .35rem; }
+.mhud-round { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 999px; color: rgb(255 255 255 / .8);
+  background: rgb(10 11 17 / .82); border: 1px solid rgb(217 181 90 / .3); backdrop-filter: blur(6px); transition: color .15s, border-color .15s, transform .12s; }
+.mhud-round:hover { color: #fff; border-color: var(--gold2); }
+.mhud-round:active { transform: scale(.92); }
+.mhud-round.is-on { color: var(--gold2); border-color: var(--gold2); box-shadow: 0 0 10px -2px rgb(243 217 140 / .6); }
+.mhud-mode { margin-left: .2rem; padding: .2rem .55rem; border-radius: 999px; font-size: .66rem; font-weight: 700; color: rgb(255 255 255 / .75); background: rgb(10 11 17 / .7); }
+
+/* baús (embaixo centro) */
+.mhud-chests { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: .35rem; padding: .3rem .4rem; border-radius: .9rem;
+  background: linear-gradient(180deg, rgb(14 16 24 / .85), rgb(8 9 14 / .85)); border: 1px solid rgb(217 181 90 / .35); backdrop-filter: blur(6px); }
+.mhud-chest { position: relative; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: .6rem;
+  background: radial-gradient(circle at 50% 60%, color-mix(in oklab, var(--rc) 35%, transparent), transparent 70%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--rc) 55%, transparent); transition: transform .12s; animation: mhud-bob 2.4s ease-in-out infinite; }
+.mhud-chest:hover { transform: translateY(-2px) scale(1.05); }
+.mhud-chest b { position: absolute; bottom: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 3px; display: grid; place-items: center; border-radius: 99px; font-size: 10px; color: #111; background: var(--gold2); }
+.mhud-openall { height: 2.2rem; padding: 0 .8rem; border-radius: .6rem; font-size: .72rem; font-weight: 800; color: #1a1408;
+  background: linear-gradient(180deg, var(--gold2), var(--gold)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5); transition: filter .15s, transform .12s; }
+.mhud-openall:hover { filter: brightness(1.08); }
+.mhud-openall:active { transform: scale(.95); }
+@keyframes mhud-bob { 50% { transform: translateY(-2px); } }
+
+@media (max-width: 760px) {
+  .mhud-plate { top: 8px; left: 8px; padding: .3rem .6rem .35rem .3rem; }
+  .mhud-emblem { width: 2rem; height: 2rem; font-size: 1rem; }
+  .mhud-res { top: 8px; right: 8px; }
+  .mhud-lv { display: none; }
+  .mhud-mode { display: none; }
+}
+
+/* barra de comandos presa embaixo do jogo */
+.adv-big { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.mhud-bar { margin-top: -1rem; display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; padding: .6rem .75rem;
+  border: 1px solid color-mix(in oklab, #d9b55a 45%, #000); border-top: 0; border-radius: 0 0 1.25rem 1.25rem;
+  background: linear-gradient(180deg, #14161f, #0b0c12); box-shadow: inset 0 1px 0 rgb(217 181 90 / .35), 0 24px 40px -30px #000;
+  --gold: #d9b55a; --gold2: #f3d98c; }
+.mhud-bar .mhud-menu, .mhud-bar .mhud-chests, .mhud-bar-sys { position: static; transform: none; }
+.mhud-bar-sys { display: flex; align-items: center; gap: .35rem; }
+.mhud-bar .mhud-chests { flex: 1; min-width: 0; justify-content: center; background: rgb(255 255 255 / .02); border-color: rgb(217 181 90 / .2); backdrop-filter: none; }
+.mhud-chests-empty { font-size: .72rem; color: rgb(255 255 255 / .45); padding: .7rem 1rem !important; }
+.mhud-bar .mhud-menu { display: flex; gap: .35rem; margin-left: auto; flex-wrap: wrap; }
+.mhud-bar .mhud-btn { width: 3.6rem; }
+@media (max-width: 1100px) { .mhud-bar .mhud-chests { order: 3; flex-basis: 100%; } .mhud-bar .mhud-menu { margin-left: 0; } }
+@media (max-width: 760px) {
+  .mhud-bar .mhud-menu { width: 100%; justify-content: space-between; }
+  .mhud-bar .mhud-btn { width: auto; flex: 1; font-size: 0; height: 2.6rem; }
+}

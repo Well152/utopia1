@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Backpack, Coins, FlaskConical, Map as MapIcon, Pause, Play, Store, Swords, X, Sparkles, Trophy, Users, Volume2, VolumeX, Repeat, Repeat1, Hammer, Music, Box } from "lucide-react";
+import { Backpack, Coins, FlaskConical, Map as MapIcon, Pause, Play, Store, Swords, X, Sparkles, Trophy, Users, Volume2, VolumeX, Repeat, Repeat1, Hammer, Music, Box, PawPrint, ScrollText } from "lucide-react";
 import { sfx, isMuted, setMuted, onMuteChange, unlockAudio, isMusicOn, setMusic, setMusicMood } from "@/game/sfx";
 import type { LissPose } from "@/components/LissCharacter";
 import { useLissCtx, useUtaBrain } from "@/components/MascotAssistant";
@@ -142,6 +142,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
   const [panel, setPanel] = useState<AdvTab | null>(big ? "gear" : null);
   // versão grande: a faixa do jogo é ampliada (mesmo jogo, tudo maior)
   const wrap = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   useEffect(() => {
     if (!big || !wrap.current) return;
@@ -763,7 +764,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
     <div
       ref={stage}
       onPointerDown={unlockAudio}
-      className={`adv-stage ${shake ? "is-shake" : ""} ${className}`}
+      className={`adv-stage ${big ? "is-big" : ""} ${shake ? "is-shake" : ""} ${className}`}
       style={{ ["--sky1" as string]: sc.sky[0], ["--sky2" as string]: sc.sky[1], ["--deco" as string]: sc.decoColor }}
     >
       <div className="adv-world">
@@ -1000,12 +1001,110 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
   );
 
   if (!big) return game;
+
+  const go = (t: AdvTab) => {
+    setPanel(t);
+    sfx("click");
+    requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const recBoss = recPower(Math.ceil(s.stage / 5) * 5);
+  const bigMenu: { t: AdvTab; label: string; icon: typeof Users; dot?: number | string; warn?: boolean }[] = [
+    { t: "gear", label: "Heróis", icon: Users, dot: HERO_IDS.some((h) => store.canRecruit(h)) ? "!" : pointsLeft(s) || undefined },
+    { t: "bag", label: "Mochila", icon: Backpack, dot: chests || undefined, warn: s.inv.length >= BAG_SIZE - 5 },
+    { t: "pets", label: "Pets", icon: PawPrint },
+    { t: "summon", label: "Invocar", icon: Sparkles },
+    { t: "daily", label: "Missões", icon: ScrollText, dot: store.dailyReady + store.achReady || undefined },
+    { t: "shop", label: "Loja", icon: Store },
+    { t: "cube", label: "Cubo", icon: Box },
+    { t: "upgrades", label: "Forja", icon: Hammer },
+  ];
   return (
     <div className="adv-big-page">
       <div ref={wrap} className="adv-big" style={{ height: 124 * scale }}>
         <div className="adv-big-inner" style={{ width: `${100 / scale}%`, transform: `scale(${scale})` }}>{game}</div>
+
+        {/* HUD estilo MIR4: fica por cima do jogo em tamanho normal (não é ampliado) */}
+        <div className="mhud">
+          <button className="mhud-plate" onClick={() => go("map")} title="Mapa de cenários">
+            <span className="mhud-emblem">{sc.emoji}</span>
+            <span className="min-w-0">
+              <span className="mhud-title">{sc.title}</span>
+              <span className="mhud-sub">
+                Fase {s.stage}
+                <span className={store.power >= recBoss ? "mhud-pw ok" : "mhud-pw low"} title={`Poder do grupo ${fmt(store.power)} · sugerido para o Chefe do Mapa: ${fmt(recBoss)}`}>
+                  ⚡ {fmt(store.power)}
+                </span>
+              </span>
+              <span className="mhud-pips">
+                {Array.from({ length: KILLS_PER_STAGE }, (_, i) => <i key={i} className={i < s.kills ? "on" : ""} />)}
+                <i className={`boss ${s.kills >= KILLS_PER_STAGE ? "on" : ""}`} />
+              </span>
+            </span>
+          </button>
+
+          <div className="mhud-res">
+            <span className="mhud-lv" title={`XP ${fmt(s.xp)} / ${fmt(xpReq(s.lvl))}`}>
+              <b>Nv {s.lvl}</b>
+              <span className="mhud-xp"><span style={{ width: `${xpPct}%` }} /></span>
+            </span>
+            <span className="mhud-cur" title="Ouro"><Coins className="h-3.5 w-3.5 text-[#ffd34d]" />{fmt(s.gold)}</span>
+            <button className="mhud-cur" onClick={() => store.usePotion()} title="Usar poção no herói mais ferido">
+              <FlaskConical className="h-3.5 w-3.5 text-[#ff7ac6]" />{s.potions}
+            </button>
+          </div>
+
+        </div>
       </div>
-      <LissAdventurePanel store={store} tab={panel ?? "gear"} onTab={(t) => setPanel(t ?? "gear")} inline />
+      <div className="mhud-bar">
+          <div className="mhud-bar-sys">
+            <button
+              className={`mhud-round ${s.mode !== "advance" ? "is-on" : ""}`}
+              onClick={() => store.setMode(s.mode === "advance" ? "stage" : s.mode === "stage" ? "map" : "advance")}
+              title={s.mode === "advance" ? "Avançando fases (clique para repetir a fase)" : s.mode === "stage" ? "Repetindo esta fase (clique para repetir o mapa)" : "Repetindo o mapa (clique para avançar)"}
+            >
+              {s.mode === "stage" ? <Repeat1 className="h-4 w-4" /> : <Repeat className="h-4 w-4" />}
+            </button>
+            <button className={`mhud-round ${music && !muted ? "is-on" : ""}`} onClick={() => { unlockAudio(); setMusic(!music); }} title={music ? "Desligar música" : "Ligar música"}>
+              <Music className="h-4 w-4" />
+            </button>
+            <button className="mhud-round" onClick={() => { setMuted(!muted); if (muted) setTimeout(() => sfx("click"), 50); }} title={muted ? "Ligar som" : "Silenciar"}>
+              {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            </button>
+            <button className={`mhud-round ${paused ? "is-on" : ""}`} onClick={() => setPaused((p) => !p)} title={paused ? "Continuar" : "Pausar"}>
+              {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+            </button>
+            <span className="mhud-mode">{s.mode === "advance" ? "Avançando" : s.mode === "stage" ? "Repetindo fase" : "Repetindo mapa"}</span>
+          </div>
+
+          {chests > 0 ? (
+            <div className="mhud-chests">
+              {([...CHEST_ORDER, "g"] as ChestKind[]).filter((k) => (s.chests[k] ?? 0) > 0).map((k) => (
+                <button key={k} className="mhud-chest" onClick={() => openChestHere(k)} title={`${CHESTS[k].name} — clique para abrir`} style={{ ["--rc" as string]: CHESTS[k].color }}>
+                  <ChestArt kind={k} size={26} />
+                  {s.chests[k] > 1 && <b>{s.chests[k]}</b>}
+                </button>
+              ))}
+              {chests > 1 && <button className="mhud-openall" onClick={openAll}>Abrir todos</button>}
+            </div>
+          ) : <div className="mhud-chests mhud-chests-empty">Sem baús — derrote monstros para ganhar</div>}
+          <div className="mhud-menu">
+            {bigMenu.map((it) => (
+              <button key={it.t} className={`mhud-btn ${panel === it.t ? "is-on" : ""} ${it.warn ? "is-warn" : ""}`} onClick={() => go(it.t)} title={it.label}>
+                <it.icon className="h-[18px] w-[18px]" />
+                <span>{it.label}</span>
+                {it.dot !== undefined && <i className="mhud-dot">{it.dot}</i>}
+              </button>
+            ))}
+            <Link to="/arena" className="mhud-btn mhud-btn-arena" title="Arena PvP">
+              <Swords className="h-[18px] w-[18px]" />
+              <span>Arena</span>
+            </Link>
+          </div>
+
+      </div>
+      <div ref={panelRef} className="scroll-mt-4">
+        <LissAdventurePanel store={store} tab={panel ?? "gear"} onTab={(t) => setPanel(t ?? "gear")} inline />
+      </div>
     </div>
   );
 }

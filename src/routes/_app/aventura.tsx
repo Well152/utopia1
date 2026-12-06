@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Gamepad2, Swords } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Gamepad2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { LissAdventure } from "@/components/LissAdventure";
 import { useLissCtx } from "@/components/MascotAssistant";
@@ -17,11 +17,6 @@ function AventuraPage() {
         eyebrow="Jogo da guilda"
         title="Aventura"
         icon={<Gamepad2 className="h-7 w-7 text-primary" />}
-        right={
-          <Link to="/arena" className="arena-btn flex-none">
-            <Swords className="h-4 w-4" /> Arena
-          </Link>
-        }
       />
       {ctx?.enabled ? (
         <LissAdventure big />
