@@ -1322,3 +1322,21 @@ button.adv-chip:hover { border-color: rgb(255 255 255 / .3); }
 @keyframes vs-l { from { transform: translateX(-120px); } } @keyframes vs-r { from { transform: translateX(120px); } }
 .arena-invite { display: flex; align-items: center; gap: .7rem; padding: .7rem .9rem; border-radius: 1rem; border: 1px solid color-mix(in oklab, var(--color-primary) 55%, transparent);
   background: linear-gradient(100deg, color-mix(in oklab, var(--color-primary) 18%, transparent), transparent 70%); animation: adv-pop 1.4s ease-in-out infinite alternate; font-size: 13px; }
+
+/* ---------- formação, missões, poder sugerido ---------- */
+.adv-formation { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .55rem .7rem; border-radius: .9rem; border: 1px solid var(--color-border);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-primary) 10%, transparent)); }
+.adv-formation-lbl { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--color-primary); margin-right: .3rem; }
+.adv-slot { position: relative; display: flex; align-items: center; gap: .1rem; padding: .2rem .25rem .9rem; border-radius: .7rem; cursor: pointer;
+  border: 1px solid color-mix(in oklab, var(--hc) 40%, var(--color-border)); background: color-mix(in oklab, var(--hc) 8%, transparent); }
+.adv-slot.is-on { box-shadow: 0 0 0 1.5px var(--hc) inset; }
+.adv-slot button { display: grid; place-items: center; width: 16px; height: 22px; border-radius: .35rem; color: var(--color-muted-foreground); }
+.adv-slot button:hover:not(:disabled) { background: var(--color-muted); color: var(--color-foreground); }
+.adv-slot button:disabled { opacity: .25; }
+.adv-slot i { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font-size: 9px; font-style: normal; font-weight: 700; color: var(--hc); }
+.adv-mission { display: flex; align-items: center; gap: .7rem; padding: .6rem .75rem; border-radius: .9rem; border: 1px solid var(--color-border); }
+.adv-mission.is-done { border-color: #34d399; background: linear-gradient(100deg, rgb(52 211 153 / .12), transparent 70%); }
+.adv-mission.is-got { opacity: .55; }
+.adv-mission-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: .6rem; font-size: 18px; background: var(--color-muted); flex-shrink: 0; }
+.adv-rec { font-weight: 800; }
+.adv-rec.ok { color: #6ee7b7; } .adv-rec.low { color: #fca5a5; }

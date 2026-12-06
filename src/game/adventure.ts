@@ -20,7 +20,8 @@ export type HeroDef = {
   order: number; // quem fica na frente (menor = frente)
   base: { atk: number; atkL: number; hp: number; hpL: number; defL: number; crit: number; aspd: number };
   ranged: boolean;
-  unlock: number; // fase mínima para recrutar
+  unlock: number; // (antigo) fase sugerida
+  req: { power: number; gold: number }; // para liberar: poder do grupo + moedas
   price: number; // em "unidades" de ouro
   skills: { name: string; cd: number; desc: string; icon: string }[];
 };
@@ -28,12 +29,12 @@ export type HeroDef = {
 export const HEROES: Record<HeroId, HeroDef> = {
   liss: {
     id: "liss", name: "Liss", cls: "Espadachim", role: "Suporte · cura", color: "#ff7ac6", order: 1,
-    base: { atk: 5, atkL: 2, hp: 50, hpL: 10, defL: 0.5, crit: 5, aspd: 1 }, ranged: false, unlock: 1, price: 0,
+    base: { atk: 5, atkL: 2, hp: 50, hpL: 10, defL: 0.5, crit: 5, aspd: 1 }, ranged: false, unlock: 1, price: 0, req: { power: 0, gold: 0 },
     skills: [{ name: "Pétalas Curativas", cd: 12, icon: "🌸", desc: "Corte de pétalas (2,5× ataque) e cura o grupo em 25% da vida." }],
   },
   kael: {
     id: "kael", name: "Kael", cls: "Arqueiro", role: "Dano à distância", color: "#4ade80", order: 2,
-    base: { atk: 6, atkL: 2.4, hp: 38, hpL: 7, defL: 0.3, crit: 10, aspd: 1.15 }, ranged: true, unlock: 6, price: 0,
+    base: { atk: 6, atkL: 2.4, hp: 38, hpL: 7, defL: 0.3, crit: 10, aspd: 1.15 }, ranged: true, unlock: 6, price: 0, req: { power: 150, gold: 500 },
     skills: [
       { name: "Erva Verde", cd: 16, icon: "🌿", desc: "Mastiga a erva verde: por 8s ganha +70% de velocidade, +25% de crítico e flechas venenosas." },
       { name: "Flecha Perfurante", cd: 10, icon: "🏹", desc: "Disparo carregado que causa 4× o ataque." },
@@ -41,27 +42,27 @@ export const HEROES: Record<HeroId, HeroDef> = {
   },
   nyra: {
     id: "nyra", name: "Nyra", cls: "Maga", role: "Dano mágico", color: "#a78bfa", order: 3,
-    base: { atk: 8, atkL: 3, hp: 32, hpL: 6, defL: 0.25, crit: 6, aspd: 0.7 }, ranged: true, unlock: 16, price: 0,
+    base: { atk: 8, atkL: 3, hp: 32, hpL: 6, defL: 0.25, crit: 6, aspd: 0.7 }, ranged: true, unlock: 16, price: 0, req: { power: 1200, gold: 10000 },
     skills: [{ name: "Meteoro", cd: 14, icon: "☄️", desc: "Invoca um meteoro que causa 5× o ataque e atordoa o inimigo por 1,5s." }],
   },
   tora: {
     id: "tora", name: "Tora", cls: "Guardião", role: "Tanque · escudo", color: "#fbbf24", order: 0,
-    base: { atk: 3.5, atkL: 1.4, hp: 80, hpL: 16, defL: 1, crit: 3, aspd: 0.8 }, ranged: false, unlock: 31, price: 0,
+    base: { atk: 3.5, atkL: 1.4, hp: 80, hpL: 16, defL: 1, crit: 3, aspd: 0.8 }, ranged: false, unlock: 31, price: 0, req: { power: 5000, gold: 90000 },
     skills: [{ name: "Muralha Dourada", cd: 15, icon: "🛡️", desc: "Ergue um escudo no grupo que absorve 30% da vida do Tora e provoca o inimigo." }],
   },
   sweet: {
     id: "sweet", name: "Sweet", cls: "Gatinha", role: "Mascote · encanto", color: "#f0abfc", order: 2.5,
-    base: { atk: 3.5, atkL: 1.5, hp: 40, hpL: 8, defL: 0.4, crit: 15, aspd: 1.6 }, ranged: false, unlock: 11, price: 0,
+    base: { atk: 3.5, atkL: 1.5, hp: 40, hpL: 8, defL: 0.4, crit: 15, aspd: 1.6 }, ranged: false, unlock: 11, price: 0, req: { power: 500, gold: 3000 },
     skills: [{ name: "Miado Fofo", cd: 15, icon: "😻", desc: "Encanta o inimigo (fica parado 2s), cura o grupo em 12% e dá +15% de crítico ao grupo por 6s." }],
   },
   tome: {
     id: "tome", name: "Tome", cls: "Guerreiro", role: "Dano corpo a corpo", color: "#a855f7", order: 0.5,
-    base: { atk: 6.5, atkL: 2.5, hp: 64, hpL: 12.5, defL: 0.8, crit: 6, aspd: 0.9 }, ranged: false, unlock: 21, price: 0,
+    base: { atk: 6.5, atkL: 2.5, hp: 64, hpL: 12.5, defL: 0.8, crit: 6, aspd: 0.9 }, ranged: false, unlock: 21, price: 0, req: { power: 2500, gold: 30000 },
     skills: [{ name: "Mão de Vaca", cd: 14, icon: "🐄", desc: "Invoca uma vaca que atropela o inimigo: 4,5× o ataque e deixa ele tonto por 1s. Muuu!" }],
   },
   grigri: {
     id: "grigri", name: "Grigri", cls: "Feiticeira", role: "Magia sombria · maldição", color: "#c084fc", order: 3.5,
-    base: { atk: 8.5, atkL: 3.1, hp: 34, hpL: 6.5, defL: 0.3, crit: 7, aspd: 0.75 }, ranged: true, unlock: 41, price: 0,
+    base: { atk: 8.5, atkL: 3.1, hp: 34, hpL: 6.5, defL: 0.3, crit: 7, aspd: 0.75 }, ranged: true, unlock: 41, price: 0, req: { power: 10000, gold: 250000 },
     skills: [{ name: "Chamas do Vazio", cd: 13, icon: "🔮", desc: "Chamas roxas causam 3,5× o ataque e amaldiçoam: o inimigo recebe +25% de dano por 6s." }],
   },
 };
@@ -432,6 +433,15 @@ export const sellPrice = (it: Item) => Math.round(unit(it.lvl) * 2 * RARITIES[it
 export const enhanceCost = (it: Item) => Math.round(unit(it.lvl) * 6 * RARITIES[it.r].mult * Math.pow(1.55, it.plus));
 export const enhanceChance = (it: Item) => Math.max(25, 100 - it.plus * 6);
 export const recruitPrice = (h: HeroId, best: number) => HEROES[h].price * unit(Math.max(best, HEROES[h].unlock));
+export const DAILY: { id: string; name: string; key: "kills" | "bosses" | "chests" | "items" | "time"; goal: number; reward: { gold?: number; chest?: ChestKind; potions?: number }; label: string }[] = [
+  { id: "k150", name: "Derrote 150 monstros", key: "kills", goal: 150, reward: { gold: 40, chest: "f" }, label: "40× ouro da fase + Baú de Ferro" },
+  { id: "b5", name: "Derrote 5 chefes", key: "bosses", goal: 5, reward: { chest: "r" }, label: "Baú de Prata" },
+  { id: "c3", name: "Abra 3 baús", key: "chests", goal: 3, reward: { gold: 60 }, label: "60× ouro da fase" },
+  { id: "i10", name: "Pegue 10 itens", key: "items", goal: 10, reward: { potions: 5 }, label: "5 poções" },
+  { id: "t30", name: "Jogue 30 minutos", key: "time", goal: 1800, reward: { chest: "e" }, label: "Baú de Ouro" },
+];
+/** poder sugerido para vencer o Chefe do Mapa daquela fase */
+export const recPower = (stage: number) => Math.round(55 * Math.pow(1.155, stage - 1));
 export const MAX_PLUS = 15;
 export const BAG_SIZE = 150;
 export const SHOP_SIZE = 8;
@@ -440,8 +450,11 @@ export const SHOP_SIZE = 8;
 /* Save                                                                */
 /* ------------------------------------------------------------------ */
 export type HeroSave = { owned: boolean; eq: Partial<Record<Slot, Item>>; hp: number };
+export type Daily = { day: string; kills: number; bosses: number; chests: number; items: number; time: number; claimed: string[] };
 export type Save = {
-  v: 2;
+  v: 3;
+  autoSell: number; // -1 desligado; 0 vende Comum; 1 vende até Incomum (só os piores que o equipado)
+  daily: Daily;
   lvl: number;
   xp: number;
   gold: number;
@@ -473,7 +486,8 @@ function starter(cls: HeroId, name: string): Item {
 
 function fresh(): Save {
   return {
-    v: 2, lvl: 1, xp: 0, gold: 0, stage: 1, best: 1, kills: 0, total: 0, bosses: 0,
+    v: 3, lvl: 1, xp: 0, gold: 0, stage: 1, best: 1, kills: 0, total: 0, bosses: 0, autoSell: -1,
+    daily: { day: todayKey(), kills: 0, bosses: 0, chests: 0, items: 0, time: 0, claimed: [] },
     heroes: {
       liss: { owned: true, eq: { weapon: starter("liss", "Espada de Treino") }, hp: 9999 },
       kael: { owned: false, eq: {}, hp: 9999 },
@@ -501,10 +515,24 @@ export function normalizeSave(raw: Record<string, unknown>): Save {
   return migrate(raw);
 }
 
+export const todayKey = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+};
+
 function migrate(raw: Record<string, unknown>): Save {
   const f = fresh();
-  if (raw.v === 2) {
+  if (raw.v === 2 || raw.v === 3) {
     const s = { ...f, ...raw } as Save;
+    if (raw.v === 2) {
+      // v3: heróis voltam a ser bloqueados (liberar com poder + moedas). Equipamentos ficam guardados neles.
+      for (const h of HERO_IDS) if (h !== "liss" && s.heroes?.[h]) s.heroes[h] = { ...s.heroes[h], owned: false };
+      if (s.tree) for (const h of HERO_IDS) if (h !== "liss") s.tree[h] = {};
+      s.party = ["liss"];
+      s.v = 3;
+    }
+    if (!s.daily || s.daily.day !== todayKey()) s.daily = { ...f.daily };
+    if (s.autoSell === undefined) s.autoSell = -1;
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
     s.chests = { ...f.chests, ...(s.chests ?? {}) };
     s.tree = { ...f.tree, ...(s.tree ?? {}) };
@@ -514,7 +542,7 @@ function migrate(raw: Record<string, unknown>): Save {
     return s;
   }
   const old = raw as Record<string, unknown> & { eq?: Partial<Record<Slot, Item>> };
-  const s: Save = { ...f, ...(old as object), v: 2 } as Save;
+  const s: Save = { ...f, ...(old as object), v: 3 } as Save;
   const eq = old.eq ?? {};
   if (eq.weapon) eq.weapon.cls = "liss";
   s.heroes = { ...f.heroes, liss: { owned: true, eq, hp: 9999 } };
@@ -819,9 +847,23 @@ export class AdvStore {
   get owned() {
     return HERO_IDS.filter((h) => this.s.heroes[h].owned);
   }
-  /** grupo ativo, do herói da frente para o de trás */
+  /** grupo ativo, do herói da frente para o de trás (na ordem escolhida pelo jogador) */
   get lineup() {
-    return [...this.s.party].sort((a, b) => HEROES[a].order - HEROES[b].order);
+    return this.s.party.filter((h) => this.s.heroes[h]?.owned);
+  }
+  /** muda a posição do herói na formação (-1 = mais para a frente) */
+  moveParty(h: HeroId, dir: -1 | 1) {
+    const p = [...this.s.party];
+    const i = p.indexOf(h), j = i + dir;
+    if (i < 0 || j < 0 || j >= p.length) return;
+    [p[i], p[j]] = [p[j], p[i]];
+    this.s.party = p;
+    this.emit();
+  }
+  /** pode liberar? (poder do grupo + moedas) */
+  canRecruit(h: HeroId) {
+    const r = HEROES[h].req;
+    return !this.s.heroes[h].owned && this.power >= r.power && this.s.gold >= r.gold;
   }
   get power() {
     return this.s.party.reduce((a, h) => a + this.stats(h).power, 0);
@@ -844,17 +886,58 @@ export class AdvStore {
     return up;
   }
 
+  /** guarda o item; devolve false se foi vendido (mochila cheia ou venda automática) */
   addItem(it: Item) {
-    if (this.s.inv.length >= BAG_SIZE) {
+    this.tickDaily({ items: 1 });
+    const auto = this.s.autoSell >= 0 && it.r <= this.s.autoSell && it.plus === 0 && itemScore(it) <= this.worstEquippedPublic(it);
+    if (auto || this.s.inv.length >= BAG_SIZE) {
       this.s.gold += sellPrice(it);
       return false;
     }
     this.s.inv.unshift(it);
     return true;
   }
+  worstEquippedPublic(it: Item) {
+    let worst = Infinity;
+    for (const h of this.owned) {
+      if (it.slot === "weapon" && it.cls !== h) continue;
+      const cur = this.s.heroes[h].eq[it.slot];
+      worst = Math.min(worst, cur ? itemScore(cur) : -1);
+    }
+    return worst === Infinity ? Number.MAX_VALUE : worst;
+  }
+  setAutoSell(v: number) {
+    this.s.autoSell = v;
+    this.emit();
+  }
 
+  /* ---------- missões diárias ---------- */
+  tickDaily(d: Partial<Omit<Daily, "day" | "claimed">>) {
+    const s = this.s;
+    if (!s.daily || s.daily.day !== todayKey()) s.daily = { day: todayKey(), kills: 0, bosses: 0, chests: 0, items: 0, time: 0, claimed: [] };
+    for (const [k, v] of Object.entries(d)) (s.daily as unknown as Record<string, number>)[k] += v as number;
+  }
+  claimDaily(id: string) {
+    const s = this.s;
+    const m = DAILY.find((x) => x.id === id);
+    if (!m || s.daily.claimed.includes(id) || s.daily[m.key] < m.goal) return null;
+    s.daily.claimed.push(id);
+    const u = unit(s.best);
+    if (m.reward.gold) s.gold += m.reward.gold * u;
+    if (m.reward.chest) s.chests[m.reward.chest] = (s.chests[m.reward.chest] ?? 0) + 1;
+    if (m.reward.potions) s.potions += m.reward.potions;
+    this.emit();
+    return m;
+  }
+  get dailyReady() {
+    return DAILY.filter((m) => !this.s.daily.claimed.includes(m.id) && this.s.daily[m.key] >= m.goal).length;
+  }
+
+  wipeStreak = 0;
+  lastRetreat = false;
   kill(m: Monster) {
     const s = this.s;
+    this.wipeStreak = 0;
     const gold = Math.round(3 * Math.pow(1.12, m.stage - 1) * (m.mapBoss ? 25 : m.boss ? 10 : m.elite ? 3 : rnd(0.8, 1.2)) * (1 + this.goldBonus / 100));
     const xp = Math.round(5 * Math.pow(1.11, m.stage - 1) * (m.mapBoss ? 20 : m.boss ? 8 : m.elite ? 3 : 1));
     s.gold += gold;
@@ -885,22 +968,24 @@ export class AdvStore {
       chest = rollChest(m.mapBoss ? 2 : m.boss ? 1 : 0);
       s.chests[chest] = (s.chests[chest] ?? 0) + 1;
     }
-    // heróis novos entram quando o grupo chega na fase deles
     const unlocked: HeroId[] = [];
-    for (const h of HERO_IDS) {
-      if (!s.heroes[h].owned && s.best >= HEROES[h].unlock) {
-        s.heroes[h] = { owned: true, eq: { weapon: starter(h, `${WEAPON_NAMES[h][0]} de Treino`) }, hp: 9999 };
-        if (s.party.length < 4) s.party.push(h);
-        unlocked.push(h);
-      }
-    }
+    this.tickDaily({ kills: 1, bosses: m.boss ? 1 : 0 });
     this.emit();
     return { gold, xp, up, drop, advanced, unlocked, chest };
   }
 
+  /** grupo caiu: depois de 3 derrotas seguidas, volta uma fase para farmar (como no Taskbar Hero) */
   wipe() {
     this.s.kills = 0;
     this.s.rec.wipes++;
+    this.wipeStreak++;
+    let retreated = false;
+    if (this.wipeStreak >= 3 && this.s.stage > 1) {
+      this.s.stage--;
+      this.wipeStreak = 0;
+      retreated = true;
+    }
+    this.lastRetreat = retreated;
     for (const h of this.s.party) this.s.heroes[h].hp = this.stats(h).hp;
     this.emit();
   }
@@ -935,12 +1020,13 @@ export class AdvStore {
   }
   recruit(h: HeroId) {
     const s = this.s;
+    const req = HEROES[h].req;
     if (s.heroes[h].owned) return "owned" as const;
-    if (s.best < HEROES[h].unlock) return "locked" as const;
-    const p = recruitPrice(h, s.best);
-    if (s.gold < p) return "gold" as const;
-    s.gold -= p;
-    s.heroes[h] = { owned: true, eq: { weapon: starter(h, `${WEAPON_NAMES[h][0]} de Treino`) }, hp: 9999 };
+    if (this.power < req.power) return "power" as const;
+    if (s.gold < req.gold) return "gold" as const;
+    s.gold -= req.gold;
+    const kept = s.heroes[h].eq ?? {};
+    s.heroes[h] = { owned: true, eq: kept.weapon ? kept : { ...kept, weapon: starter(h, `${WEAPON_NAMES[h][0]} de Treino`) }, hp: 9999 };
     if (s.party.length < partySize(s.best)) s.party.push(h);
     this.emit();
     return "ok" as const;
@@ -1125,6 +1211,7 @@ export class AdvStore {
     const s = this.s;
     if (s.chests[k] <= 0 || s.inv.length >= BAG_SIZE) return null;
     s.chests[k]--;
+    this.tickDaily({ chests: 1 });
     const c = CHESTS[k];
     const it = makeItem(s.best, { minR: c.minR, luck: c.luck, classes: this.owned });
     s.inv.unshift(it);

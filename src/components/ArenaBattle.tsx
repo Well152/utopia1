@@ -33,7 +33,7 @@ const LIMIT = 45;
 const GAP = 46;
 
 export function lineupOf(s: Save) {
-  return [...s.party].filter((h) => s.heroes[h]?.owned).sort((a, b) => HEROES[a].order - HEROES[b].order);
+  return [...s.party].filter((h) => s.heroes[h]?.owned);
 }
 
 /** Batalha automática entre dois grupos. Termina quando um lado cai ou o tempo acaba (vence quem tiver mais vida). */

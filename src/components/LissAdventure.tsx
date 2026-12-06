@@ -6,7 +6,7 @@ import type { LissPose } from "@/components/LissCharacter";
 import { useLissCtx, useUtaBrain } from "@/components/MascotAssistant";
 import { LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel";
 import {
-  HEROES, KILLS_PER_STAGE, RARITIES, fmt, pointsLeft, heroStats, monsterFor, scenarioFor, scenarioIndex, useAdvStore, xpReq,
+  HEROES, HERO_IDS, KILLS_PER_STAGE, RARITIES, fmt, pointsLeft, recPower, heroStats, monsterFor, scenarioFor, scenarioIndex, useAdvStore, xpReq,
   type HeroId, type Monster, type Stats,
 } from "@/game/adventure";
 import { MonsterSprite, decoTile, groundTile } from "@/game/sprites";
@@ -260,6 +260,7 @@ function AdventureInner({ className }: { className: string }) {
 
       if (!pausedRef.current) {
         sv.rec.time += dt;
+        store.tickDaily({ time: dt });
         if (cc.phase === "walk") {
           cc.scroll += 55 * dt;
           cc.mx -= 85 * dt;
@@ -540,6 +541,7 @@ function AdventureInner({ className }: { className: string }) {
           cc.m = null;
         } else if (cc.phase === "dead" && now > cc.timer) {
           store.wipe();
+          if (store.lastRetreat) showBanner("↩️ Recuando uma fase", "Farme e melhore o grupo para passar");
           for (const h of team) {
             rt(h).lock = 0;
             pose(h, "stretch", 900);
@@ -629,6 +631,9 @@ function AdventureInner({ className }: { className: string }) {
           <span>{sc.emoji}</span>
           <b className="hidden sm:inline">{sc.title}</b>
           <span className="text-white/70">Fase {s.stage}</span>
+          <span className={store.power >= recPower(Math.ceil(s.stage / 5) * 5) ? "adv-rec ok" : "adv-rec low"} title={`Poder do grupo ${fmt(store.power)} · sugerido para o Chefe do Mapa: ${fmt(recPower(Math.ceil(s.stage / 5) * 5))}`}>
+            ⚡{fmt(store.power)}
+          </span>
           <span className="adv-pips">
             {Array.from({ length: KILLS_PER_STAGE }, (_, i) => (
               <i key={i} className={i < s.kills ? "on" : ""} />
@@ -649,11 +654,15 @@ function AdventureInner({ className }: { className: string }) {
           </button>
           <button className="adv-btn" onClick={() => setPanel("gear")} title="Heróis, perfil e habilidades">
             <Users className="h-3.5 w-3.5" />
-            {pointsLeft(s) > 0 && <span className="adv-dot adv-dot-sp">{pointsLeft(s)}</span>}
+            {HERO_IDS.some((h) => store.canRecruit(h)) ? <span className="adv-dot">!</span> : pointsLeft(s) > 0 && <span className="adv-dot adv-dot-sp">{pointsLeft(s)}</span>}
           </button>
           <button className={`adv-btn ${s.inv.length >= BAG_SIZE - 5 ? "adv-bagfull" : ""}`} onClick={() => setPanel("bag")} title={s.inv.length >= BAG_SIZE - 5 ? "Mochila quase cheia! Venda ou equipe itens" : "Mochila"}>
             <Backpack className="h-3.5 w-3.5" />
             {chests > 0 && <span className="adv-dot">{chests}</span>}
+          </button>
+          <button className="adv-btn" onClick={() => setPanel("daily")} title="Missões diárias">
+            <Trophy className="h-3.5 w-3.5" />
+            {store.dailyReady > 0 && <span className="adv-dot">{store.dailyReady}</span>}
           </button>
           <Link to="/arena" className="adv-btn" title="Arena: batalhe contra o grupo de outros membros">
             <Swords className="h-3.5 w-3.5" />

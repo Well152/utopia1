@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Coins, FlaskConical, Hammer, Lock, RefreshCw, Shield, Sparkles, Swords, Heart, Zap, Crosshair, Wand2, Trash2, MapPin, Check,
-  Flame, Timer, Skull, Crown, Star, RotateCcw, Shirt, X,
+  Flame, Timer, Skull, Crown, Star, RotateCcw, Shirt, X, ChevronLeft, ChevronRight, Unlock, Gift,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  BAG_SIZE, CHESTS, COSMETICS, HEROES, HERO_IDS, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
+  BAG_SIZE, CHESTS, COSMETICS, DAILY, HEROES, HERO_IDS, recPower, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
   chestOdds, chestPrice, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
@@ -15,7 +15,7 @@ import { SLOT_ICON } from "@/game/sprites";
 import { ChestArt, ItemIcon } from "@/game/ItemArt";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 
-export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile";
+export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily";
 
 type Reveal = { title: string; color: string; name: string; sub: string; it?: Item; cos?: Cosmetic; kind?: string };
 
@@ -43,8 +43,9 @@ export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab
         </DialogHeader>
 
         <Tabs value={tab ?? "gear"} onValueChange={(v) => onTab(v as AdvTab)}>
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="gear">Heróis</TabsTrigger>
+            <TabsTrigger value="daily">Missões</TabsTrigger>
             <TabsTrigger value="profile">Perfil</TabsTrigger>
             <TabsTrigger value="bag">Mochila</TabsTrigger>
             <TabsTrigger value="shop">Loja</TabsTrigger>
@@ -52,6 +53,7 @@ export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab
           </TabsList>
           <TabsContent value="gear"><HeroesTab store={store} /></TabsContent>
           <TabsContent value="profile"><ProfileTab store={store} /></TabsContent>
+          <TabsContent value="daily"><DailyTab store={store} /></TabsContent>
           <TabsContent value="bag"><BagTab store={store} onReveal={setReveal} /></TabsContent>
           <TabsContent value="shop"><ShopTab store={store} onReveal={setReveal} /></TabsContent>
           <TabsContent value="map"><MapTab store={store} onDone={() => onTab(null)} /></TabsContent>
@@ -188,10 +190,10 @@ function HeroPicker({ store, hero, onPick }: { store: AdvStore; hero: HeroId; on
             <HeroFace id={h} size={30} look={o ? lookOf(s, h).look : undefined} />
             <span className="text-left leading-tight">
               <b className="block text-xs">{d.name}</b>
-              <small className="text-[10px] text-muted-foreground">{o ? d.cls : `Fase ${d.unlock}`}</small>
+              <small className="text-[10px] text-muted-foreground">{o ? d.cls : store.canRecruit(h) ? "pode liberar!" : `⚡${fmt(d.req.power)}`}</small>
             </span>
             {s.party.includes(h) && <Check className="h-3.5 w-3.5 text-emerald-400" />}
-            {!o && <Lock className="h-3 w-3 opacity-60" />}
+            {!o && (store.canRecruit(h) ? <Unlock className="h-3 w-3 text-emerald-400" /> : <Lock className="h-3 w-3 opacity-60" />)}
           </button>
         );
       })}
@@ -211,6 +213,23 @@ function HeroesTab({ store }: { store: AdvStore }) {
 
   return (
     <div className="space-y-3 pt-2">
+      <div className="adv-formation">
+        <span className="adv-formation-lbl">Formação</span>
+        <small className="text-[10px] text-muted-foreground">trás</small>
+        {[...store.lineup].reverse().map((h, ri) => {
+          const i = store.lineup.length - 1 - ri;
+          return (
+            <div key={h} className={`adv-slot ${hero === h ? "is-on" : ""}`} style={{ ["--hc" as string]: HEROES[h].color }} onClick={() => setHero(h)}>
+              <button disabled={i === store.lineup.length - 1} onClick={(e) => { e.stopPropagation(); store.moveParty(h, 1); }} title="Mover para trás"><ChevronLeft className="h-3 w-3" /></button>
+              <HeroFace id={h} size={28} look={lookOf(s, h).look} />
+              <button disabled={i === 0} onClick={(e) => { e.stopPropagation(); store.moveParty(h, -1); }} title="Mover para a frente"><ChevronRight className="h-3 w-3" /></button>
+              <i>{i === 0 ? "Frente" : `${i + 1}º`}</i>
+            </div>
+          );
+        })}
+        <small className="text-[10px] text-muted-foreground">frente ⚔️</small>
+        <span className="ml-auto max-w-[260px] text-[10.5px] leading-tight text-muted-foreground">O da frente leva os golpes (o Tora puxa para ele). Coloque quem aguenta mais na frente e quem ataca de longe atrás.</span>
+      </div>
       <HeroPicker store={store} hero={hero} onPick={setHero} />
 
       <div className="grid gap-4 md:grid-cols-[210px_1fr]">
@@ -241,10 +260,22 @@ function HeroesTab({ store }: { store: AdvStore }) {
               </button>
             </div>
           ) : (
-            <p className="text-center text-xs text-muted-foreground">
-              <Lock className="mr-1 inline h-3 w-3" />
-              Entra no grupo quando você chegar na <b>fase {def.unlock}</b> (vença o Chefe do Mapa antes dela).
-            </p>
+            <div className="w-full space-y-2 text-xs">
+              <p className="text-center text-muted-foreground"><Lock className="mr-1 inline h-3 w-3" /> Herói bloqueado. Requisitos:</p>
+              <Req label="Poder do grupo" icon="⚡" have={store.power} need={def.req.power} />
+              <Req label="Moedas" icon="🪙" have={s.gold} need={def.req.gold} />
+              <button
+                className={`${btnP} w-full justify-center`}
+                disabled={!store.canRecruit(hero)}
+                onClick={() => {
+                  const r = store.recruit(hero);
+                  if (r === "ok") toast.success(`${def.name} foi liberado e entrou para o grupo! 🎉`);
+                  else toast.error(r === "power" ? "Poder do grupo insuficiente: melhore os equipamentos e a árvore" : "Moedas insuficientes");
+                }}
+              >
+                <Unlock className="h-3.5 w-3.5" /> Liberar por {fmt(def.req.gold)} moedas
+              </button>
+            </div>
           )}
         </div>
 
@@ -400,6 +431,52 @@ function LookPane({ store, hero }: { store: AdvStore; hero: HeroId }) {
   );
 }
 
+function Req({ label, icon, have, need }: { label: string; icon: string; have: number; need: number }) {
+  const ok = have >= need;
+  return (
+    <div>
+      <div className="flex justify-between"><span>{icon} {label}</span><b className={ok ? "text-emerald-400" : "text-rose-400"}>{fmt(have)} / {fmt(need)}</b></div>
+      <span className="adv-dmgbar mt-0.5 block"><span style={{ width: `${Math.min(100, (have / Math.max(1, need)) * 100)}%`, background: ok ? "#34d399" : "#f87171" }} /></span>
+    </div>
+  );
+}
+
+function DailyTab({ store }: { store: AdvStore }) {
+  const s = store.s;
+  return (
+    <div className="space-y-2 pt-2">
+      <p className="text-xs text-muted-foreground">As missões renovam todo dia à meia-noite.</p>
+      {DAILY.map((m) => {
+        const have = s.daily[m.key];
+        const done = have >= m.goal;
+        const got = s.daily.claimed.includes(m.id);
+        const shown = m.key === "time" ? `${Math.floor(Math.min(have, m.goal) / 60)}/${m.goal / 60} min` : `${Math.min(have, m.goal)}/${m.goal}`;
+        return (
+          <div key={m.id} className={`adv-mission ${got ? "is-got" : done ? "is-done" : ""}`}>
+            <span className="adv-mission-ic">{got ? "✅" : done ? "🎁" : "📜"}</span>
+            <span className="min-w-0 flex-1">
+              <b className="block text-[13px]">{m.name}</b>
+              <small className="text-[11px] text-muted-foreground">Prêmio: {m.label}</small>
+              <span className="adv-dmgbar mt-1 block"><span style={{ width: `${Math.min(100, (have / m.goal) * 100)}%`, background: done ? "#34d399" : "var(--color-primary)" }} /></span>
+            </span>
+            <span className="w-20 text-right text-xs tabular-nums">{shown}</span>
+            <button
+              className={btnP}
+              disabled={!done || got}
+              onClick={() => {
+                const r = store.claimDaily(m.id);
+                if (r) toast.success(`Missão concluída! ${r.label}`);
+              }}
+            >
+              <Gift className="h-3.5 w-3.5" /> {got ? "Pego" : "Pegar"}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ---------------- perfil ---------------- */
 function ProfileTab({ store }: { store: AdvStore }) {
   const s = store.s;
@@ -494,6 +571,15 @@ function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =>
         </span>
         <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs">
           <input type="checkbox" checked={s.autoPot} onChange={(e) => store.setAutoPot(e.target.checked)} /> Usar poção sozinho
+        </label>
+        <label className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs" title="Itens piores que os equipados são vendidos na hora, sem ocupar a mochila">
+          Venda automática
+          <select className="rounded bg-muted px-1 py-0.5 text-xs" value={s.autoSell} onChange={(e) => store.setAutoSell(Number(e.target.value))}>
+            <option value={-1}>Desligada</option>
+            <option value={0}>Comum</option>
+            <option value={1}>Até Incomum</option>
+            <option value={2}>Até Raro</option>
+          </select>
         </label>
       </div>
 
@@ -730,7 +816,6 @@ function MapTab({ store, onDone }: { store: AdvStore; onDone: () => void }) {
           const here = s.stage >= first && s.stage <= lastS;
           const done = s.best > lastS;
           const cyc = Math.floor(i / SCENARIOS.length);
-          const unlockHero = HERO_IDS.find((h) => HEROES[h].unlock === lastS + 1);
           return (
             <div
               key={i}
@@ -744,8 +829,8 @@ function MapTab({ store, onDone }: { store: AdvStore; onDone: () => void }) {
                 <span className="text-[11px] text-white/70">Fases {first}–{lastS}</span>
               </div>
               <p className="mt-0.5 text-[11px] text-white/70">
-                👹 {sc.boss.name}
-                {unlockHero && !s.heroes[unlockHero].owned && <> · libera <b className="text-white">{HEROES[unlockHero].name}</b></>}
+                👹 {sc.boss.name} · poder sugerido{" "}
+                <b className={store.power >= recPower(lastS) ? "text-emerald-300" : "text-rose-300"}>{fmt(recPower(lastS))}</b>
               </p>
               <div className="mt-2 flex flex-wrap gap-1">
                 {open ? (
