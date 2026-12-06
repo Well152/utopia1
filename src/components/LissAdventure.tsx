@@ -13,7 +13,8 @@ import {
 import { MonsterSprite, decoTile, groundTile } from "@/game/sprites";
 import { HeroSprite, lookOf } from "@/game/heroes";
 import { ChestArt, ItemIcon } from "@/game/ItemArt";
-import { BAG_SIZE, CHESTS, CHEST_ORDER, type ChestKind, type Item } from "@/game/adventure";
+import { PetSprite } from "@/game/pets";
+import { BAG_SIZE, CHESTS, CHEST_ORDER, PET_RARITIES, petById, petPower, type ChestKind, type Item } from "@/game/adventure";
 
 type Float = { id: number; x: number; y: number; text: string; cls: string };
 type Fx = { id: number; kind: string; x: number; y: number; w?: number; dur: number };
@@ -28,13 +29,13 @@ const GAP = 44;
  * Aventura (estilo Taskbar Hero): um grupo de heróis anda sozinho, enfrenta monstros,
  * usa habilidades com efeitos, ganha ouro, XP e equipamentos.
  */
-export function LissAdventure({ className = "" }: { className?: string }) {
+export function LissAdventure({ className = "", big = false }: { className?: string; big?: boolean }) {
   const ctx = useLissCtx();
   if (!ctx || !ctx.enabled) return null;
-  return <AdventureInner className={className} />;
+  return <AdventureInner className={className} big={big} />;
 }
 
-function AdventureInner({ className }: { className: string }) {
+function AdventureInner({ className, big }: { className: string; big: boolean }) {
   const ctx = useLissCtx()!;
   const name = ctx.name ?? "Liss";
   const brain = useUtaBrain(ctx);
@@ -75,6 +76,8 @@ function AdventureInner({ className }: { className: string }) {
     nineUsed: false,
     rage: false,
     bossIn: 0,
+    petT: 0,
+    petRevived: false,
     mHits: 0,
     lunge: 0,
     hero: {} as Partial<Record<HeroId, HeroRt>>,
@@ -136,7 +139,18 @@ function AdventureInner({ className }: { className: string }) {
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   pausedRef.current = paused || store.taken;
-  const [panel, setPanel] = useState<AdvTab | null>(null);
+  const [panel, setPanel] = useState<AdvTab | null>(big ? "gear" : null);
+  // versão grande: a faixa do jogo é ampliada (mesmo jogo, tudo maior)
+  const wrap = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useEffect(() => {
+    if (!big || !wrap.current) return;
+    const el = wrap.current;
+    const ro = new ResizeObserver(() => setScale(Math.max(1, Math.min(2.4, el.clientWidth / 560))));
+    ro.observe(el);
+    setScale(Math.max(1, Math.min(2.4, el.clientWidth / 560)));
+    return () => ro.disconnect();
+  }, [big]);
   const [line, setLine] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const fid = useRef(0);
@@ -271,6 +285,7 @@ function AdventureInner({ className }: { className: string }) {
       cc.curse = 0;
       cc.nineUsed = false;
       cc.rage = false;
+      cc.petRevived = false;
       cc.mx = Math.min(g.w + 30, g.meet + 340);
       cc.phase = "walk";
       cc.mAcc = 0;
@@ -501,6 +516,50 @@ function AdventureInner({ className }: { className: string }) {
             }
           }
 
+          // poder especial do pet
+          const pet = petById(sv.pets?.active);
+          if (pet?.special && m.hp > 0) {
+            const k = petPower(sv.pets.owned[pet.id] ?? 1);
+            cc.petT += dt;
+            const px = g.front - (team.length - 1) * GAP - 34;
+            if (pet.special === "fire" && cc.petT >= 8) {
+              cc.petT = 0;
+              const top = Math.max(...team.map((h) => st[h].atk));
+              const fd = Math.round(top * 1.5 * k);
+              effect("orb orb-fire", px + 20, 70, 380, cc.mx - px - 10);
+              sfx("magic");
+              setTimeout(() => {
+                const mm = c.current.m;
+                if (mm && mm === m && mm.hp > 0) hit(mm, fd, c.current.mx + 14, 10, "adv-f-meteor", `🔥 ${fmt(fd)}`);
+              }, 360);
+            } else if (pet.special === "heal" && cc.petT >= 10) {
+              cc.petT = 0;
+              sfx("heal");
+              for (const o of alive) {
+                sv.heroes[o].hp = Math.min(st[o].hp, sv.heroes[o].hp + st[o].hp * 0.08 * k);
+                effect("heal", xOf(o) - 8, 30, 900);
+              }
+              float(px, 30, "🦄 cura!", "adv-f-heal");
+            }
+          }
+          // Gato Celestial: ressuscita quem caiu (1 vez por luta)
+          if (pet?.special === "revive" && !cc.petRevived) {
+            const fallen = team.find((h) => sv.heroes[h].hp <= 0);
+            if (fallen) {
+              cc.petRevived = true;
+              const k = petPower(sv.pets.owned[pet.id] ?? 1);
+              sv.heroes[fallen].hp = st[fallen].hp * Math.min(1, 0.5 + 0.1 * (k - 1) * 4);
+              rt(fallen).lock = 0;
+              rt(fallen).pose = "idle";
+              effect("revive", xOf(fallen) - 14, 10, 1300);
+              effect("heal", xOf(fallen) - 8, 30, 900);
+              float(xOf(fallen) - 6, 4, "🐱 Ressuscitou!", "adv-f-heal");
+              sfx("meow");
+              setTimeout(() => sfx("heal"), 200);
+              if (cc.phase === "dead") cc.phase = "fight";
+            }
+          }
+
           if (m.hp <= 0) {
             m.hp = 0;
             cc.phase = "dying";
@@ -568,7 +627,7 @@ function AdventureInner({ className }: { className: string }) {
                     pose(o, "dead", 999999);
                   } else pose(o, "hurt", 220);
                 }
-                if (team.every((h) => sv.heroes[h].hp <= 0)) {
+                if (team.every((h) => sv.heroes[h].hp <= 0) && !(petById(sv.pets?.active)?.special === "revive" && !cc.petRevived)) {
                   cc.phase = "dead";
                   cc.timer = now + 2600;
                   showBanner("💀 Grupo derrotado", "Melhore os heróis e tente de novo");
@@ -611,7 +670,7 @@ function AdventureInner({ className }: { className: string }) {
                   sv.heroes[target].hp = 0;
                   pose(target, "dead", 999999);
                   float(xOf(target), 10, "Caiu!", "adv-f-hurt");
-                  if (team.every((h) => sv.heroes[h].hp <= 0)) {
+                  if (team.every((h) => sv.heroes[h].hp <= 0) && !(petById(sv.pets?.active)?.special === "revive" && !cc.petRevived)) {
                     cc.phase = "dead";
                     cc.timer = now + 2600;
                     showBanner("💀 Grupo derrotado", m.boss ? "Melhore os heróis e tente de novo" : "Tentando de novo…");
@@ -700,7 +759,7 @@ function AdventureInner({ className }: { className: string }) {
     { icon: Users, label: "Heróis", run: () => { setMenu(false); setPanel("gear"); } },
   ];
 
-  return (
+  const game = (
     <div
       ref={stage}
       onPointerDown={unlockAudio}
@@ -856,6 +915,15 @@ function AdventureInner({ className }: { className: string }) {
           </div>
         );
       })}
+      {(() => {
+        const pet = petById(s.pets?.active);
+        if (!pet) return null;
+        return (
+          <div className={`adv-pet ${c.current.phase === "walk" ? "is-walk" : ""}`} style={{ transform: `translateX(${heroX(lineup.length - 1) - 40}px)` }} title={`${pet.name} (${PET_RARITIES[pet.r].name}) — ${pet.desc}`}>
+            <PetSprite species={pet.species} size={36} glow={pet.r >= 3 ? PET_RARITIES[pet.r].color : undefined} />
+          </div>
+        );
+      })()}
       {c.current.shield > 0 && <div className="adv-shield-on" style={{ left: heroX(lineup.length - 1) - 10, width: (lineup.length - 1) * GAP + 66 }} />}
 
       {fx.map((f) => (
@@ -927,7 +995,17 @@ function AdventureInner({ className }: { className: string }) {
         </div>
       )}
 
-      <LissAdventurePanel store={store} tab={panel} onTab={setPanel} />
+      {!big && <LissAdventurePanel store={store} tab={panel} onTab={setPanel} />}
+    </div>
+  );
+
+  if (!big) return game;
+  return (
+    <div className="adv-big-page">
+      <div ref={wrap} className="adv-big" style={{ height: 124 * scale }}>
+        <div className="adv-big-inner" style={{ width: `${100 / scale}%`, transform: `scale(${scale})` }}>{game}</div>
+      </div>
+      <LissAdventurePanel store={store} tab={panel ?? "gear"} onTab={(t) => setPanel(t ?? "gear")} inline />
     </div>
   );
 }

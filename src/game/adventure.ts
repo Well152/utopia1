@@ -467,8 +467,54 @@ export const upgradeOpen = (s: Save, u: Upgrade) => upTotal(s) >= UPGRADE_ROW_RE
 export function upMods(s: Save) {
   const o = { atk: 0, hp: 0, def: 0, crit: 0, spd: 0, gold: 0, xp: 0, drop: 0 };
   for (const u of UPGRADES) o[u.key] += (s.up?.[u.id] ?? 0) * u.per;
+  const p = petMods(s);
+  o.gold += p.gold;
+  o.xp += p.xp;
   return o;
 }
+
+/* ------------------------------------------------------------------ */
+/* Pets (Invocação estilo MIR4)                                        */
+/* ------------------------------------------------------------------ */
+export const PET_RARITIES = [
+  { name: "Comum", color: "#a3acb9", rate: 50 },
+  { name: "Incomum", color: "#4ade80", rate: 30 },
+  { name: "Raro", color: "#60a5fa", rate: 14 },
+  { name: "Épico", color: "#c084fc", rate: 5 },
+  { name: "Lendário", color: "#fb923c", rate: 1 },
+];
+export type PetSpecies = "chick" | "bunny" | "fox" | "owl" | "wolf" | "turtle" | "unicorn" | "dragon" | "cat" | "tiger";
+export type PetDef = {
+  id: string; name: string; species: PetSpecies; r: number; desc: string;
+  bonus: Partial<Record<"atk" | "hp" | "def" | "crit" | "gold" | "xp", number>>;
+  special?: "revive" | "fire" | "heal";
+};
+export const PETS: PetDef[] = [
+  { id: "pintinho", name: "Pintinho", species: "chick", r: 0, desc: "+4% de ouro", bonus: { gold: 4 } },
+  { id: "coelho", name: "Coelho Saltitante", species: "bunny", r: 0, desc: "+4% de vida", bonus: { hp: 4 } },
+  { id: "raposa", name: "Raposa Esperta", species: "fox", r: 1, desc: "+3% de crítico", bonus: { crit: 3 } },
+  { id: "coruja", name: "Coruja Sábia", species: "owl", r: 1, desc: "+8% de XP", bonus: { xp: 8 } },
+  { id: "lobo", name: "Lobo Cinzento", species: "wolf", r: 2, desc: "+6% de ataque", bonus: { atk: 6 } },
+  { id: "tartaruga", name: "Tartaruga Anciã", species: "turtle", r: 2, desc: "+10% de defesa", bonus: { def: 10 } },
+  { id: "unicornio", name: "Unicórnio", species: "unicorn", r: 3, desc: "+6% de vida e cura 8% do grupo a cada 10s", bonus: { hp: 6 }, special: "heal" },
+  { id: "dragao", name: "Dragãozinho", species: "dragon", r: 3, desc: "+8% de ataque e sopra fogo no inimigo a cada 8s", bonus: { atk: 8 }, special: "fire" },
+  { id: "gato", name: "Gato Celestial", species: "cat", r: 4, desc: "+10% de vida e RESSUSCITA um herói que cair (1 vez por luta)", bonus: { hp: 10 }, special: "revive" },
+  { id: "tigre", name: "Tigre Branco", species: "tiger", r: 4, desc: "+12% de ataque e +5% de crítico", bonus: { atk: 12, crit: 5 } },
+];
+export const PET_MAX_STARS = 5;
+export const petById = (id?: string | null) => PETS.find((p) => p.id === id);
+/** cada estrela a mais aumenta o bônus em 25% */
+export const petPower = (stars: number) => 1 + (Math.max(1, stars) - 1) * 0.25;
+export function petMods(s: Save) {
+  const o = { atk: 0, hp: 0, def: 0, crit: 0, gold: 0, xp: 0 };
+  const p = petById(s.pets?.active);
+  if (!p) return o;
+  const k = petPower(s.pets.owned[p.id] ?? 1);
+  for (const [key, v] of Object.entries(p.bonus)) o[key as keyof typeof o] += (v as number) * k;
+  return o;
+}
+export const summonCost = (n: number, best: number) => unit(best) * (n >= 10 ? 220 : 25);
+export const PITY_LEGEND = 60;
 
 /** poder sugerido para vencer o Chefe do Mapa daquela fase */
 export const recPower = (stage: number) => Math.round(60 * Math.pow(1.165, stage - 1));
@@ -524,6 +570,7 @@ export type Save = {
   auto: boolean;
   mode: "advance" | "stage" | "map"; // avançar, repetir a fase ou repetir o mapa
   autoEq: boolean; // equipa sozinho itens melhores
+  pets: { owned: Record<string, number>; active: string | null; pity: number; tickets: number; pulls: number }; // estrelas por pet
   ach: string[]; // conquistas já recebidas
   stats2: { chests: number; fusions: number; bestR: number; maxPlus: number };
   up: Record<string, number>; // mapa de melhorias permanentes
@@ -561,6 +608,7 @@ function fresh(): Save {
       wipes: 0, mapBosses: 0, time: 0, elites: 0,
     },
     inv: [], potions: 3, autoPot: true, auto: true, mode: "advance", up: {}, autoEq: false, ach: [],
+    pets: { owned: {}, active: null, pity: 0, tickets: 3, pulls: 0 },
     stats2: { chests: 0, fusions: 0, bestR: 0, maxPlus: 0 },
     chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
   };
@@ -592,6 +640,7 @@ function migrate(raw: Record<string, unknown>): Save {
     if (!s.mode) s.mode = s.auto === false ? "stage" : "advance";
     if (!s.up) s.up = {};
     if (s.autoEq === undefined) s.autoEq = false;
+    s.pets = { ...f.pets, ...(s.pets ?? {}), owned: { ...(s.pets?.owned ?? {}) } };
     if (!s.ach) s.ach = [];
     s.stats2 = { ...f.stats2, ...(s.stats2 ?? {}) };
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
@@ -626,6 +675,8 @@ export function heroStats(s: Save, h: HeroId) {
     atk += e.atk; hp += e.hp; def += e.def; crit += e.crit; spd += e.spd; gold += e.gold;
   }
   const U = upMods(s);
+  const P = petMods(s);
+  U.atk += P.atk; U.hp += P.hp; U.def += P.def; U.crit += P.crit;
   atk *= (1 + t.atkPct / 100) * (1 + U.atk / 100);
   hp *= (1 + t.hpPct / 100) * (1 + U.hp / 100);
   def *= (1 + t.defPct / 100) * (1 + U.def / 100);
@@ -980,6 +1031,55 @@ export class AdvStore {
     if (v) this.autoEquipQuiet();
     this.emit();
   }
+  /* ---------- pets ---------- */
+  /** invocação: n tiros (1 ou 10). 10 tiros garantem pelo menos 1 Raro; 60 sem Lendário garantem 1 */
+  summon(n: number, useTickets: boolean) {
+    const s = this.s;
+    if (useTickets) {
+      if (s.pets.tickets < n) return { err: "Pergaminhos insuficientes" } as const;
+      s.pets.tickets -= n;
+    } else {
+      const c = summonCost(n, s.best);
+      if (s.gold < c) return { err: "Moedas insuficientes" } as const;
+      s.gold -= c;
+    }
+    const out: { pet: PetDef; isNew: boolean; stars: number; gold: number }[] = [];
+    const roll = () => {
+      s.pets.pity++;
+      s.pets.pulls++;
+      if (s.pets.pity >= PITY_LEGEND) return 4;
+      const x = Math.random() * 100;
+      let acc = 0;
+      for (let r = 0; r < PET_RARITIES.length; r++) {
+        acc += PET_RARITIES[r].rate;
+        if (x < acc) return r;
+      }
+      return 0;
+    };
+    for (let i = 0; i < n; i++) {
+      let r = roll();
+      if (n >= 10 && i === n - 1 && out.every((o) => o.pet.r < 2) && r < 2) r = 2;
+      if (r === 4) s.pets.pity = 0;
+      const pool = PETS.filter((p) => p.r === r);
+      const pet = pool[Math.floor(Math.random() * pool.length)];
+      const cur = s.pets.owned[pet.id] ?? 0;
+      let gold = 0;
+      if (cur >= PET_MAX_STARS) {
+        gold = unit(s.best) * 5 * (r + 1);
+        s.gold += gold;
+      } else s.pets.owned[pet.id] = cur + 1;
+      if (!s.pets.active) s.pets.active = pet.id;
+      out.push({ pet, isNew: cur === 0, stars: Math.min(PET_MAX_STARS, cur + 1), gold });
+    }
+    this.emit();
+    return { out } as const;
+  }
+  setPet(id: string | null) {
+    if (id && !this.s.pets.owned[id]) return;
+    this.s.pets.active = id;
+    this.emit();
+  }
+
   /* ---------- conquistas ---------- */
   achState(a: Achievement) {
     return { have: Math.min(a.goal, a.val(this.s)), done: a.val(this.s) >= a.goal, got: this.s.ach.includes(a.id) };
@@ -1051,6 +1151,8 @@ export class AdvStore {
     if (!m.boss && Math.random() < 0.04) s.potions++;
     let advanced = false;
     if (m.elite) s.rec.elites++;
+    if (m.mapBoss) s.pets.tickets += 1;
+    else if (m.boss && Math.random() < 0.15) s.pets.tickets += 1;
     if (m.boss) {
       s.bosses++;
       if (m.mapBoss) s.rec.mapBosses++;

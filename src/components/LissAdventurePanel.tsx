@@ -3,11 +3,11 @@ import { toast } from "sonner";
 import {
   Coins, FlaskConical, Hammer, Lock, RefreshCw, Shield, Sparkles, Swords, Heart, Zap, Crosshair, Wand2, Trash2, MapPin, Check,
   Flame, Timer, Skull, Crown, Star, RotateCcw, Shirt, X, ChevronLeft, ChevronRight, Unlock, Gift, Box, LockOpen,
+  Users, PawPrint, Backpack, Store, ScrollText, Trophy, Map as MapIcon, UserRound,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  BAG_SIZE, CHESTS, COSMETICS, DAILY, ACHIEVEMENTS, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, cubeCost, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
+  BAG_SIZE, CHESTS, COSMETICS, DAILY, ACHIEVEMENTS, PETS, PET_RARITIES, PET_MAX_STARS, PITY_LEGEND, petById, petPower, summonCost, type PetDef, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, cubeCost, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
   chestOdds, chestPrice, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
@@ -15,59 +15,236 @@ import { SLOT_ICON } from "@/game/sprites";
 import { ChestArt, CubeArt, ItemIcon } from "@/game/ItemArt";
 import { sfx } from "@/game/sfx";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
+import { PetSprite } from "@/game/pets";
 
-export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily" | "upgrades" | "cube" | "ach";
+export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily" | "upgrades" | "cube" | "ach" | "pets" | "summon";
 
 type Reveal = { title: string; color: string; name: string; sub: string; it?: Item; cos?: Cosmetic; kind?: string; cube?: boolean };
 
-export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab: AdvTab | null; onTab: (t: AdvTab | null) => void }) {
+/** itens do menu do jogo (na versão grande vira um menu lateral) */
+const MENU: { id: AdvTab; label: string; icon: typeof Coins; badge?: (st: AdvStore) => number }[] = [
+  { id: "gear", label: "Heróis", icon: Users, badge: (st) => (HERO_IDS.some((h) => st.canRecruit(h)) ? 1 : pointsLeft(st.s)) },
+  { id: "pets", label: "Pets", icon: PawPrint },
+  { id: "summon", label: "Invocação", icon: Sparkles, badge: (st) => st.s.pets.tickets },
+  { id: "bag", label: "Mochila", icon: Backpack, badge: (st) => Object.values(st.s.chests).reduce((a, b) => a + b, 0) },
+  { id: "cube", label: "Cubo", icon: Box },
+  { id: "shop", label: "Loja", icon: Store },
+  { id: "upgrades", label: "Melhorias", icon: Hammer },
+  { id: "daily", label: "Missões", icon: ScrollText, badge: (st) => st.dailyReady },
+  { id: "ach", label: "Conquistas", icon: Trophy, badge: (st) => st.achReady },
+  { id: "map", label: "Mapa", icon: MapIcon },
+  { id: "profile", label: "Perfil", icon: UserRound },
+];
+
+function PanelBody({ store, tab, onTab, setReveal }: { store: AdvStore; tab: AdvTab; onTab: (t: AdvTab | null) => void; setReveal: (r: Reveal) => void }) {
+  switch (tab) {
+    case "gear": return <HeroesTab store={store} />;
+    case "pets": return <PetsTab store={store} onTab={onTab} />;
+    case "summon": return <SummonTab store={store} />;
+    case "profile": return <ProfileTab store={store} />;
+    case "daily": return <DailyTab store={store} />;
+    case "ach": return <AchTab store={store} />;
+    case "upgrades": return <UpgradesTab store={store} />;
+    case "cube": return <CubeTab store={store} onReveal={setReveal} />;
+    case "bag": return <BagTab store={store} onReveal={setReveal} />;
+    case "shop": return <ShopTab store={store} onReveal={setReveal} />;
+    case "map": return <MapTab store={store} onDone={() => onTab(null)} />;
+  }
+}
+
+export function LissAdventurePanel({ store, tab, onTab, inline }: { store: AdvStore; tab: AdvTab | null; onTab: (t: AdvTab | null) => void; inline?: boolean }) {
   const s = store.s;
   const [reveal, setReveal] = useState<Reveal | null>(null);
   useEffect(() => {
     if (tab === "shop") store.ensureShop();
   }, [tab, store]);
 
+  const header = (
+    <div className="adv-menu-head">
+      <div>
+        <p className="adv-menu-title">Aventura da Guilda <span>Nv {s.lvl}</span></p>
+        <p className="adv-menu-sub">⚡ Poder {fmt(store.power)} · Fase {s.stage} (recorde {s.best}) · {fmt(s.total)} monstros · {s.bosses} chefes</p>
+      </div>
+      <div className="adv-menu-wallet">
+        <span title="Moedas"><Coins className="h-4 w-4" /> {fmt(s.gold)}</span>
+        <span title="Pergaminhos de invocação" className="text-[#c084fc]">📜 {s.pets.tickets}</span>
+        <span title="Poções" className="text-[#ff7ac6]"><FlaskConical className="h-4 w-4" /> {s.potions}</span>
+      </div>
+    </div>
+  );
+  const nav = (vertical: boolean) => (
+    <nav className={vertical ? "adv-menu-nav" : "adv-menu-tabs"}>
+      {MENU.map((m) => {
+        const b = m.badge?.(store) ?? 0;
+        return (
+          <button key={m.id} className={(tab ?? "gear") === m.id ? "on" : ""} onClick={() => { sfx("click"); onTab(m.id); }}>
+            <m.icon className="h-4 w-4" />
+            <span>{m.label}</span>
+            {b > 0 && <i>{b}</i>}
+          </button>
+        );
+      })}
+    </nav>
+  );
+
+  if (inline) {
+    return (
+      <section className="adv-menu adv-menu-inline">
+        {header}
+        <div className="adv-menu-grid">
+          {nav(true)}
+          <div className="adv-menu-body">
+            <PanelBody store={store} tab={tab ?? "gear"} onTab={(t) => onTab(t ?? "gear")} setReveal={setReveal} />
+          </div>
+        </div>
+        {reveal && <ChestReveal r={reveal} onClose={() => setReveal(null)} />}
+      </section>
+    );
+  }
+
   return (
     <Dialog open={!!tab} onOpenChange={(o) => !o && onTab(null)}>
-      <DialogContent className="adv-panel max-h-[90vh] max-w-3xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex flex-wrap items-center gap-2 pr-8">
-            Aventura da Guilda
-            <span className="rounded-md bg-primary/15 px-2 py-0.5 text-xs font-bold text-primary">Nv {s.lvl}</span>
-            <span className="ml-auto flex items-center gap-1 text-sm font-bold text-[#ffd34d]">
-              <Coins className="h-4 w-4" /> {fmt(s.gold)}
-            </span>
-          </DialogTitle>
-          <DialogDescription>
-            Poder do grupo {fmt(store.power)} · Fase {s.stage} (recorde {s.best}) · {fmt(s.total)} monstros · {s.bosses} chefes
-          </DialogDescription>
+      <DialogContent className="adv-panel adv-menu max-h-[90vh] max-w-3xl overflow-y-auto">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Aventura da Guilda</DialogTitle>
+          <DialogDescription>Menu do jogo</DialogDescription>
         </DialogHeader>
-
-        <Tabs value={tab ?? "gear"} onValueChange={(v) => onTab(v as AdvTab)}>
-          <TabsList className="adv-tabs-scroll flex w-full justify-start overflow-x-auto">
-            <TabsTrigger value="gear">Heróis</TabsTrigger>
-            <TabsTrigger value="cube">Cubo</TabsTrigger>
-            <TabsTrigger value="upgrades">Melhorias</TabsTrigger>
-            <TabsTrigger value="daily">Missões</TabsTrigger>
-            <TabsTrigger value="ach">Conquistas{store.achReady > 0 ? ` (${store.achReady})` : ""}</TabsTrigger>
-            <TabsTrigger value="profile">Perfil</TabsTrigger>
-            <TabsTrigger value="bag">Mochila</TabsTrigger>
-            <TabsTrigger value="shop">Loja</TabsTrigger>
-            <TabsTrigger value="map">Mapa</TabsTrigger>
-          </TabsList>
-          <TabsContent value="gear"><HeroesTab store={store} /></TabsContent>
-          <TabsContent value="profile"><ProfileTab store={store} /></TabsContent>
-          <TabsContent value="daily"><DailyTab store={store} /></TabsContent>
-          <TabsContent value="ach"><AchTab store={store} /></TabsContent>
-          <TabsContent value="upgrades"><UpgradesTab store={store} /></TabsContent>
-          <TabsContent value="cube"><CubeTab store={store} onReveal={setReveal} /></TabsContent>
-          <TabsContent value="bag"><BagTab store={store} onReveal={setReveal} /></TabsContent>
-          <TabsContent value="shop"><ShopTab store={store} onReveal={setReveal} /></TabsContent>
-          <TabsContent value="map"><MapTab store={store} onDone={() => onTab(null)} /></TabsContent>
-        </Tabs>
+        {header}
+        {nav(false)}
+        {tab && <PanelBody store={store} tab={tab} onTab={onTab} setReveal={setReveal} />}
         {reveal && <ChestReveal r={reveal} onClose={() => setReveal(null)} />}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/* ---------------- pets ---------------- */
+function Stars({ n, max = PET_MAX_STARS }: { n: number; max?: number }) {
+  return (
+    <span className="adv-stars">
+      {Array.from({ length: max }, (_, i) => (
+        <i key={i} className={i < n ? "on" : ""}>★</i>
+      ))}
+    </span>
+  );
+}
+
+function PetsTab({ store, onTab }: { store: AdvStore; onTab: (t: AdvTab | null) => void }) {
+  const s = store.s;
+  const active = petById(s.pets.active);
+  return (
+    <div className="space-y-3 pt-2">
+      <div className="adv-pet-hero" style={{ ["--rc" as string]: active ? PET_RARITIES[active.r].color : "#888" }}>
+        {active ? (
+          <>
+            <div className="adv-pet-big"><PetSprite species={active.species} size={120} glow={PET_RARITIES[active.r].color} /></div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: PET_RARITIES[active.r].color }}>Pet ativo · {PET_RARITIES[active.r].name}</p>
+              <p className="text-lg font-bold">{active.name}</p>
+              <Stars n={s.pets.owned[active.id] ?? 1} />
+              <p className="mt-1 text-xs text-muted-foreground">{active.desc} · bônus ×{petPower(s.pets.owned[active.id] ?? 1).toFixed(2)} pelas estrelas</p>
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">Você ainda não tem pet. Faça uma <button className="font-bold text-primary underline" onClick={() => onTab("summon")}>Invocação</button>! Você começa com 3 pergaminhos.</p>
+        )}
+      </div>
+      <p className="text-[11px] text-muted-foreground">O pet ativo segue o grupo e dá bônus para todos os heróis (também na Arena). Pets repetidos sobem estrelas (até 5★, cada uma +25% de bônus).</p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {PETS.map((p) => {
+          const stars = s.pets.owned[p.id] ?? 0;
+          const rc = PET_RARITIES[p.r].color;
+          return (
+            <button
+              key={p.id}
+              className={`adv-pet-card ${stars ? "" : "is-locked"} ${s.pets.active === p.id ? "is-on" : ""}`}
+              style={{ ["--rc" as string]: rc }}
+              disabled={!stars}
+              onClick={() => { store.setPet(p.id); sfx("click"); toast.success(`${p.name} agora acompanha o grupo!`); }}
+              title={p.desc}
+            >
+              <span className="adv-pet-r">{PET_RARITIES[p.r].name}</span>
+              <PetSprite species={p.species} size={64} />
+              <b>{stars ? p.name : "???"}</b>
+              {stars ? <Stars n={stars} /> : <small>Não invocado</small>}
+              <small className="line-clamp-2">{p.desc}</small>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+type SummonRes = { pet: PetDef; isNew: boolean; stars: number; gold: number };
+function SummonTab({ store }: { store: AdvStore }) {
+  const s = store.s;
+  const [res, setRes] = useState<SummonRes[] | null>(null);
+  const [flip, setFlip] = useState(0);
+  const pull = (n: number, tickets: boolean) => {
+    const r = store.summon(n, tickets);
+    if (!("out" in r)) return toast.error(r.err);
+    setRes(r.out);
+    setFlip(0);
+    sfx("cube");
+    r.out.forEach((o, i) =>
+      setTimeout(() => {
+        setFlip(i + 1);
+        sfx(o.pet.r >= 4 ? "legend" : o.pet.r >= 3 ? "chest" : "item");
+      }, 900 + i * 260),
+    );
+  };
+  const c1 = summonCost(1, s.best), c10 = summonCost(10, s.best);
+  return (
+    <div className="space-y-3 pt-2">
+      <div className="adv-summon-banner">
+        <div className="adv-summon-pets">
+          <PetSprite species="cat" size={92} glow="#fb923c" />
+          <PetSprite species="tiger" size={80} glow="#fb923c" />
+          <PetSprite species="dragon" size={70} glow="#c084fc" />
+        </div>
+        <div>
+          <p className="adv-summon-title">Invocação de Pets</p>
+          <p className="text-xs text-white/75">Lendários: <b className="text-[#fb923c]">Gato Celestial</b> (ressuscita) e <b className="text-[#fb923c]">Tigre Branco</b>. 10 tiros garantem um Raro ou melhor.</p>
+          <p className="mt-1 text-[11px] text-white/60">Garantia de Lendário em {PITY_LEGEND - s.pets.pity} tiros · Pergaminhos 📜 caem dos chefes</p>
+        </div>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="adv-summon-box">
+          <b>1 tiro</b>
+          <div className="flex flex-wrap gap-1.5">
+            <button className={btnP} disabled={s.pets.tickets < 1} onClick={() => pull(1, true)}>📜 1 pergaminho</button>
+            <button className={btnS} disabled={s.gold < c1} onClick={() => pull(1, false)}><Coins className="h-3 w-3" /> {fmt(c1)}</button>
+          </div>
+        </div>
+        <div className="adv-summon-box is-10">
+          <b>10 tiros <small>(desconto + Raro garantido)</small></b>
+          <div className="flex flex-wrap gap-1.5">
+            <button className={btnP} disabled={s.pets.tickets < 10} onClick={() => pull(10, true)}>📜 10 pergaminhos</button>
+            <button className={btnS} disabled={s.gold < c10} onClick={() => pull(10, false)}><Coins className="h-3 w-3" /> {fmt(c10)}</button>
+          </div>
+        </div>
+      </div>
+      {res && (
+        <div className={`adv-summon-res ${res.length > 1 ? "is-10" : ""}`}>
+          {res.map((o, i) => (
+            <div key={i} className={`adv-summon-card ${flip > i ? "is-open" : ""} r${o.pet.r}`} style={{ ["--rc" as string]: PET_RARITIES[o.pet.r].color }}>
+              <div className="front">✦</div>
+              <div className="back">
+                <PetSprite species={o.pet.species} size={56} glow={o.pet.r >= 3 ? PET_RARITIES[o.pet.r].color : undefined} />
+                <b>{o.pet.name}</b>
+                <small>{o.isNew ? "NOVO!" : o.gold ? `+${fmt(o.gold)} 🪙` : `${o.stars}★`}</small>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="adv-rates">
+        {PET_RARITIES.map((r) => (
+          <span key={r.name} style={{ color: r.color }}>{r.name} {r.rate}%</span>
+        ))}
+      </div>
+    </div>
   );
 }
 
