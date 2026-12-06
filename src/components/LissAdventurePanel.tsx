@@ -7,7 +7,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  BAG_SIZE, CHESTS, COSMETICS, DAILY, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, cubeCost, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
+  BAG_SIZE, CHESTS, COSMETICS, DAILY, ACHIEVEMENTS, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, cubeCost, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
   chestOdds, chestPrice, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
@@ -16,7 +16,7 @@ import { ChestArt, CubeArt, ItemIcon } from "@/game/ItemArt";
 import { sfx } from "@/game/sfx";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 
-export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily" | "upgrades" | "cube";
+export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily" | "upgrades" | "cube" | "ach";
 
 type Reveal = { title: string; color: string; name: string; sub: string; it?: Item; cos?: Cosmetic; kind?: string; cube?: boolean };
 
@@ -49,6 +49,7 @@ export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab
             <TabsTrigger value="cube">Cubo</TabsTrigger>
             <TabsTrigger value="upgrades">Melhorias</TabsTrigger>
             <TabsTrigger value="daily">Missões</TabsTrigger>
+            <TabsTrigger value="ach">Conquistas{store.achReady > 0 ? ` (${store.achReady})` : ""}</TabsTrigger>
             <TabsTrigger value="profile">Perfil</TabsTrigger>
             <TabsTrigger value="bag">Mochila</TabsTrigger>
             <TabsTrigger value="shop">Loja</TabsTrigger>
@@ -57,6 +58,7 @@ export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab
           <TabsContent value="gear"><HeroesTab store={store} /></TabsContent>
           <TabsContent value="profile"><ProfileTab store={store} /></TabsContent>
           <TabsContent value="daily"><DailyTab store={store} /></TabsContent>
+          <TabsContent value="ach"><AchTab store={store} /></TabsContent>
           <TabsContent value="upgrades"><UpgradesTab store={store} /></TabsContent>
           <TabsContent value="cube"><CubeTab store={store} onReveal={setReveal} /></TabsContent>
           <TabsContent value="bag"><BagTab store={store} onReveal={setReveal} /></TabsContent>
@@ -452,6 +454,45 @@ function Req({ label, icon, have, need }: { label: string; icon: string; have: n
   );
 }
 
+function AchTab({ store }: { store: AdvStore }) {
+  const done = ACHIEVEMENTS.filter((a) => store.s.ach.includes(a.id)).length;
+  return (
+    <div className="space-y-2 pt-2">
+      <p className="text-xs text-muted-foreground">
+        Conquistas para a vida toda: {done}/{ACHIEVEMENTS.length} concluídas.
+      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {ACHIEVEMENTS.map((a) => {
+          const st = store.achState(a);
+          return (
+            <div key={a.id} className={`adv-mission ${st.got ? "is-got" : st.done ? "is-done" : ""}`}>
+              <span className="adv-mission-ic">{a.icon}</span>
+              <span className="min-w-0 flex-1">
+                <b className="block text-[13px]">{a.name}</b>
+                <small className="block text-[11px] text-muted-foreground">{a.desc} · {a.label}</small>
+                <span className="adv-dmgbar mt-1 block"><span style={{ width: `${(st.have / a.goal) * 100}%`, background: st.done ? "#34d399" : "var(--color-primary)" }} /></span>
+              </span>
+              <button
+                className={btnP}
+                disabled={!st.done || st.got}
+                onClick={() => {
+                  const r = store.claimAch(a.id);
+                  if (r) {
+                    sfx("level");
+                    toast.success(`Conquista: ${r.name}! ${r.label}`);
+                  }
+                }}
+              >
+                {st.got ? "✓" : <Gift className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function DailyTab({ store }: { store: AdvStore }) {
   const s = store.s;
   return (
@@ -716,6 +757,9 @@ function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =>
         </span>
         <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs">
           <input type="checkbox" checked={s.autoPot} onChange={(e) => store.setAutoPot(e.target.checked)} /> Usar poção sozinho
+        </label>
+        <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs" title="Sempre que pegar um item melhor, ele é equipado sozinho">
+          <input type="checkbox" checked={s.autoEq} onChange={(e) => store.setAutoEq(e.target.checked)} /> Equipar melhores sozinho
         </label>
         <label className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs" title="Itens piores que os equipados são vendidos na hora, sem ocupar a mochila">
           Venda automática

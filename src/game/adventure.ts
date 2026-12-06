@@ -472,6 +472,25 @@ export function upMods(s: Save) {
 
 /** poder sugerido para vencer o Chefe do Mapa daquela fase */
 export const recPower = (stage: number) => Math.round(60 * Math.pow(1.165, stage - 1));
+export type Achievement = { id: string; name: string; icon: string; desc: string; goal: number; val: (s: Save) => number; reward: { gold?: number; chest?: ChestKind; n?: number }; label: string };
+const ownedCount = (s: Save) => HERO_IDS.filter((h) => s.heroes[h]?.owned).length;
+export const ACHIEVEMENTS: Achievement[] = [
+  { id: "k100", name: "Caçador", icon: "🗡️", desc: "Derrote 100 monstros", goal: 100, val: (s) => s.total, reward: { gold: 20 }, label: "20× ouro" },
+  { id: "k1000", name: "Exterminador", icon: "⚔️", desc: "Derrote 1.000 monstros", goal: 1000, val: (s) => s.total, reward: { chest: "r", n: 2 }, label: "2 Baús de Prata" },
+  { id: "k10000", name: "Lenda da Guilda", icon: "👑", desc: "Derrote 10.000 monstros", goal: 10000, val: (s) => s.total, reward: { chest: "d" }, label: "Baú de Diamante" },
+  { id: "s10", name: "Explorador", icon: "🗺️", desc: "Chegue na fase 10", goal: 10, val: (s) => s.best, reward: { gold: 40 }, label: "40× ouro" },
+  { id: "s25", name: "Aventureiro", icon: "🧭", desc: "Chegue na fase 25", goal: 25, val: (s) => s.best, reward: { chest: "e" }, label: "Baú de Ouro" },
+  { id: "s50", name: "Conquistador", icon: "🏔️", desc: "Chegue na fase 50", goal: 50, val: (s) => s.best, reward: { chest: "d" }, label: "Baú de Diamante" },
+  { id: "s80", name: "Volta ao Mundo", icon: "🌍", desc: "Termine os 16 mapas (fase 80)", goal: 81, val: (s) => s.best, reward: { chest: "m" }, label: "Baú Mítico" },
+  { id: "mb5", name: "Matador de Chefes", icon: "👹", desc: "Vença 5 Chefes do Mapa", goal: 5, val: (s) => s.rec?.mapBosses ?? 0, reward: { chest: "e" }, label: "Baú de Ouro" },
+  { id: "h3", name: "Equipe Formada", icon: "👥", desc: "Libere 3 heróis", goal: 3, val: ownedCount, reward: { gold: 60 }, label: "60× ouro" },
+  { id: "h7", name: "Guilda Completa", icon: "🏰", desc: "Libere os 7 heróis", goal: 7, val: ownedCount, reward: { chest: "m" }, label: "Baú Mítico" },
+  { id: "c25", name: "Abridor de Baús", icon: "🎁", desc: "Abra 25 baús", goal: 25, val: (s) => s.stats2?.chests ?? 0, reward: { chest: "r", n: 3 }, label: "3 Baús de Prata" },
+  { id: "f10", name: "Alquimista", icon: "🧊", desc: "Faça 10 fusões no Cubo", goal: 10, val: (s) => s.stats2?.fusions ?? 0, reward: { chest: "e" }, label: "Baú de Ouro" },
+  { id: "r4", name: "Sorte Lendária", icon: "🟠", desc: "Consiga um item Lendário", goal: 4, val: (s) => s.stats2?.bestR ?? 0, reward: { gold: 100 }, label: "100× ouro" },
+  { id: "r5", name: "Toque Mítico", icon: "💗", desc: "Consiga um item Mítico", goal: 5, val: (s) => s.stats2?.bestR ?? 0, reward: { chest: "d" }, label: "Baú de Diamante" },
+  { id: "p10", name: "Ferreiro Mestre", icon: "🔨", desc: "Aprimore um item até +10", goal: 10, val: (s) => s.stats2?.maxPlus ?? 0, reward: { chest: "e", n: 2 }, label: "2 Baús de Ouro" },
+];
 export const cubeCost = (r: number, best: number) => Math.round(unit(best) * 4 * Math.pow(2.2, r));
 export const MAX_PLUS = 15;
 export const BAG_SIZE = 150;
@@ -504,6 +523,9 @@ export type Save = {
   autoPot: boolean;
   auto: boolean;
   mode: "advance" | "stage" | "map"; // avançar, repetir a fase ou repetir o mapa
+  autoEq: boolean; // equipa sozinho itens melhores
+  ach: string[]; // conquistas já recebidas
+  stats2: { chests: number; fusions: number; bestR: number; maxPlus: number };
   up: Record<string, number>; // mapa de melhorias permanentes
   chests: Record<ChestKind, number>;
   shop: { items: Item[]; at: number };
@@ -538,7 +560,8 @@ function fresh(): Save {
       best: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0 },
       wipes: 0, mapBosses: 0, time: 0, elites: 0,
     },
-    inv: [], potions: 3, autoPot: true, auto: true, mode: "advance", up: {},
+    inv: [], potions: 3, autoPot: true, auto: true, mode: "advance", up: {}, autoEq: false, ach: [],
+    stats2: { chests: 0, fusions: 0, bestR: 0, maxPlus: 0 },
     chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
   };
 }
@@ -568,6 +591,9 @@ function migrate(raw: Record<string, unknown>): Save {
     if (s.autoSell === undefined) s.autoSell = -1;
     if (!s.mode) s.mode = s.auto === false ? "stage" : "advance";
     if (!s.up) s.up = {};
+    if (s.autoEq === undefined) s.autoEq = false;
+    if (!s.ach) s.ach = [];
+    s.stats2 = { ...f.stats2, ...(s.stats2 ?? {}) };
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
     s.chests = { ...f.chests, ...(s.chests ?? {}) };
     s.tree = { ...f.tree, ...(s.tree ?? {}) };
@@ -931,7 +957,45 @@ export class AdvStore {
       return false;
     }
     this.s.inv.unshift(it);
+    if (it.r > this.s.stats2.bestR) this.s.stats2.bestR = it.r;
+    if (this.s.autoEq) this.autoEquipQuiet();
     return true;
+  }
+  /** equipa sem avisar (usado pelo "equipar sozinho") */
+  autoEquipQuiet() {
+    for (const h of this.lineup.concat(this.owned.filter((x) => !this.s.party.includes(x)))) {
+      for (const { id } of SLOTS) {
+        const best = this.s.inv.filter((x) => x.slot === id && this.canUse(h, x)).sort((a, b) => itemScore(b) - itemScore(a))[0];
+        const cur = this.s.heroes[h].eq[id];
+        if (best && (!cur || itemScore(best) > itemScore(cur))) {
+          this.s.inv = this.s.inv.filter((x) => x.id !== best.id);
+          if (cur) this.s.inv.unshift(cur);
+          this.s.heroes[h].eq[id] = best;
+        }
+      }
+    }
+  }
+  setAutoEq(v: boolean) {
+    this.s.autoEq = v;
+    if (v) this.autoEquipQuiet();
+    this.emit();
+  }
+  /* ---------- conquistas ---------- */
+  achState(a: Achievement) {
+    return { have: Math.min(a.goal, a.val(this.s)), done: a.val(this.s) >= a.goal, got: this.s.ach.includes(a.id) };
+  }
+  claimAch(id: string) {
+    const a = ACHIEVEMENTS.find((x) => x.id === id);
+    const s = this.s;
+    if (!a || s.ach.includes(id) || a.val(s) < a.goal) return null;
+    s.ach.push(id);
+    if (a.reward.gold) s.gold += a.reward.gold * unit(s.best);
+    if (a.reward.chest) s.chests[a.reward.chest] = (s.chests[a.reward.chest] ?? 0) + (a.reward.n ?? 1);
+    this.emit();
+    return a;
+  }
+  get achReady() {
+    return ACHIEVEMENTS.filter((a) => !this.s.ach.includes(a.id) && a.val(this.s) >= a.goal).length;
   }
   worstEquippedPublic(it: Item) {
     let worst = Infinity;
@@ -1170,6 +1234,8 @@ export class AdvStore {
     out.plus = Math.floor(Math.max(...items.map((x) => x.plus)) / 2);
     s.inv = s.inv.filter((x) => !ids.includes(x.id));
     s.inv.unshift(out);
+    s.stats2.fusions++;
+    if (out.r > s.stats2.bestR) s.stats2.bestR = out.r;
     this.emit();
     return { item: out, lucky } as const;
   }
@@ -1238,6 +1304,7 @@ export class AdvStore {
     s.gold -= c;
     const ok = Math.random() * 100 < enhanceChance(it);
     if (ok) it.plus++;
+    if (it.plus > s.stats2.maxPlus) s.stats2.maxPlus = it.plus;
     this.emit();
     return ok ? ("ok" as const) : ("fail" as const);
   }
@@ -1320,6 +1387,9 @@ export class AdvStore {
     const c = CHESTS[k];
     const it = makeItem(s.best, { minR: c.minR, luck: c.luck, classes: this.owned });
     s.inv.unshift(it);
+    s.stats2.chests++;
+    if (it.r > s.stats2.bestR) s.stats2.bestR = it.r;
+    if (s.autoEq) this.autoEquipQuiet();
     this.emit();
     return it;
   }

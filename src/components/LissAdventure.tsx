@@ -729,6 +729,18 @@ function AdventureInner({ className }: { className: string }) {
             <i className={`boss ${s.kills >= KILLS_PER_STAGE ? "on" : ""}`} />
           </span>
         </button>
+      {/* baús guardados: ficam no jogo, clique para abrir */}
+        <div className="adv-chests">
+          {([...CHEST_ORDER, "g"] as ChestKind[]).filter((k) => (s.chests[k] ?? 0) > 0).map((k) => (
+            <button key={k} className="adv-chest-btn" onClick={() => openChestHere(k)} title={`${CHESTS[k].name} — clique para abrir`} style={{ ["--rc" as string]: CHESTS[k].color }}>
+              <ChestArt kind={k} size={18} />
+              {s.chests[k] > 1 && <b>{s.chests[k]}</b>}
+            </button>
+          ))}
+          {Object.values(s.chests).reduce((a, b) => a + b, 0) > 2 && (
+            <button className="adv-chest-all" onClick={openAll} title="Abrir todos os baús">abrir todos</button>
+          )}
+        </div>
         <div className="ml-auto flex items-center gap-1">
           <span className="adv-chip" title={`XP ${fmt(s.xp)} / ${fmt(xpReq(s.lvl))}`}>
             <b>Nv {s.lvl}</b>
@@ -748,9 +760,9 @@ function AdventureInner({ className }: { className: string }) {
             <Backpack className="h-3.5 w-3.5" />
             {chests > 0 && <span className="adv-dot">{chests}</span>}
           </button>
-          <button className="adv-btn" onClick={() => setPanel("daily")} title="Missões diárias">
+          <button className="adv-btn" onClick={() => setPanel(store.dailyReady ? "daily" : store.achReady ? "ach" : "daily")} title="Missões e conquistas">
             <Trophy className="h-3.5 w-3.5" />
-            {store.dailyReady > 0 && <span className="adv-dot">{store.dailyReady}</span>}
+            {store.dailyReady + store.achReady > 0 && <span className="adv-dot">{store.dailyReady + store.achReady}</span>}
           </button>
           <Link to="/arena" className="adv-btn" title="Arena: batalhe contra o grupo de outros membros">
             <Swords className="h-3.5 w-3.5" />
@@ -828,6 +840,7 @@ function AdventureInner({ className }: { className: string }) {
                 )}
               </div>
             )}
+            <span className="adv-hero-name" style={{ color: HEROES[h].color }}>{HEROES[h].name}</span>
             <div className="adv-bar adv-bar-hp" title={`${HEROES[h].name}: ${fmt(hs.hp)} / ${fmt(st.hp)} HP`}>
               <span style={{ width: `${Math.max(0, Math.min(100, (hs.hp / st.hp) * 100))}%` }} />
               <em style={{ width: `${cdPct}%`, background: HEROES[h].color }} />
@@ -864,18 +877,6 @@ function AdventureInner({ className }: { className: string }) {
           </span>
         </span>
       ))}
-      {/* baús guardados: ficam no jogo, clique para abrir */}
-      <div className="adv-chests">
-        {([...CHEST_ORDER, "g"] as ChestKind[]).filter((k) => (s.chests[k] ?? 0) > 0).map((k) => (
-          <button key={k} className="adv-chest-btn" onClick={() => openChestHere(k)} title={`${CHESTS[k].name} — clique para abrir`} style={{ ["--rc" as string]: CHESTS[k].color }}>
-            <ChestArt kind={k} size={24} />
-            {s.chests[k] > 1 && <b>{s.chests[k]}</b>}
-          </button>
-        ))}
-        {Object.values(s.chests).reduce((a, b) => a + b, 0) > 2 && (
-          <button className="adv-chest-all" onClick={openAll} title="Abrir todos os baús">abrir todos</button>
-        )}
-      </div>
       {opening && (
         <div key={opening.id} className="adv-opening" style={{ ["--rc" as string]: RARITIES[opening.it.r].color }}>
           <i className="adv-opening-rays" />
