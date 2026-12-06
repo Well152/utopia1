@@ -1121,6 +1121,24 @@ export class AdvStore {
     }
     return worst;
   }
+  /** vende vários itens de uma vez (os protegidos ficam) */
+  sellMany(ids: string[]) {
+    const s = this.s;
+    const set = new Set(ids);
+    let g = 0, n = 0;
+    s.inv = s.inv.filter((it) => {
+      if (set.has(it.id) && !it.lock) {
+        g += sellPrice(it);
+        n++;
+        return false;
+      }
+      return true;
+    });
+    s.gold += g;
+    this.emit();
+    return { g, n };
+  }
+
   toggleLock(id: string) {
     const it = this.s.inv.find((x) => x.id === id) ?? Object.values(this.s.heroes).flatMap((h) => Object.values(h.eq)).find((x) => x?.id === id);
     if (!it) return;

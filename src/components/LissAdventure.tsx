@@ -13,7 +13,7 @@ import {
 import { MonsterSprite, decoTile, groundTile } from "@/game/sprites";
 import { HeroSprite, lookOf } from "@/game/heroes";
 import { ChestArt, ItemIcon } from "@/game/ItemArt";
-import { BAG_SIZE, CHESTS, type ChestKind, type Item } from "@/game/adventure";
+import { BAG_SIZE, CHESTS, CHEST_ORDER, type ChestKind, type Item } from "@/game/adventure";
 
 type Float = { id: number; x: number; y: number; text: string; cls: string };
 type Fx = { id: number; kind: string; x: number; y: number; w?: number; dur: number };
@@ -90,6 +90,43 @@ function AdventureInner({ className }: { className: string }) {
   const drops = useRef<Drop[]>([]);
   const [dropList, setDropList] = useState<Drop[]>([]);
   const [pickups, setPickups] = useState<Pickup[]>([]);
+  const [opening, setOpening] = useState<{ id: number; k: ChestKind; it: Item } | null>(null);
+  const openAllRef = useRef<number | null>(null);
+
+  /** abre um baú ali no jogo (estilo Taskbar Hero) */
+  const openChestHere = useCallback(
+    (k: ChestKind) => {
+      unlockAudio();
+      if (store.s.inv.length >= BAG_SIZE) {
+        toast.error("Mochila cheia! Venda alguns itens antes de abrir baús.");
+        return false;
+      }
+      const it = store.openChest(k);
+      if (!it) return false;
+      const id = ++fid.current;
+      sfx("chestShake");
+      setOpening({ id, k, it });
+      setTimeout(() => {
+        sfx(it.r >= 4 ? "legend" : "chest");
+        setPickups((p) => [...p.slice(-2), { id, it }]);
+        setTimeout(() => setPickups((p) => p.filter((x) => x.id !== id)), 3200);
+      }, 450);
+      setTimeout(() => setOpening((o) => (o?.id === id ? null : o)), 1500);
+      return true;
+    },
+    [store],
+  );
+  const openAll = () => {
+    if (openAllRef.current) return;
+    openAllRef.current = window.setInterval(() => {
+      const k = ([...CHEST_ORDER, "g"] as ChestKind[]).find((x) => (store.s.chests[x] ?? 0) > 0);
+      if (!k || !openChestHere(k)) {
+        if (openAllRef.current) clearInterval(openAllRef.current);
+        openAllRef.current = null;
+      }
+    }, 650);
+  };
+  useEffect(() => () => { if (openAllRef.current) clearInterval(openAllRef.current); }, []);
   const [fx, setFx] = useState<Fx[]>([]);
   const [shake, setShake] = useState(false);
   const [muted, setMutedS] = useState(isMuted());
@@ -827,13 +864,33 @@ function AdventureInner({ className }: { className: string }) {
           </span>
         </span>
       ))}
+      {/* baús guardados: ficam no jogo, clique para abrir */}
+      <div className="adv-chests">
+        {([...CHEST_ORDER, "g"] as ChestKind[]).filter((k) => (s.chests[k] ?? 0) > 0).map((k) => (
+          <button key={k} className="adv-chest-btn" onClick={() => openChestHere(k)} title={`${CHESTS[k].name} — clique para abrir`} style={{ ["--rc" as string]: CHESTS[k].color }}>
+            <ChestArt kind={k} size={24} />
+            {s.chests[k] > 1 && <b>{s.chests[k]}</b>}
+          </button>
+        ))}
+        {Object.values(s.chests).reduce((a, b) => a + b, 0) > 2 && (
+          <button className="adv-chest-all" onClick={openAll} title="Abrir todos os baús">abrir todos</button>
+        )}
+      </div>
+      {opening && (
+        <div key={opening.id} className="adv-opening" style={{ ["--rc" as string]: RARITIES[opening.it.r].color }}>
+          <i className="adv-opening-rays" />
+          <span className="adv-opening-chest"><ChestArt kind={opening.k} size={36} open /></span>
+          <span className="adv-opening-item"><ItemIcon it={opening.it} size={26} /></span>
+        </div>
+      )}
+
       <div className="adv-pickups">
         {pickups.map((p) =>
           p.chest ? (
             <div key={p.id} className="adv-pickup" style={{ ["--rc" as string]: CHESTS[p.chest].color }}>
               <ChestArt kind={p.chest} size={24} />
               <span className="min-w-0">
-                <small>Baú! · abra na mochila</small>
+                <small>Baú! · clique nele para abrir</small>
                 <b>{CHESTS[p.chest].name}</b>
               </span>
             </div>

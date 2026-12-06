@@ -1464,3 +1464,35 @@ button.adv-chip:hover { border-color: rgb(255 255 255 / .3); }
 .cube-core { filter: drop-shadow(0 0 6px var(--cc)); }
 .adv-reveal-box .cube-art.is-spin .cube-body { animation: cube-charge 1.5s ease-in forwards; }
 @keyframes cube-charge { 0% { transform: scale(1) rotate(0); } 70% { transform: scale(1.2) rotate(-10deg); filter: brightness(1.5); } 100% { transform: scale(1.5) rotate(10deg); filter: brightness(3); } }
+
+/* ---------- baús no jogo (clique para abrir) ---------- */
+.adv-chests { position: absolute; left: 8px; top: 27px; z-index: 5; display: flex; align-items: flex-end; gap: 3px; }
+.adv-chest-btn { position: relative; display: grid; place-items: center; width: 30px; height: 26px; border-radius: .45rem; cursor: pointer;
+  background: rgb(10 8 16 / .45); border: 1px solid color-mix(in oklab, var(--rc) 55%, transparent); box-shadow: 0 0 10px -3px var(--rc);
+  animation: chest-idle 1.6s ease-in-out infinite; transition: transform .12s; }
+.adv-chest-btn:nth-child(2) { animation-delay: .2s; } .adv-chest-btn:nth-child(3) { animation-delay: .4s; }
+.adv-chest-btn:hover { transform: translateY(-3px) scale(1.12); animation-play-state: paused; }
+.adv-chest-btn:active { transform: scale(.92); }
+.adv-chest-btn b { position: absolute; right: -5px; top: -6px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 99px; font-size: 9px; line-height: 14px; text-align: center;
+  background: var(--rc); color: #120a06; font-weight: 900; }
+@keyframes chest-idle { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-8deg); } 90% { transform: rotate(8deg); } 95% { transform: rotate(-4deg); } }
+.adv-chest-all { align-self: center; height: 18px; padding: 0 .4rem; border-radius: .4rem; font-size: 9.5px; font-weight: 700; color: #fff; background: rgb(10 8 16 / .55); border: 1px solid rgb(255 255 255 / .15); }
+.adv-chest-all:hover { background: var(--color-primary); }
+.adv-opening { position: absolute; left: 12px; top: 22px; z-index: 6; width: 60px; height: 64px; pointer-events: none; }
+.adv-opening-rays { position: absolute; left: 50%; top: 50%; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in oklab, var(--rc) 55%, transparent) 0 12deg, transparent 12deg 26deg);
+  mask: radial-gradient(closest-side, #000 25%, transparent); animation: rv-spin 2s linear infinite, op-rays 1.5s ease-out forwards; }
+@keyframes op-rays { 0%, 25% { opacity: 0; transform: scale(.3); } 45% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.3); } }
+.adv-opening-chest { position: absolute; left: 12px; bottom: 6px; animation: op-chest 1.5s ease-out forwards; }
+.adv-opening-chest .chest-lid { animation: op-lid 1.5s ease-out forwards; }
+@keyframes op-chest { 0% { transform: scale(.6); } 10%, 20% { transform: scale(1) rotate(-8deg); } 15%, 25% { transform: scale(1) rotate(8deg); } 30% { transform: scale(1.12) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
+@keyframes op-lid { 0%, 28% { transform: rotate(0); } 40%, 100% { transform: rotate(-35deg) translate(-3px, -3px); } }
+.adv-opening-item { position: absolute; left: 17px; bottom: 14px; opacity: 0; filter: drop-shadow(0 0 6px var(--rc)); animation: op-item 1.5s cubic-bezier(.2,1.4,.4,1) forwards; }
+@keyframes op-item { 0%, 28% { opacity: 0; transform: translateY(0) scale(.3); } 45% { opacity: 1; transform: translateY(-30px) scale(1.25); } 80% { opacity: 1; transform: translateY(-34px) scale(1.1); } 100% { opacity: 0; transform: translate(40px, -40px) scale(.6); } }
+
+/* ---------- selecionar e vender vários ---------- */
+.adv-rpick { padding: .25rem .55rem; border-radius: .5rem; font-size: 11px; font-weight: 700; color: var(--rc); border: 1px solid color-mix(in oklab, var(--rc) 55%, transparent); background: color-mix(in oklab, var(--rc) 10%, transparent); }
+.adv-rpick:hover { background: color-mix(in oklab, var(--rc) 22%, transparent); }
+.adv-picked .adv-tile { outline: 2px solid #f43f5e; outline-offset: 1px; }
+.adv-picked::after { content: "✓"; position: absolute; right: -4px; top: -6px; z-index: 2; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  font-size: 10px; font-weight: 900; color: #fff; background: #f43f5e; }

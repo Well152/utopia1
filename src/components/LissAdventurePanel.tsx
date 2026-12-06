@@ -684,6 +684,11 @@ function ProfileTab({ store }: { store: AdvStore }) {
 function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) => void }) {
   const s = store.s;
   const [sel, setSel] = useState<string | null>(null);
+  const [multi, setMulti] = useState(false);
+  const [picks, setPicks] = useState<string[]>([]);
+  const pickSet = new Set(picks);
+  const pickGold = s.inv.filter((x) => pickSet.has(x.id) && !x.lock).reduce((a, x) => a + sellPrice(x), 0);
+  const selectRarity = (r: number) => setPicks((p) => Array.from(new Set([...p, ...s.inv.filter((x) => x.r === r && !x.lock).map((x) => x.id)])));
   const it = s.inv.find((x) => x.id === sel) ?? null;
   const sorted = useMemo(() => [...s.inv].sort((a, b) => b.r - a.r || itemScore(b) - itemScore(a)), [s.inv, store.ver]); // eslint-disable-line react-hooks/exhaustive-deps
   const user = it ? bestUser(store, it) : null;
@@ -736,9 +741,51 @@ function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =>
               </button>
             </span>
           </div>
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <button className={multi ? btnP : btnS} onClick={() => { setMulti((m) => !m); setPicks([]); }}>
+              <Check className="h-3.5 w-3.5" /> {multi ? "Selecionando…" : "Selecionar vários"}
+            </button>
+            {multi && (
+              <>
+                {RARITIES.map((r, i) =>
+                  s.inv.some((x) => x.r === i && !x.lock) ? (
+                    <button key={i} className="adv-rpick" style={{ ["--rc" as string]: r.color }} onClick={() => selectRarity(i)}>
+                      + {r.name}
+                    </button>
+                  ) : null,
+                )}
+                <button className={btnS} onClick={() => setPicks(s.inv.filter((x) => !x.lock).map((x) => x.id))}>Todos</button>
+                <button className={btnS} onClick={() => setPicks([])}>Limpar</button>
+                <button
+                  className={`${btn} bg-rose-500 text-white hover:opacity-90`}
+                  disabled={!picks.length}
+                  onClick={() => {
+                    const r = store.sellMany(picks);
+                    setPicks([]);
+                    setSel(null);
+                    sfx("coin");
+                    toast.success(`Vendeu ${r.n} itens por ${fmt(r.g)} de ouro`);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Vender {picks.length} · {fmt(pickGold)}
+                </button>
+              </>
+            )}
+          </div>
           <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
             {sorted.map((x) => (
-              <ItemTile key={x.id} it={x} active={x.id === sel} onClick={() => setSel(x.id)} />
+              <span key={x.id} className={`relative ${multi && pickSet.has(x.id) ? "adv-picked" : ""}`}>
+                <ItemTile
+                  it={x}
+                  active={!multi && x.id === sel}
+                  onClick={() => {
+                    if (multi) {
+                      if (x.lock) return toast("Item protegido 🔒 (destrave para vender)");
+                      setPicks((p) => (p.includes(x.id) ? p.filter((y) => y !== x.id) : [...p, x.id]));
+                    } else setSel(x.id);
+                  }}
+                />
+              </span>
             ))}
             {Array.from({ length: Math.max(0, 16 - sorted.length) }, (_, i) => (
               <div key={i} className="adv-tile adv-tile-empty" />
