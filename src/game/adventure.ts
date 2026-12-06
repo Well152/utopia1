@@ -665,7 +665,12 @@ export class AdvStore {
     this.lastPush = Date.now();
     const s = this.s;
     s.lastSeen = Date.now();
-    void supabase.from("adventure_saves" as never).upsert({ user_id: this.user, data: s, power: this.power, best: s.best, lvl: s.lvl } as never);
+    supabase
+      .from("adventure_saves" as never)
+      .upsert({ user_id: this.user, data: s, power: this.power, best: s.best, lvl: s.lvl } as never)
+      .then(({ error }) => {
+        if (error) console.warn("[aventura] não salvou na nuvem:", error.message);
+      });
   }
   private persistLocal() {
     try {
