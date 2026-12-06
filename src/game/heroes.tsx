@@ -1,0 +1,211 @@
+import { LissCharacter, type LissPose } from "@/components/LissCharacter";
+import type { HeroId } from "./adventure";
+
+/**
+ * Heróis do grupo. Todos usam as mesmas camadas da Liss (l-all, l-leg-*, l-arm-*, l-head)
+ * para reaproveitar as animações de andar, atacar, comemorar etc.
+ */
+export function HeroSprite({ id, pose, weapon, talking = false }: { id: HeroId; pose: LissPose; weapon?: string | null; talking?: boolean }) {
+  if (id === "liss") return <LissCharacter pose={pose} talking={talking} weapon={weapon} />;
+  const Body = id === "kael" ? Kael : id === "nyra" ? Nyra : Tora;
+  return (
+    <svg viewBox="0 0 100 150" className={`liss hero-${id} pose-${pose}`} aria-hidden>
+      <ellipse className="l-shadow" cx="50" cy="146" rx="20" ry="3.5" fill="#000" opacity=".35" />
+      <Body w={weapon ?? "#a3acb9"} />
+      <g className="l-fx l-hearts">
+        <path d="M14 30 c-2.5 -3.5 -8 -1 -5 3.5 l5 5 l5 -5 c3 -4.5 -2.5 -7 -5 -3.5z" fill="#ffd34d" />
+        <path d="M88 22 c-2 -3 -6 -1 -4 2.8 l4 4 l4 -4 c2 -3.8 -2 -5.8 -4 -2.8z" fill="#fff3a0" />
+      </g>
+    </svg>
+  );
+}
+
+const shoe = (x: number) => (
+  <>
+    <path d={`M${x - 4} 134 q0 -4 6 -4 h8 q5 0 5 4 v4 h-19z`} fill="#141418" stroke="#000" strokeWidth=".8" />
+    <path d={`M${x - 4} 138 h19 v2 q0 2 -2 2 h-15 q-2 0 -2 -2z`} fill="#2a2a30" />
+  </>
+);
+
+/* ---------------- Kael — arqueiro (óculos escuros, camisa branca, bolsa transversal) ---------------- */
+function Kael({ w }: { w: string }) {
+  return (
+    <g className="l-all">
+      {/* aljava nas costas */}
+      <g transform="rotate(-18 34 86)">
+        <rect x="28" y="70" width="10" height="30" rx="3" fill="#5a3a24" stroke="#2a1a10" strokeWidth=".8" />
+        <path d="M30 70 l-1 -8 M33 70 l0 -9 M36 70 l1 -8" stroke="#c9a06a" strokeWidth="1.2" />
+        <path d="M28 62 l2 -3 l2 3z M32 61 l1.5 -3 l1.5 3z M36 62 l2 -3 l1 3z" fill="#4ade80" />
+      </g>
+      <g className="l-leg l-leg-l">
+        <path d="M38 102 L49 102 L48 132 L37 132 Z" fill="#1a1a20" stroke="#0a0a0e" strokeWidth="1" />
+        {shoe(36)}
+      </g>
+      <g className="l-leg l-leg-r">
+        <path d="M51 102 L62 102 L63 132 L52 132 Z" fill="#1a1a20" stroke="#0a0a0e" strokeWidth="1" />
+        {shoe(51)}
+      </g>
+      <g className="l-torso">
+        <path d="M31 74 Q50 67 69 74 L68 101 Q50 104 32 101 Z" fill="#f6f6fa" stroke="#b9b9c8" strokeWidth="1.1" />
+        <path d="M42 70 L50 79 L58 70 L55 67 L50 73 L45 67 Z" fill="#ffffff" stroke="#b9b9c8" strokeWidth=".9" />
+        <path d="M50 79 V100" stroke="#d6d6e0" strokeWidth=".8" />
+        <circle cx="50" cy="84" r=".9" fill="#c9c9d6" /><circle cx="50" cy="91" r=".9" fill="#c9c9d6" />
+        {/* cinto */}
+        <rect x="32" y="98" width="36" height="5" rx="1" fill="#141418" />
+        <rect x="47" y="98.4" width="7" height="4.2" rx=".6" fill="none" stroke="#b8bcc6" strokeWidth="1" />
+        {/* alça transversal */}
+        <path d="M35 72 L66 100" stroke="#3a2a22" strokeWidth="4.2" strokeLinecap="round" />
+        <rect x="45" y="80" width="5" height="4" rx=".6" fill="none" stroke="#1a1210" strokeWidth="1" transform="rotate(42 47 82)" />
+      </g>
+      <g className="l-arm l-arm-l">
+        <path d="M34 76 Q26 86 29 95" stroke="#f0f0f6" strokeWidth="9" strokeLinecap="round" fill="none" />
+        <path d="M27.5 92 h6" stroke="#d6d6e2" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="29" cy="98" r="4" fill="#efc2a6" stroke="#c99a80" strokeWidth=".6" />
+      </g>
+      <g className="l-arm l-arm-r">
+        <path d="M66 76 Q74 86 71 95" stroke="#f0f0f6" strokeWidth="9" strokeLinecap="round" fill="none" />
+        <path d="M68 92 h6" stroke="#d6d6e2" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="71" cy="98" r="4" fill="#efc2a6" stroke="#c99a80" strokeWidth=".6" />
+        {/* arco */}
+        <g className="l-weapon">
+          <path d="M75 76 Q88 98 75 120" stroke="#5a3a24" strokeWidth="3" fill="none" strokeLinecap="round" />
+          <path d="M75 76 Q88 98 75 120" stroke={w} strokeWidth="1.2" fill="none" opacity=".9" />
+          <path d="M75 76 L75 120" stroke="#e8e8f0" strokeWidth=".7" />
+          <path className="l-arrow" d="M58 98 H88 M86 96 l3 2 l-3 2" stroke="#c9a06a" strokeWidth="1.2" fill="none" />
+        </g>
+      </g>
+      <g className="l-head">
+        <ellipse cx="27" cy="46" rx="4" ry="6" fill="#efc2a6" stroke="#c99a80" strokeWidth=".6" />
+        <ellipse cx="73" cy="46" rx="4" ry="6" fill="#efc2a6" stroke="#c99a80" strokeWidth=".6" />
+        <path d="M29 36 Q29 64 50 68 Q71 64 71 36 Q71 18 50 18 Q29 18 29 36 Z" fill="#f3c9ad" />
+        {/* barba por fazer */}
+        <path d="M31 46 Q32 64 50 67 Q68 64 69 46 Q66 58 58 60 Q50 57 42 60 Q34 58 31 46 Z" fill="#6a5040" opacity=".45" />
+        <path d="M43 57 Q50 54 57 57 Q50 56.5 43 57 Z" fill="#4a3428" opacity=".7" />
+        <path d="M46 60.5 Q50 62 54 60.5" stroke="#b9786a" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+        {/* cabelo com degradê */}
+        <path d="M29 38 Q28 14 50 12 Q73 13 71 38 Q70 30 66 28 Q60 22 50 23 Q38 23 33 30 Q30 33 29 38 Z" fill="#2a2320" />
+        <path d="M29 38 Q29 32 32 29 L32 40 Z M71 38 Q71 32 68 29 L68 40 Z" fill="#5a524c" opacity=".7" />
+        <path d="M36 17 Q50 11 66 18 M40 15 Q52 12 62 15" stroke="#4a3e38" strokeWidth="1" fill="none" />
+        {/* óculos escuros */}
+        <g className="l-glasses">
+          <path d="M30 40 h40" stroke="#3a1a1a" strokeWidth="2" />
+          <rect x="31" y="39" width="17" height="11" rx="3" fill="#120a0c" stroke="#3a1a1a" strokeWidth="1.6" />
+          <rect x="52" y="39" width="17" height="11" rx="3" fill="#120a0c" stroke="#3a1a1a" strokeWidth="1.6" />
+          <g className="l-glint">
+            <path d="M34 42 l4 0" stroke="#fff" strokeWidth="1.2" strokeLinecap="round" opacity=".7" />
+            <path d="M55 42 l4 0" stroke="#fff" strokeWidth="1.2" strokeLinecap="round" opacity=".7" />
+          </g>
+        </g>
+        {/* folhinha (erva verde) aparece na boca ao usar a habilidade */}
+        <path className="l-herb" d="M52 61 q6 -1 9 -5 q-5 0 -9 5z" fill="#4ade80" stroke="#1f7a3a" strokeWidth=".6" />
+      </g>
+    </g>
+  );
+}
+
+/* ---------------- Nyra — maga ---------------- */
+function Nyra({ w }: { w: string }) {
+  return (
+    <g className="l-all">
+      <g className="l-leg l-leg-l">
+        <path d="M40 112 L48 112 L47 132 L39 132 Z" fill="#2a2040" />
+        {shoe(38)}
+      </g>
+      <g className="l-leg l-leg-r">
+        <path d="M52 112 L60 112 L61 132 L53 132 Z" fill="#2a2040" />
+        {shoe(51)}
+      </g>
+      <g className="l-torso">
+        <path d="M33 74 Q50 67 67 74 L74 118 Q50 124 26 118 Z" fill="#4c2a8a" stroke="#1e1038" strokeWidth="1.2" />
+        <path d="M50 76 L50 120" stroke="#c9a0ff" strokeWidth="1.2" />
+        <path d="M27 116 Q50 122 73 116" stroke="#ffd34d" strokeWidth="1.6" fill="none" />
+        <rect x="34" y="94" width="32" height="4" rx="1" fill="#2a1650" />
+        <circle cx="50" cy="96" r="2.6" fill="#ffd34d" />
+      </g>
+      <g className="l-arm l-arm-l">
+        <path d="M35 76 Q27 86 30 96" stroke="#4c2a8a" strokeWidth="9" strokeLinecap="round" fill="none" />
+        <circle cx="30" cy="99" r="3.6" fill="#ffe3d6" />
+      </g>
+      <g className="l-arm l-arm-r">
+        <path d="M65 76 Q73 86 70 96" stroke="#4c2a8a" strokeWidth="9" strokeLinecap="round" fill="none" />
+        <circle cx="70" cy="99" r="3.6" fill="#ffe3d6" />
+        <g className="l-weapon">
+          <path d="M72 128 L76 72" stroke="#6a4a2a" strokeWidth="3" strokeLinecap="round" />
+          <path d="M72 72 q4 -6 8 0" stroke="#c9a06a" strokeWidth="1.6" fill="none" />
+          <circle className="l-orb" cx="76" cy="66" r="5.5" fill={w} stroke="#fff" strokeWidth=".8" />
+          <circle cx="74.5" cy="64.5" r="1.6" fill="#fff" opacity=".8" />
+        </g>
+      </g>
+      <g className="l-head">
+        <path d="M24 44 Q22 70 30 78 L40 70 L60 70 L70 78 Q78 70 76 44 Z" fill="#1e2a5a" />
+        <ellipse cx="50" cy="46" rx="21" ry="20" fill="#ffe8de" />
+        <path d="M29 42 Q32 28 50 28 Q68 28 71 42 Q60 36 50 40 Q40 36 29 42 Z" fill="#2a3a7a" />
+        <ellipse cx="42" cy="49" rx="2.6" ry="3.2" fill="#2a1a4a" />
+        <ellipse cx="58" cy="49" rx="2.6" ry="3.2" fill="#2a1a4a" />
+        <circle cx="43" cy="48" r=".9" fill="#fff" /><circle cx="59" cy="48" r=".9" fill="#fff" />
+        <ellipse cx="36" cy="56" rx="3" ry="1.6" fill="#ff9fcf" opacity=".5" />
+        <ellipse cx="64" cy="56" rx="3" ry="1.6" fill="#ff9fcf" opacity=".5" />
+        <path d="M47 58 Q50 60 53 58" stroke="#b9486f" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+        {/* chapéu */}
+        <path d="M14 34 Q50 22 86 34 Q50 42 14 34 Z" fill="#3a1f6e" stroke="#1e1038" strokeWidth="1" />
+        <path d="M30 32 Q40 0 66 -6 Q58 8 64 30 Z" fill="#4c2a8a" stroke="#1e1038" strokeWidth="1" />
+        <path d="M31 30 Q50 25 64 29" stroke="#ffd34d" strokeWidth="2.4" fill="none" />
+        <path d="M50 14 l1.5 3 l3 .5 l-2.2 2 l.6 3 l-2.9 -1.5 l-2.9 1.5 l.6 -3 l-2.2 -2 l3 -.5z" fill="#ffd34d" />
+      </g>
+    </g>
+  );
+}
+
+/* ---------------- Tora — guardião ---------------- */
+function Tora({ w }: { w: string }) {
+  return (
+    <g className="l-all">
+      <g className="l-leg l-leg-l">
+        <path d="M36 102 L48 102 L47 132 L36 132 Z" fill="#6a7080" stroke="#2a2e38" strokeWidth="1" />
+        {shoe(35)}
+      </g>
+      <g className="l-leg l-leg-r">
+        <path d="M52 102 L64 102 L64 132 L53 132 Z" fill="#6a7080" stroke="#2a2e38" strokeWidth="1" />
+        {shoe(51)}
+      </g>
+      <g className="l-arm l-arm-l">
+        <path d="M33 76 Q24 86 27 96" stroke="#8a93a6" strokeWidth="10" strokeLinecap="round" fill="none" />
+        <circle cx="27" cy="99" r="4" fill="#e6b898" />
+        <path d="M27 99 L14 82" stroke="#6a4a2a" strokeWidth="3" strokeLinecap="round" />
+        <rect x="6" y="74" width="14" height="10" rx="2" fill="#9aa3b4" stroke="#3a3e48" strokeWidth="1" transform="rotate(-40 13 79)" />
+      </g>
+      <g className="l-torso">
+        <path d="M28 74 Q50 64 72 74 L71 102 Q50 107 29 102 Z" fill="#a8b0c2" stroke="#3a3e48" strokeWidth="1.3" />
+        <path d="M36 78 Q50 72 64 78 L62 96 Q50 100 38 96 Z" fill="#c9d0de" stroke="#5a6070" strokeWidth=".8" />
+        <path d="M50 78 L50 98" stroke="#fbbf24" strokeWidth="2" />
+        <circle cx="31" cy="76" r="6" fill="#8a93a6" stroke="#3a3e48" />
+        <circle cx="69" cy="76" r="6" fill="#8a93a6" stroke="#3a3e48" />
+      </g>
+      <g className="l-head">
+        <path d="M28 46 Q28 18 50 17 Q72 18 72 46 L72 60 Q50 70 28 60 Z" fill="#9aa3b4" stroke="#3a3e48" strokeWidth="1.3" />
+        <path d="M32 44 h36 v6 h-36z" fill="#1a1c22" />
+        <path className="mon-glow" d="M36 46 h10 M54 46 h10" stroke="#ffd34d" strokeWidth="1.6" />
+        <path d="M50 18 L50 66" stroke="#fbbf24" strokeWidth="2" />
+        <path d="M48 17 Q44 2 60 -2 Q54 8 56 18 Z" fill="#e0402a" stroke="#7a1a10" strokeWidth=".8" />
+        <path d="M34 58 Q50 64 66 58" stroke="#5a6070" strokeWidth="1" fill="none" />
+      </g>
+      <g className="l-arm l-arm-r">
+        <path d="M67 76 Q76 86 73 96" stroke="#8a93a6" strokeWidth="10" strokeLinecap="round" fill="none" />
+        <circle cx="73" cy="99" r="4" fill="#e6b898" />
+        <g className="l-weapon">
+          <path d="M66 82 Q84 80 86 90 Q86 112 74 120 Q62 112 62 90 Q62 84 66 82 Z" fill="#5a6070" stroke={w} strokeWidth="2.4" />
+          <path d="M74 88 l3 7 l7 .5 l-5.5 4.5 l2 7 l-6.5 -4 l-6.5 4 l2 -7 l-5.5 -4.5 l7 -.5z" fill="#fbbf24" opacity=".9" />
+        </g>
+      </g>
+    </g>
+  );
+}
+
+/* retrato pequeno (só a cabeça) para os painéis */
+export function HeroFace({ id, size = 34 }: { id: HeroId; size?: number }) {
+  return (
+    <span className="hero-face" style={{ width: size, height: size }}>
+      <HeroSprite id={id} pose="idle" />
+    </span>
+  );
+}

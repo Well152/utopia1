@@ -1,5 +1,5 @@
 /** Liss — personagem original desenhada em SVG (cada parte do corpo anima separada). */
-export type LissPose = "idle" | "walk" | "run" | "wave" | "dance" | "sit" | "sleep" | "happy" | "point" | "look" | "stretch" | "attack" | "attack2" | "hurt" | "dead" | "cast";
+export type LissPose = "idle" | "walk" | "run" | "wave" | "dance" | "sit" | "sleep" | "happy" | "point" | "look" | "stretch" | "attack" | "attack2" | "hurt" | "dead" | "cast" | "shoot" | "shoot2" | "eat";
 
 export function LissCharacter({ pose, talking, blush, weapon }: { pose: LissPose; talking: boolean; blush?: boolean; weapon?: string | null }) {
   return (

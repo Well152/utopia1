@@ -1,9 +1,56 @@
 /**
  * Aventura da Liss — mini-jogo idle no estilo "Taskbar Hero".
- * A Liss anda sozinha pelos cenários, luta, ganha ouro, XP e equipamentos.
+ * Um grupo de heróis anda sozinho pelos cenários, luta, ganha ouro, XP e equipamentos.
  * O progresso fica salvo no navegador (por conta) e continua rendendo offline.
  */
 import { useSyncExternalStore } from "react";
+
+/* ------------------------------------------------------------------ */
+/* Heróis                                                              */
+/* ------------------------------------------------------------------ */
+export type HeroId = "liss" | "kael" | "nyra" | "tora";
+
+export type HeroDef = {
+  id: HeroId;
+  name: string;
+  cls: string;
+  role: string;
+  color: string;
+  order: number; // quem fica na frente (menor = frente)
+  base: { atk: number; atkL: number; hp: number; hpL: number; defL: number; crit: number; aspd: number };
+  ranged: boolean;
+  unlock: number; // fase mínima para recrutar
+  price: number; // em "unidades" de ouro
+  skills: { name: string; cd: number; desc: string; icon: string }[];
+};
+
+export const HEROES: Record<HeroId, HeroDef> = {
+  liss: {
+    id: "liss", name: "Liss", cls: "Espadachim", role: "Suporte · cura", color: "#ff7ac6", order: 1,
+    base: { atk: 5, atkL: 2, hp: 50, hpL: 10, defL: 0.5, crit: 5, aspd: 1 }, ranged: false, unlock: 1, price: 0,
+    skills: [{ name: "Pétalas Curativas", cd: 12, icon: "🌸", desc: "Corte de pétalas (2,5× ataque) e cura o grupo em 25% da vida." }],
+  },
+  kael: {
+    id: "kael", name: "Kael", cls: "Arqueiro", role: "Dano à distância", color: "#4ade80", order: 2,
+    base: { atk: 6, atkL: 2.4, hp: 38, hpL: 7, defL: 0.3, crit: 10, aspd: 1.15 }, ranged: true, unlock: 1, price: 0,
+    skills: [
+      { name: "Erva Verde", cd: 16, icon: "🌿", desc: "Mastiga a erva verde: por 8s ganha +70% de velocidade, +25% de crítico e flechas venenosas." },
+      { name: "Flecha Perfurante", cd: 10, icon: "🏹", desc: "Disparo carregado que causa 4× o ataque." },
+    ],
+  },
+  nyra: {
+    id: "nyra", name: "Nyra", cls: "Maga", role: "Dano mágico", color: "#a78bfa", order: 3,
+    base: { atk: 8, atkL: 3, hp: 32, hpL: 6, defL: 0.25, crit: 6, aspd: 0.7 }, ranged: true, unlock: 10, price: 120,
+    skills: [{ name: "Meteoro", cd: 14, icon: "☄️", desc: "Invoca um meteoro que causa 5× o ataque e atordoa o inimigo por 1,5s." }],
+  },
+  tora: {
+    id: "tora", name: "Tora", cls: "Guardião", role: "Tanque · escudo", color: "#fbbf24", order: 0,
+    base: { atk: 3.5, atkL: 1.4, hp: 80, hpL: 16, defL: 1, crit: 3, aspd: 0.8 }, ranged: false, unlock: 25, price: 400,
+    skills: [{ name: "Muralha Dourada", cd: 15, icon: "🛡️", desc: "Ergue um escudo no grupo que absorve 30% da vida do Tora e provoca o inimigo." }],
+  },
+};
+export const HERO_IDS = Object.keys(HEROES) as HeroId[];
+export const partySize = (best: number) => (best >= 40 ? 4 : best >= 15 ? 3 : 2);
 
 /* ------------------------------------------------------------------ */
 /* Itens                                                               */
@@ -32,7 +79,8 @@ export const RARITIES = [
 export type Item = {
   id: string;
   slot: Slot;
-  r: number; // raridade
+  cls?: HeroId; // armas são de uma classe
+  r: number;
   lvl: number;
   name: string;
   atk: number;
@@ -44,8 +92,13 @@ export type Item = {
   plus: number;
 };
 
-const BASE_NAMES: Record<Slot, string[]> = {
-  weapon: ["Espada", "Lâmina", "Katana", "Sabre", "Montante"],
+const WEAPON_NAMES: Record<HeroId, string[]> = {
+  liss: ["Espada", "Katana", "Sabre", "Lâmina Florida"],
+  kael: ["Arco", "Arco Longo", "Besta", "Arco Composto"],
+  nyra: ["Cajado", "Varinha", "Grimório", "Orbe"],
+  tora: ["Escudo", "Martelo", "Machado", "Égide"],
+};
+const BASE_NAMES: Record<Exclude<Slot, "weapon">, string[]> = {
   helm: ["Elmo", "Capuz", "Tiara", "Coroa", "Máscara"],
   armor: ["Armadura", "Couraça", "Manto", "Cota", "Jaqueta"],
   gloves: ["Luvas", "Manoplas", "Braçadeiras", "Garras"],
@@ -81,13 +134,23 @@ export function rollRarity(minR = 0, luck = 1) {
   return minR;
 }
 
-export function makeItem(lvl: number, opts: { slot?: Slot; minR?: number; luck?: number } = {}): Item {
+export function makeItem(lvl: number, opts: { slot?: Slot; cls?: HeroId; classes?: HeroId[]; minR?: number; luck?: number } = {}): Item {
   const slot = opts.slot ?? pick(SLOTS).id;
   const r = rollRarity(opts.minR ?? 0, opts.luck ?? 1);
   const p = 1.6 * Math.pow(ITEM_GROWTH, Math.max(1, lvl) - 1) * RARITIES[r].mult * rnd(0.85, 1.15);
   const it: Item = { id: uid(), slot, r, lvl: Math.max(1, lvl), name: "", atk: 0, hp: 0, def: 0, crit: 0, spd: 0, gold: 0, plus: 0 };
   switch (slot) {
-    case "weapon": it.atk = 3 * p; it.crit = r >= 2 ? r : 0; break;
+    case "weapon": {
+      const cls = opts.cls ?? pick(opts.classes?.length ? opts.classes : (["liss", "kael"] as HeroId[]));
+      it.cls = cls;
+      it.atk = 3 * p * (cls === "nyra" ? 1.25 : cls === "tora" ? 0.7 : 1);
+      if (cls === "tora") { it.def = 0.8 * p; it.hp = 4 * p; }
+      if (cls === "kael") it.crit = 2 + r * 1.5;
+      if (cls === "liss") it.hp = 2 * p;
+      if (cls === "nyra") it.crit = r >= 2 ? r : 0;
+      it.name = `${pick(WEAPON_NAMES[cls])} ${pick(SUFFIX[r])}`;
+      return it;
+    }
     case "helm": it.hp = 10 * p; it.def = 0.5 * p; break;
     case "armor": it.def = 1.2 * p; it.hp = 7 * p; break;
     case "gloves": it.atk = 1.2 * p; it.spd = 2 + r * 2; break;
@@ -95,7 +158,7 @@ export function makeItem(lvl: number, opts: { slot?: Slot; minR?: number; luck?:
     case "ring": it.crit = 1 + r * 1.5; it.atk = 0.8 * p; break;
     case "amulet": it.gold = 5 * (r + 1); it.hp = 6 * p; break;
   }
-  it.name = `${pick(BASE_NAMES[slot])} ${pick(SUFFIX[r])}`;
+  it.name = `${pick(BASE_NAMES[slot as Exclude<Slot, "weapon">])} ${pick(SUFFIX[r])}`;
   return it;
 }
 
@@ -113,15 +176,18 @@ export function itemScore(it: Item) {
 /* ------------------------------------------------------------------ */
 /* Cenários e monstros                                                 */
 /* ------------------------------------------------------------------ */
-export type MonsterKind = "slime" | "bat" | "mushroom" | "ghost" | "eye" | "golem" | "skeleton" | "imp";
+export type MonsterKind = "slime" | "bat" | "mushroom" | "ghost" | "eye" | "golem" | "skeleton" | "imp" | "spider" | "plant" | "snake";
 type MonDef = { kind: MonsterKind; name: string; c1: string; c2: string };
+export type Deco =
+  | "trees" | "hills" | "dunes" | "swamp" | "crystals" | "pines" | "volcano" | "pillars" | "towers" | "clouds"
+  | "bamboo" | "mine" | "pagoda" | "coral" | "spikes" | "rocks";
 
 export type Scenario = {
   name: string;
   emoji: string;
   sky: [string, string];
   ground: string;
-  deco: "trees" | "hills" | "dunes" | "swamp" | "crystals" | "pines" | "volcano" | "pillars" | "towers" | "clouds";
+  deco: Deco;
   decoColor: string;
   mons: MonDef[];
   boss: MonDef;
@@ -147,22 +213,49 @@ export const SCENARIOS: Scenario[] = [
     boss: { kind: "golem", name: "Guardião do Carvalho", c1: "#5a7a3a", c2: "#b6ff6a" },
   },
   {
+    name: "Floresta de Bambu", emoji: "🎋", sky: ["#10261c", "#2f5a3a"], ground: "#203a22", deco: "bamboo", decoColor: "#8fd16a",
+    mons: [
+      { kind: "plant", name: "Flor Carnívora", c1: "#d94a7a", c2: "#5bd16f" },
+      { kind: "snake", name: "Cobra de Bambu", c1: "#7fbf4a", c2: "#ffe27a" },
+      { kind: "imp", name: "Tengu Mirim", c1: "#c43a2a", c2: "#ffe0a0" },
+    ],
+    boss: { kind: "plant", name: "Mãe da Floresta", c1: "#b02a5a", c2: "#9be15d" },
+  },
+  {
     name: "Deserto Dourado", emoji: "🏜️", sky: ["#3a2310", "#8a5a24"], ground: "#5a3d1c", deco: "dunes", decoColor: "#e0a04a",
     mons: [
       { kind: "slime", name: "Geleia de Areia", c1: "#e8b860", c2: "#fff0c8" },
       { kind: "skeleton", name: "Ossada Errante", c1: "#efe3c8", c2: "#ff9b3d" },
-      { kind: "eye", name: "Olho da Miragem", c1: "#ffb347", c2: "#5a2a0a" },
+      { kind: "snake", name: "Naja das Dunas", c1: "#c9963a", c2: "#3a1a0a" },
     ],
     boss: { kind: "golem", name: "Colosso de Arenito", c1: "#b88a4a", c2: "#ffd34d" },
+  },
+  {
+    name: "Vale das Serpentes", emoji: "🐍", sky: ["#14211f", "#2f4a42"], ground: "#1f302a", deco: "rocks", decoColor: "#6abf9a",
+    mons: [
+      { kind: "snake", name: "Serpente Jade", c1: "#3fbf8a", c2: "#e8fff0" },
+      { kind: "spider", name: "Aranha das Pedras", c1: "#4a5a52", c2: "#9bffd0" },
+      { kind: "eye", name: "Olho da Névoa", c1: "#6abf9a", c2: "#1a2a24" },
+    ],
+    boss: { kind: "snake", name: "Rei Serpente", c1: "#1f9f6a", c2: "#ffd34d" },
   },
   {
     name: "Pântano Sombrio", emoji: "🐸", sky: ["#11201a", "#2d3c24"], ground: "#1f2a18", deco: "swamp", decoColor: "#7fae5a",
     mons: [
       { kind: "slime", name: "Lodo Tóxico", c1: "#8fd14f", c2: "#e3ffb0" },
       { kind: "ghost", name: "Fogo-Fátuo", c1: "#a8f0c8", c2: "#1a3a2a" },
-      { kind: "mushroom", name: "Fungo Venenoso", c1: "#8a4fd1", c2: "#d9ffb0" },
+      { kind: "plant", name: "Planta do Brejo", c1: "#6a8a2a", c2: "#e3ffb0" },
     ],
     boss: { kind: "eye", name: "Olho do Brejo", c1: "#9be15d", c2: "#2a3a10" },
+  },
+  {
+    name: "Mina Abandonada", emoji: "⛏️", sky: ["#15110d", "#352a1f"], ground: "#2a2018", deco: "mine", decoColor: "#c9a06a",
+    mons: [
+      { kind: "spider", name: "Aranha da Mina", c1: "#3a2a20", c2: "#ff9b3d" },
+      { kind: "golem", name: "Golem de Carvão", c1: "#3a3630", c2: "#ff8a3d" },
+      { kind: "bat", name: "Morcego do Túnel", c1: "#2a2420", c2: "#ffcf3d" },
+    ],
+    boss: { kind: "spider", name: "Rainha Aracnídea", c1: "#5a1e2a", c2: "#ff4a6a" },
   },
   {
     name: "Caverna de Cristal", emoji: "💎", sky: ["#0c0e2c", "#25205e"], ground: "#1a1838", deco: "crystals", decoColor: "#8ab4ff",
@@ -183,13 +276,31 @@ export const SCENARIOS: Scenario[] = [
     boss: { kind: "golem", name: "Rei do Inverno", c1: "#8fc8f0", c2: "#ffffff" },
   },
   {
+    name: "Templo Bicheon", emoji: "⛩️", sky: ["#2a0f14", "#6a2a2a"], ground: "#3a1a18", deco: "pagoda", decoColor: "#ff6a5a",
+    mons: [
+      { kind: "skeleton", name: "Monge Amaldiçoado", c1: "#efe3c8", c2: "#ff4a3a" },
+      { kind: "imp", name: "Oni Menor", c1: "#c4302a", c2: "#ffe27a" },
+      { kind: "ghost", name: "Lanterna Assombrada", c1: "#ffcf8a", c2: "#5a1a0a" },
+    ],
+    boss: { kind: "imp", name: "General Oni", c1: "#8a1a1a", c2: "#ffcf3d" },
+  },
+  {
     name: "Vulcão Ardente", emoji: "🌋", sky: ["#2a0b08", "#702012"], ground: "#2e1410", deco: "volcano", decoColor: "#ff6a3d",
     mons: [
       { kind: "imp", name: "Diabrete de Brasa", c1: "#e0402a", c2: "#ffd34d" },
       { kind: "slime", name: "Magma Vivo", c1: "#ff6a3d", c2: "#ffe08a" },
-      { kind: "bat", name: "Morcego Cinzento", c1: "#3a2420", c2: "#ff8a3d" },
+      { kind: "snake", name: "Salamandra", c1: "#ff7a2a", c2: "#2a0a0a" },
     ],
     boss: { kind: "golem", name: "Senhor da Lava", c1: "#5a1e10", c2: "#ff7a2a" },
+  },
+  {
+    name: "Oceano Abissal", emoji: "🌊", sky: ["#06142a", "#0f3a5a"], ground: "#0c2a3a", deco: "coral", decoColor: "#4ad1d1",
+    mons: [
+      { kind: "slime", name: "Água-viva", c1: "#7ad8ff", c2: "#f0fbff" },
+      { kind: "eye", name: "Peixe-Lanterna", c1: "#4ad1d1", c2: "#04202a" },
+      { kind: "snake", name: "Enguia Elétrica", c1: "#2a7a9a", c2: "#ffe27a" },
+    ],
+    boss: { kind: "spider", name: "Kraken Jovem", c1: "#5a2a7a", c2: "#4ad1d1" },
   },
   {
     name: "Ruínas Antigas", emoji: "🏛️", sky: ["#1d1913", "#41362a"], ground: "#2c251b", deco: "pillars", decoColor: "#c9b48a",
@@ -208,6 +319,15 @@ export const SCENARIOS: Scenario[] = [
       { kind: "bat", name: "Vampiro Menor", c1: "#2a1830", c2: "#ff3a5a" },
     ],
     boss: { kind: "imp", name: "Lorde Vampiro", c1: "#3a1030", c2: "#ff2a4a" },
+  },
+  {
+    name: "Abismo Rubro", emoji: "🩸", sky: ["#14040a", "#4a0a1e"], ground: "#24060e", deco: "spikes", decoColor: "#ff3a5a",
+    mons: [
+      { kind: "eye", name: "Olho do Abismo", c1: "#ff3a5a", c2: "#14040a" },
+      { kind: "spider", name: "Tecelã Rubra", c1: "#3a0a14", c2: "#ff3a5a" },
+      { kind: "ghost", name: "Lamento", c1: "#ffb0c0", c2: "#3a0a14" },
+    ],
+    boss: { kind: "imp", name: "Arquidemônio", c1: "#4a0a14", c2: "#ff6a3d" },
   },
   {
     name: "Reino Celestial", emoji: "☁️", sky: ["#1b2152", "#6c7cd4"], ground: "#d8defa", deco: "clouds", decoColor: "#ffffff",
@@ -253,6 +373,7 @@ export const CHESTS = {
   c: { name: "Baú de Madeira", minR: 0, luck: 1, price: 15, color: "#b8895a" },
   r: { name: "Baú de Prata", minR: 1, luck: 2.5, price: 60, color: "#c9d4e4" },
   e: { name: "Baú de Ouro", minR: 2, luck: 5, price: 250, color: "#ffcf3d" },
+  m: { name: "Baú Mítico", minR: 3, luck: 9, price: 1200, color: "#ff5fae" },
   g: { name: "Baú da Guilda", minR: 1, luck: 4, price: 0, color: "#ff7ac6" },
 } as const;
 export type ChestKind = keyof typeof CHESTS;
@@ -260,27 +381,28 @@ export const chestPrice = (k: ChestKind, best: number) => CHESTS[k].price * unit
 export const sellPrice = (it: Item) => Math.round(unit(it.lvl) * 2 * RARITIES[it.r].mult * (1 + it.plus * 0.5));
 export const enhanceCost = (it: Item) => Math.round(unit(it.lvl) * 6 * RARITIES[it.r].mult * Math.pow(1.55, it.plus));
 export const enhanceChance = (it: Item) => Math.max(25, 100 - it.plus * 6);
+export const recruitPrice = (h: HeroId, best: number) => HEROES[h].price * unit(Math.max(best, HEROES[h].unlock));
 export const MAX_PLUS = 15;
-export const BAG_SIZE = 48;
-export const SKILL_LEVEL = 5;
-export const SKILL_CD = 12;
+export const BAG_SIZE = 60;
+export const SHOP_SIZE = 8;
 
 /* ------------------------------------------------------------------ */
 /* Save                                                                */
 /* ------------------------------------------------------------------ */
+export type HeroSave = { owned: boolean; eq: Partial<Record<Slot, Item>>; hp: number };
 export type Save = {
-  v: 1;
+  v: 2;
   lvl: number;
   xp: number;
   gold: number;
   stage: number;
   best: number;
-  kills: number; // mortes na fase atual
+  kills: number;
   total: number;
   bosses: number;
-  hp: number;
+  heroes: Record<HeroId, HeroSave>;
+  party: HeroId[];
   inv: Item[];
-  eq: Partial<Record<Slot, Item>>;
   potions: number;
   autoPot: boolean;
   auto: boolean;
@@ -289,20 +411,56 @@ export type Save = {
   lastSeen: number;
 };
 
+function starter(cls: HeroId, name: string): Item {
+  const it = makeItem(1, { slot: "weapon", cls });
+  it.r = 0;
+  it.name = name;
+  return it;
+}
+
 function fresh(): Save {
-  const sword = makeItem(1, { slot: "weapon" });
-  sword.r = 0;
-  sword.name = "Espada de Treino";
   return {
-    v: 1, lvl: 1, xp: 0, gold: 0, stage: 1, best: 1, kills: 0, total: 0, bosses: 0, hp: 9999,
-    inv: [], eq: { weapon: sword }, potions: 3, autoPot: true, auto: true,
-    chests: { c: 1, r: 0, e: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: Date.now(),
+    v: 2, lvl: 1, xp: 0, gold: 0, stage: 1, best: 1, kills: 0, total: 0, bosses: 0,
+    heroes: {
+      liss: { owned: true, eq: { weapon: starter("liss", "Espada de Treino") }, hp: 9999 },
+      kael: { owned: true, eq: { weapon: starter("kael", "Arco de Treino") }, hp: 9999 },
+      nyra: { owned: false, eq: {}, hp: 9999 },
+      tora: { owned: false, eq: {}, hp: 9999 },
+    },
+    party: ["liss", "kael"],
+    inv: [], potions: 3, autoPot: true, auto: true,
+    chests: { c: 1, r: 0, e: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: Date.now(),
   };
 }
 
-export function stats(s: Save) {
-  let atk = 5 + s.lvl * 2, hp = 50 + s.lvl * 10, def = s.lvl * 0.5, crit = 5, spd = 0, gold = 0;
-  for (const it of Object.values(s.eq)) {
+/** converte o save antigo (só a Liss) para o novo */
+function migrate(raw: Record<string, unknown>): Save {
+  const f = fresh();
+  if (raw.v === 2) {
+    const s = { ...f, ...raw } as Save;
+    s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
+    s.chests = { ...f.chests, ...(s.chests ?? {}) };
+    if (!s.party?.length) s.party = ["liss"];
+    return s;
+  }
+  const old = raw as Record<string, unknown> & { eq?: Partial<Record<Slot, Item>> };
+  const s: Save = { ...f, ...(old as object), v: 2 } as Save;
+  const eq = old.eq ?? {};
+  if (eq.weapon) eq.weapon.cls = "liss";
+  s.heroes = { ...f.heroes, liss: { owned: true, eq, hp: 9999 } };
+  s.party = ["liss", "kael"];
+  s.chests = { ...f.chests, ...((old.chests as object) ?? {}) };
+  for (const it of s.inv ?? []) if (it.slot === "weapon" && !it.cls) it.cls = "liss";
+  s.shop = { items: [], at: 0 };
+  delete (s as unknown as Record<string, unknown>).eq;
+  delete (s as unknown as Record<string, unknown>).hp;
+  return s;
+}
+
+export function heroStats(s: Save, h: HeroId) {
+  const b = HEROES[h].base;
+  let atk = b.atk + s.lvl * b.atkL, hp = b.hp + s.lvl * b.hpL, def = s.lvl * b.defL, crit = b.crit, spd = 0, gold = 0;
+  for (const it of Object.values(s.heroes[h].eq)) {
     if (!it) continue;
     const e = eff(it);
     atk += e.atk; hp += e.hp; def += e.def; crit += e.crit; spd += e.spd; gold += e.gold;
@@ -312,12 +470,12 @@ export function stats(s: Save) {
     hp: Math.round(hp),
     def: Math.round(def),
     crit: Math.min(75, crit),
-    aspd: Math.min(4, 1 * (1 + spd / 100)),
+    aspd: Math.min(4, b.aspd * (1 + spd / 100)),
     gold,
     power: Math.round(atk * 3 + hp * 0.35 + def * 2.5 + crit * 4 + spd * 3),
   };
 }
-export type Stats = ReturnType<typeof stats>;
+export type Stats = ReturnType<typeof heroStats>;
 
 /* ------------------------------------------------------------------ */
 /* Store (um por conta)                                                */
@@ -334,12 +492,11 @@ export class AdvStore {
     let s: Save | null = null;
     try {
       const raw = localStorage.getItem(this.key);
-      if (raw) s = { ...fresh(), ...JSON.parse(raw) } as Save;
+      if (raw) s = migrate(JSON.parse(raw));
     } catch {
       /* sem storage */
     }
     this.s = s ?? fresh();
-    if (!this.s.chests) this.s.chests = { c: 0, r: 0, e: 0, g: 0 };
   }
 
   subscribe = (fn: () => void) => {
@@ -367,8 +524,21 @@ export class AdvStore {
     }
   }
 
-  get st() {
-    return stats(this.s);
+  stats(h: HeroId) {
+    return heroStats(this.s, h);
+  }
+  get owned() {
+    return HERO_IDS.filter((h) => this.s.heroes[h].owned);
+  }
+  /** grupo ativo, do herói da frente para o de trás */
+  get lineup() {
+    return [...this.s.party].sort((a, b) => HEROES[a].order - HEROES[b].order);
+  }
+  get power() {
+    return this.s.party.reduce((a, h) => a + this.stats(h).power, 0);
+  }
+  get goldBonus() {
+    return this.s.party.reduce((a, h) => a + this.stats(h).gold, 0);
   }
 
   /* ---------- combate ---------- */
@@ -381,7 +551,7 @@ export class AdvStore {
       s.lvl++;
       up++;
     }
-    if (up) s.hp = this.st.hp;
+    if (up) for (const h of s.party) s.heroes[h].hp = this.stats(h).hp;
     return up;
   }
 
@@ -394,18 +564,16 @@ export class AdvStore {
     return true;
   }
 
-  /** chamado quando um monstro morre */
   kill(m: Monster) {
     const s = this.s;
-    const st = this.st;
-    const gold = Math.round(3 * Math.pow(1.12, m.stage - 1) * (m.boss ? 10 : rnd(0.8, 1.2)) * (1 + st.gold / 100));
+    const gold = Math.round(3 * Math.pow(1.12, m.stage - 1) * (m.boss ? 10 : rnd(0.8, 1.2)) * (1 + this.goldBonus / 100));
     const xp = Math.round(5 * Math.pow(1.11, m.stage - 1) * (m.boss ? 8 : 1));
     s.gold += gold;
     s.total++;
     const up = this.gainXp(xp);
     let drop: Item | null = null;
     if (m.boss || Math.random() < 0.09) {
-      drop = makeItem(m.stage, { minR: m.boss ? 1 : 0, luck: m.boss ? 3 : 1 });
+      drop = makeItem(m.stage, { minR: m.boss ? 1 : 0, luck: m.boss ? 3 : 1, classes: this.owned });
       this.addItem(drop);
     }
     if (!m.boss && Math.random() < 0.04) s.potions++;
@@ -424,56 +592,103 @@ export class AdvStore {
     return { gold, xp, up, drop, advanced };
   }
 
-  died() {
+  wipe() {
     this.s.kills = 0;
-    this.s.hp = this.st.hp;
+    for (const h of this.s.party) this.s.heroes[h].hp = this.stats(h).hp;
     this.emit();
   }
 
-  /** ganhos enquanto a página estava fechada (até 8h, 60% da eficiência) */
   offline() {
     const s = this.s;
     const secs = Math.min(8 * 3600, (Date.now() - (s.lastSeen || Date.now())) / 1000);
     if (secs < 120) return null;
     const m = monsterFor(s.stage, false);
-    const st = this.st;
-    const killTime = Math.max(2.5, m.max / (st.atk * st.aspd) + 2);
+    const dps = s.party.reduce((a, h) => {
+      const st = this.stats(h);
+      return a + st.atk * st.aspd;
+    }, 0);
+    const killTime = Math.max(3, m.max / Math.max(1, dps) + 4);
     const kills = Math.floor((secs / killTime) * 0.6);
     if (kills < 1) return null;
-    const gold = Math.round(kills * 3 * Math.pow(1.12, s.stage - 1) * (1 + st.gold / 100));
+    const gold = Math.round(kills * 3 * Math.pow(1.12, s.stage - 1) * (1 + this.goldBonus / 100));
     const xp = Math.round(kills * 5 * Math.pow(1.11, s.stage - 1));
     s.gold += gold;
     s.total += kills;
     const up = this.gainXp(xp);
     const items = Math.min(5, Math.floor(kills * 0.06));
-    for (let i = 0; i < items; i++) this.addItem(makeItem(s.stage));
+    for (let i = 0; i < items; i++) this.addItem(makeItem(s.stage, { classes: this.owned }));
     s.lastSeen = Date.now();
     this.emit();
     return { mins: Math.round(secs / 60), kills, gold, xp, up, items };
   }
 
-  /* ---------- mochila / equipamento ---------- */
-  equip(id: string) {
-    const s = this.s;
-    const i = s.inv.findIndex((x) => x.id === id);
-    if (i < 0) return;
-    const it = s.inv[i];
-    const cur = s.eq[it.slot];
-    s.inv.splice(i, 1);
-    if (cur) s.inv.unshift(cur);
-    s.eq[it.slot] = it;
-    s.hp = Math.min(s.hp, this.st.hp);
-    this.emit();
+  /* ---------- heróis ---------- */
+  canUse(h: HeroId, it: Item) {
+    return it.slot !== "weapon" || it.cls === h;
   }
-  unequip(slot: Slot) {
+  recruit(h: HeroId) {
     const s = this.s;
-    const cur = s.eq[slot];
-    if (!cur || s.inv.length >= BAG_SIZE) return false;
-    delete s.eq[slot];
-    s.inv.unshift(cur);
-    s.hp = Math.min(s.hp, this.st.hp);
+    if (s.heroes[h].owned) return "owned" as const;
+    if (s.best < HEROES[h].unlock) return "locked" as const;
+    const p = recruitPrice(h, s.best);
+    if (s.gold < p) return "gold" as const;
+    s.gold -= p;
+    s.heroes[h] = { owned: true, eq: { weapon: starter(h, `${WEAPON_NAMES[h][0]} de Treino`) }, hp: 9999 };
+    if (s.party.length < partySize(s.best)) s.party.push(h);
+    this.emit();
+    return "ok" as const;
+  }
+  toggleParty(h: HeroId) {
+    const s = this.s;
+    if (!s.heroes[h].owned) return false;
+    if (s.party.includes(h)) {
+      if (s.party.length <= 1) return false;
+      s.party = s.party.filter((x) => x !== h);
+    } else {
+      if (s.party.length >= partySize(s.best)) return false;
+      s.party.push(h);
+      s.heroes[h].hp = this.stats(h).hp;
+    }
     this.emit();
     return true;
+  }
+
+  /* ---------- mochila / equipamento ---------- */
+  equip(h: HeroId, id: string) {
+    const s = this.s;
+    const i = s.inv.findIndex((x) => x.id === id);
+    if (i < 0) return false;
+    const it = s.inv[i];
+    if (!this.canUse(h, it)) return false;
+    const hero = s.heroes[h];
+    const cur = hero.eq[it.slot];
+    s.inv.splice(i, 1);
+    if (cur) s.inv.unshift(cur);
+    hero.eq[it.slot] = it;
+    hero.hp = Math.min(hero.hp, this.stats(h).hp);
+    this.emit();
+    return true;
+  }
+  unequip(h: HeroId, slot: Slot) {
+    const s = this.s;
+    const hero = s.heroes[h];
+    const cur = hero.eq[slot];
+    if (!cur || s.inv.length >= BAG_SIZE) return false;
+    delete hero.eq[slot];
+    s.inv.unshift(cur);
+    hero.hp = Math.min(hero.hp, this.stats(h).hp);
+    this.emit();
+    return true;
+  }
+  /** pior item equipado nessa parte entre quem pode usar (para saber se vale guardar) */
+  private worstEquipped(it: Item) {
+    let worst = Infinity;
+    for (const h of this.owned) {
+      if (!this.canUse(h, it)) continue;
+      const cur = this.s.heroes[h].eq[it.slot];
+      worst = Math.min(worst, cur ? itemScore(cur) : -1);
+    }
+    return worst;
   }
   sell(id: string) {
     const s = this.s;
@@ -485,14 +700,12 @@ export class AdvStore {
     this.emit();
     return g;
   }
-  /** vende tudo até a raridade indicada que não seja melhor que o equipado */
   sellJunk(maxR: number) {
     const s = this.s;
     let g = 0, n = 0;
     s.inv = s.inv.filter((it) => {
-      const cur = s.eq[it.slot];
-      const worse = !cur || itemScore(it) <= itemScore(cur);
-      if (it.r <= maxR && worse && it.plus === 0) {
+      const useless = it.slot === "weapon" && it.cls && !s.heroes[it.cls].owned ? false : itemScore(it) <= this.worstEquipped(it);
+      if (it.r <= maxR && useless && it.plus === 0) {
         g += sellPrice(it);
         n++;
         return false;
@@ -503,24 +716,24 @@ export class AdvStore {
     this.emit();
     return { g, n };
   }
-  /** equipa o melhor item de cada parte */
   autoEquip() {
-    const s = this.s;
     let n = 0;
-    for (const { id } of SLOTS) {
-      const best = s.inv.filter((x) => x.slot === id).sort((a, b) => itemScore(b) - itemScore(a))[0];
-      const cur = s.eq[id];
-      if (best && (!cur || itemScore(best) > itemScore(cur))) {
-        this.equip(best.id);
-        n++;
+    for (const h of this.lineup.concat(this.owned.filter((x) => !this.s.party.includes(x)))) {
+      for (const { id } of SLOTS) {
+        const best = this.s.inv.filter((x) => x.slot === id && this.canUse(h, x)).sort((a, b) => itemScore(b) - itemScore(a))[0];
+        const cur = this.s.heroes[h].eq[id];
+        if (best && (!cur || itemScore(best) > itemScore(cur))) {
+          this.equip(h, best.id);
+          n++;
+        }
       }
     }
     this.emit();
     return n;
   }
-  enhance(slot: Slot) {
+  enhance(h: HeroId, slot: Slot) {
     const s = this.s;
-    const it = s.eq[slot];
+    const it = s.heroes[h].eq[slot];
     if (!it || it.plus >= MAX_PLUS) return "max" as const;
     const c = enhanceCost(it);
     if (s.gold < c) return "gold" as const;
@@ -535,7 +748,12 @@ export class AdvStore {
   ensureShop(force = false) {
     const s = this.s;
     if (force || !s.shop.items.length || Date.now() - s.shop.at > 10 * 60 * 1000) {
-      s.shop = { items: Array.from({ length: 4 }, () => makeItem(s.best, { luck: 1.6 })), at: Date.now() };
+      const own = this.owned;
+      const items: Item[] = [];
+      // uma arma para cada herói + equipamentos variados
+      for (const h of own.slice(0, 4)) items.push(makeItem(s.best, { slot: "weapon", cls: h, luck: 1.8 }));
+      while (items.length < SHOP_SIZE) items.push(makeItem(s.best, { luck: 1.8, classes: own }));
+      s.shop = { items, at: Date.now() };
       this.emit();
     }
   }
@@ -569,14 +787,24 @@ export class AdvStore {
     this.emit();
     return true;
   }
+  /** cura o herói mais ferido em 45% */
   usePotion() {
     const s = this.s;
-    const max = this.st.hp;
-    if (s.potions <= 0 || s.hp >= max) return false;
+    if (s.potions <= 0) return null;
+    let target: HeroId | null = null, worst = 1;
+    for (const h of s.party) {
+      const hp = s.heroes[h].hp, max = this.stats(h).hp;
+      if (hp > 0 && hp / max < worst) {
+        worst = hp / max;
+        target = h;
+      }
+    }
+    if (!target || worst >= 1) return null;
     s.potions--;
-    s.hp = Math.min(max, s.hp + max * 0.45);
+    const max = this.stats(target).hp;
+    s.heroes[target].hp = Math.min(max, s.heroes[target].hp + max * 0.45);
     this.emit();
-    return true;
+    return target;
   }
   buyChest(k: ChestKind) {
     const p = chestPrice(k, this.s.best);
@@ -591,7 +819,7 @@ export class AdvStore {
     if (s.chests[k] <= 0 || s.inv.length >= BAG_SIZE) return null;
     s.chests[k]--;
     const c = CHESTS[k];
-    const it = makeItem(s.best, { minR: c.minR, luck: c.luck });
+    const it = makeItem(s.best, { minR: c.minR, luck: c.luck, classes: this.owned });
     s.inv.unshift(it);
     this.emit();
     return it;

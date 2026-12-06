@@ -5,8 +5,8 @@ import { Sword, HardHat, Shirt, Hand, Footprints, Gem, Sparkles } from "lucide-r
 export function MonsterSprite({ kind, c1, c2, boss }: { kind: MonsterKind; c1: string; c2: string; boss?: boolean }) {
   return (
     <svg viewBox="0 0 60 60" className={`mon mon-${kind}`} aria-hidden>
-      <ellipse cx="30" cy="58" rx={kind === "bat" || kind === "eye" || kind === "ghost" ? 10 : 16} ry="2.5" fill="#000" opacity=".35" />
-      <g className="mon-body">{BODY[kind](c1, c2)}</g>
+      <ellipse cx="30" cy="58" rx={kind === "bat" || kind === "eye" || kind === "ghost" ? 10 : kind === "snake" || kind === "spider" ? 20 : 16} ry="2.5" fill="#000" opacity=".35" />
+      <g className="mon-body">{(BODY[kind] ?? BODY.slime!)(c1, c2)}</g>
       {boss && (
         <g className="mon-crown">
           <path d="M20 8 L24 2 L28 7 L30 0 L32 7 L36 2 L40 8 Z" fill="#ffcf3d" stroke="#a8741a" strokeWidth="1" />
@@ -26,7 +26,7 @@ const eyes = (y: number, dx = 6, color = "#1a0f1a", r = 2.4) => (
   </g>
 );
 
-const BODY: Record<MonsterKind, (c1: string, c2: string) => React.ReactNode> = {
+const BODY: Partial<Record<MonsterKind, (c1: string, c2: string) => React.ReactNode>> = {
   slime: (c1, c2) => (
     <>
       <path d="M8 57 Q5 34 30 24 Q55 34 52 57 Z" fill={c1} stroke="#00000055" strokeWidth="1.2" />
@@ -119,6 +119,50 @@ const BODY: Record<MonsterKind, (c1: string, c2: string) => React.ReactNode> = {
   ),
 };
 
+Object.assign(BODY, {
+  spider: (c1: string, c2: string) => (
+    <>
+      {[0, 1, 2, 3].map((i) => (
+        <g key={i} className={i % 2 ? "mon-leg-a" : "mon-leg-b"}>
+          <path d={`M24 40 Q${10 - i * 2} ${28 + i * 4} ${4 + i * 2} ${50 + i * 2}`} stroke={c1} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+          <path d={`M36 40 Q${50 + i * 2} ${28 + i * 4} ${56 - i * 2} ${50 + i * 2}`} stroke={c1} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+        </g>
+      ))}
+      <ellipse cx="38" cy="36" rx="14" ry="12" fill={c1} stroke="#00000066" strokeWidth="1.2" />
+      <path d="M34 30 l4 6 l4 -6 M38 36 v6" stroke={c2} strokeWidth="1.4" fill="none" opacity=".8" />
+      <circle cx="24" cy="42" r="9" fill={c1} stroke="#00000066" strokeWidth="1.2" />
+      <circle className="mon-glow" cx="19" cy="40" r="1.8" fill={c2} />
+      <circle className="mon-glow" cx="23" cy="38" r="1.4" fill={c2} />
+      <circle className="mon-glow" cx="26" cy="41" r="1.6" fill={c2} />
+      <path d="M18 48 l-2 4 M22 49 l0 4" stroke="#fff" strokeWidth="1.2" />
+    </>
+  ),
+  plant: (c1: string, c2: string) => (
+    <>
+      <path d="M30 58 Q28 46 31 36" stroke="#3f8a3a" strokeWidth="3.5" fill="none" />
+      <path d="M30 52 Q18 50 14 42 Q24 42 30 50 Z M31 48 Q44 48 47 40 Q37 40 31 46 Z" fill={c2} stroke="#00000044" />
+      <g className="mon-jaw">
+        <path d="M14 24 Q30 2 46 24 Q30 20 14 24 Z" fill={c1} stroke="#00000066" strokeWidth="1.2" />
+        <path d="M14 26 Q30 46 46 26 Q30 30 14 26 Z" fill={c1} stroke="#00000066" strokeWidth="1.2" />
+        <path d="M18 24 l2 3 l2 -3 l2 3 l2 -3 l2 3 l2 -3 l2 3 l2 -3 l2 3 l2 -3 l2 3" stroke="#fff" strokeWidth="1" fill="none" />
+        <circle cx="24" cy="15" r="2" fill="#fff" opacity=".8" />
+        <circle cx="36" cy="16" r="1.5" fill="#fff" opacity=".6" />
+      </g>
+    </>
+  ),
+  snake: (c1: string, c2: string) => (
+    <>
+      <path className="mon-tail" d="M4 54 Q14 44 24 54 Q34 62 42 50" stroke={c1} strokeWidth="9" fill="none" strokeLinecap="round" />
+      <path d="M8 52 Q14 47 20 52 M26 56 Q32 59 38 52" stroke={c2} strokeWidth="2" fill="none" opacity=".6" strokeDasharray="2 3" />
+      <path d="M42 50 Q48 36 40 26" stroke={c1} strokeWidth="9" fill="none" strokeLinecap="round" />
+      <ellipse cx="38" cy="22" rx="10" ry="8" fill={c1} stroke="#00000066" strokeWidth="1.2" />
+      <circle cx="36" cy="19" r="2.2" fill={c2} />
+      <circle cx="36" cy="19" r=".9" fill="#000" />
+      <path className="mon-tongue" d="M28 25 l-6 1 l-2 -2 M22 26 l-2 2" stroke="#ff3a5a" strokeWidth="1.2" fill="none" />
+    </>
+  ),
+});
+
 /* ---------- fundo dos cenários (silhuetas que se repetem) ---------- */
 const enc = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 
@@ -144,6 +188,18 @@ export function decoTile(sc: Scenario) {
       return enc(g(`<rect x='30' y='22' width='12' height='48' opacity='.5'/><rect x='26' y='18' width='20' height='5' opacity='.6'/><rect x='84' y='38' width='12' height='32' opacity='.45'/><path d='M84 38 l4 -6 l4 4 l4 -3 v5 z' opacity='.45'/><rect x='170' y='28' width='12' height='42' opacity='.5'/><rect x='166' y='24' width='20' height='5' opacity='.55'/><rect x='120' y='62' width='18' height='8' opacity='.35'/>`));
     case "towers":
       return enc(g(`<rect x='30' y='14' width='22' height='56' opacity='.55'/><path d='M30 14 v-6 h4 v6 h3 v-6 h4 v6 h3 v-6 h4 v6 h4 v-6 h4 v6' opacity='.55'/><rect x='38' y='30' width='5' height='8' fill='#ffcf6a' opacity='.7'/><path d='M150 70 v-40 l12 -14 l12 14 v40 z' opacity='.45'/><rect x='159' y='36' width='5' height='7' fill='#ffcf6a' opacity='.6'/><circle cx='110' cy='12' r='7' fill='#f2e8ff' opacity='.5'/>`));
+    case "bamboo":
+      return enc(g(`<g opacity='.55'><rect x='20' y='0' width='5' height='70'/><rect x='34' y='8' width='4' height='62'/><rect x='120' y='0' width='5' height='70'/><rect x='190' y='4' width='4' height='66'/></g><g fill='#0a1a0a' opacity='.35'><rect x='20' y='20' width='5' height='1.5'/><rect x='20' y='44' width='5' height='1.5'/><rect x='34' y='32' width='4' height='1.5'/><rect x='120' y='28' width='5' height='1.5'/><rect x='190' y='38' width='4' height='1.5'/></g><path d='M25 20 q10 -4 16 2 M125 28 q10 -6 18 0 M38 32 q-8 -6 -16 -2' stroke='${c}' stroke-width='2' fill='none' opacity='.5'/>`));
+    case "rocks":
+      return enc(g(`<path d='M0 70 L18 40 L34 46 L52 22 L70 44 L80 70 Z' opacity='.4'/><path d='M130 70 L148 48 L160 52 L176 34 L196 70 Z' opacity='.35'/><path d='M60 70 q4 -8 10 0 M210 70 q5 -7 10 0' opacity='.6'/>`));
+    case "mine":
+      return enc(g(`<g fill='#5a3a20' opacity='.85'><rect x='20' y='10' width='6' height='60'/><rect x='90' y='10' width='6' height='60'/><rect x='16' y='8' width='84' height='6'/></g><path d='M58 14 v10' stroke='#888' stroke-width='1'/><circle cx='58' cy='27' r='4' fill='#ffcf6a' opacity='.85'/><circle cx='58' cy='27' r='10' fill='#ffcf6a' opacity='.12'/><path d='M140 70 l10 -14 l14 4 l8 10 z' opacity='.45'/><path d='M150 60 l3 -2 l2 3z M160 62 l2 -3 l3 2z' fill='#ffd34d' opacity='.9'/>`));
+    case "pagoda":
+      return enc(g(`<g opacity='.55'><path d='M40 70 v-14 h40 v14 z'/><path d='M30 56 q30 -10 60 0 z'/><path d='M44 44 h32 v8 h-32 z'/><path d='M36 44 q24 -9 48 0 z'/><path d='M48 32 h24 v8 h-24 z'/><path d='M42 32 q18 -8 36 0 z'/><path d='M59 16 h2 v10 h-2z'/></g><g opacity='.7'><rect x='160' y='34' width='4' height='36'/><rect x='184' y='34' width='4' height='36'/><rect x='154' y='30' width='40' height='5'/><rect x='158' y='40' width='32' height='3'/></g><circle cx='120' cy='30' r='3' fill='#ffcf6a' opacity='.8'/>`));
+    case "coral":
+      return enc(g(`<path d='M30 70 v-20 q-8 -4 -6 -14 M30 54 q8 -4 8 -16 M30 60 q-10 0 -14 -8' stroke='${c}' stroke-width='3' fill='none' opacity='.55' stroke-linecap='round'/><path d='M150 70 q-4 -26 6 -40 q8 16 2 40 z' fill='#ff7aa0' opacity='.45'/><circle cx='100' cy='30' r='3' fill='none' stroke='#fff' opacity='.4'/><circle cx='106' cy='18' r='2' fill='none' stroke='#fff' opacity='.35'/><circle cx='200' cy='40' r='2.5' fill='none' stroke='#fff' opacity='.35'/>`));
+    case "spikes":
+      return enc(g(`<path d='M10 70 l8 -40 l8 40 z M28 70 l6 -26 l6 26 z M120 70 l10 -54 l10 54 z M142 70 l6 -22 l6 22 z M200 70 l7 -34 l7 34 z' opacity='.55'/><circle cx='80' cy='20' r='10' fill='${c}' opacity='.15'/><circle cx='80' cy='20' r='4' opacity='.5'/>`));
     case "clouds":
       return enc(g(`<g opacity='.45'><circle cx='40' cy='50' r='12'/><circle cx='56' cy='46' r='15'/><circle cx='74' cy='52' r='10'/><rect x='34' y='52' width='48' height='10' rx='5'/></g><g opacity='.3'><circle cx='170' cy='30' r='9'/><circle cx='182' cy='26' r='11'/><circle cx='195' cy='31' r='8'/></g><path d='M120 10 l1.5 3 l3 1.5 l-3 1.5 l-1.5 3 l-1.5 -3 l-3 -1.5 l3 -1.5z' fill='#fff8d0' opacity='.8'/>`));
   }
