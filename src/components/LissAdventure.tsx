@@ -11,14 +11,14 @@ import {
 } from "@/game/adventure";
 import { MonsterSprite, decoTile, groundTile } from "@/game/sprites";
 import { HeroSprite, lookOf } from "@/game/heroes";
-import { ItemIcon } from "@/game/ItemArt";
-import type { Item } from "@/game/adventure";
+import { ChestArt, ItemIcon } from "@/game/ItemArt";
+import { BAG_SIZE, CHESTS, type ChestKind, type Item } from "@/game/adventure";
 
 type Float = { id: number; x: number; y: number; text: string; cls: string };
 type Fx = { id: number; kind: string; x: number; y: number; w?: number; dur: number };
 type Phase = "walk" | "fight" | "dying" | "dead";
-type Drop = { id: number; kind: "gold" | "item" | "chest"; x: number; gold?: number; it?: Item; big?: boolean; dx: number };
-type Pickup = { id: number; it?: Item; gold?: number; chest?: boolean };
+type Drop = { id: number; kind: "gold" | "item" | "chest"; x: number; gold?: number; it?: Item; chest?: ChestKind; big?: boolean; dx: number };
+type Pickup = { id: number; it?: Item; gold?: number; chest?: ChestKind; full?: boolean };
 type HeroRt = { acc: number; cds: number[]; pose: LissPose; lock: number; buff: number };
 
 const GAP = 44;
@@ -68,6 +68,10 @@ function AdventureInner({ className }: { className: string }) {
     hitFlash: 0,
     shield: 0,
     bless: 0,
+    curse: 0,
+    curseMult: 1.25,
+    cheer: 0,
+    nineUsed: false,
     mHits: 0,
     lunge: 0,
     hero: {} as Partial<Record<HeroId, HeroRt>>,
@@ -88,7 +92,7 @@ function AdventureInner({ className }: { className: string }) {
   const [banner, setBanner] = useState<{ text: string; sub?: string; boss?: boolean } | null>(null);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
-  pausedRef.current = paused;
+  pausedRef.current = paused || store.taken;
   const [panel, setPanel] = useState<AdvTab | null>(null);
   const [line, setLine] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -150,12 +154,20 @@ function AdventureInner({ className }: { className: string }) {
         );
     });
     const save = () => store.persist();
-    window.addEventListener("beforeunload", save);
-    const iv = setInterval(save, 15000);
+    const leave = () => store.flush();
+    const vis = () => {
+      if (document.visibilityState === "hidden") store.flush();
+    };
+    window.addEventListener("beforeunload", leave);
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", vis);
+    const iv = setInterval(save, 10000);
     return () => {
       alive = false;
       save();
-      window.removeEventListener("beforeunload", save);
+      window.removeEventListener("beforeunload", leave);
+      window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", vis);
       clearInterval(iv);
     };
   }, [store]);
@@ -212,6 +224,8 @@ function AdventureInner({ className }: { className: string }) {
       const elite = !boss && Math.random() < 0.08;
       cc.m = monsterFor(store.s.stage, boss, elite);
       cc.mHits = 0;
+      cc.curse = 0;
+      cc.nineUsed = false;
       cc.mx = Math.min(g.w + 30, g.meet + 340);
       cc.phase = "walk";
       cc.mAcc = 0;
@@ -221,7 +235,10 @@ function AdventureInner({ className }: { className: string }) {
       else if (elite) float(g.meet + 200, 30, "⭐ Elite!", "adv-f-crit");
     };
 
-    const hit = (m: Monster, dmg: number, x: number, y: number, cls: string, text?: string, who?: HeroId) => {
+    const hit = (m: Monster, dmg0: number, x: number, y: number, cls: string, text?: string, who?: HeroId) => {
+      const cursed = performance.now() < c.current.curse;
+      const dmg = Math.round(dmg0 * (cursed ? c.current.curseMult : 1));
+      if (cursed && text) text = `${text.replace(/[\d.,kMB]+$/, "")}${fmt(dmg)}`;
       m.hp -= dmg;
       if (who) store.record(who, dmg);
       c.current.hitFlash = performance.now() + 140;
@@ -258,7 +275,8 @@ function AdventureInner({ className }: { className: string }) {
                 if (d.kind === "gold") float(g.front + 10, 30, `+${fmt(d.gold ?? 0)} 🪙`, "adv-f-gold");
                 else {
                   if (d.kind === "chest") effect("chestopen", g.front + 8, 40, 700);
-                  setPickups((p) => [...p.slice(-2), { id: pid, it: d.it, chest: d.kind === "chest" }]);
+                  const full = d.kind === "item" && store.s.inv.length >= BAG_SIZE;
+                  setPickups((p) => [...p.slice(-2), { id: pid, it: d.it, chest: d.chest, full }]);
                   setTimeout(() => setPickups((p) => p.filter((x) => x.id !== pid)), 3200);
                 }
               }
@@ -285,7 +303,7 @@ function AdventureInner({ className }: { className: string }) {
             const buffed = h === "kael" && now < r.buff;
             const blessed = now < cc.bless;
             const aspd = st[h].aspd * (buffed ? 1.7 : 1);
-            const crit = st[h].crit + (buffed ? 25 : 0);
+            const crit = st[h].crit + (buffed ? 25 : 0) + (now < cc.cheer ? 15 : 0);
             r.acc += dt * aspd;
             for (let i = 0; i < r.cds.length; i++) r.cds[i] += dt;
             const hx = xOf(h);
@@ -306,9 +324,12 @@ function AdventureInner({ className }: { className: string }) {
                   effect("arrow", hx + 30, 50, 240, cc.mx - hx - 20);
                   effect("arrow", hx + 30, 66, 260, cc.mx - hx - 20);
                 }
-              } else if (h === "nyra") {
+              } else if (h === "nyra" || h === "grigri") {
                 pose(h, "cast", 320);
-                effect("orb", hx + 30, 52, 260, cc.mx - hx - 20);
+                effect(h === "grigri" ? "orb orb-void" : "orb", hx + 30, 52, 260, cc.mx - hx - 20);
+              } else if (h === "sweet") {
+                pose(h, r.pose === "attack" ? "attack2" : "attack", 200);
+                effect("scratch", mxC - 4, 46, 260);
               } else {
                 pose(h, r.pose === "attack" ? "attack2" : "attack", 260);
                 if (isCrit) effect("slash", mxC - 6, 40, 300);
@@ -365,6 +386,44 @@ function AdventureInner({ className }: { className: string }) {
                     hit(mm, md, c.current.mx + 14, 0, "adv-f-meteor", `🌠 ${fmt(md)}`, h);
                   }, 650);
                 }
+              } else if (h === "tome") {
+                // Mão de Vaca: a vaca atropela o inimigo
+                const herd = mods.flags.includes("herd");
+                pose(h, "cast", 700);
+                effect("cow", hx - 30, 52, 650, cc.mx - hx + 30);
+                if (herd) {
+                  setTimeout(() => effect("cow", hx - 40, 46, 650, c.current.mx - hx + 40), 120);
+                  setTimeout(() => effect("cow", hx - 50, 58, 650, c.current.mx - hx + 50), 240);
+                }
+                float(hx + 10, 0, herd ? "MUUUU! 🐄🐄🐄" : "MUUU! 🐄", "adv-f-cow");
+                const cd = Math.round(atk * 4.5 * (1 + mods.skillPct / 100) * (herd ? 2 : 1));
+                setTimeout(() => {
+                  const mm = c.current.m;
+                  if (!mm || mm !== m || mm.hp <= 0) return;
+                  setShake(true);
+                  setTimeout(() => setShake(false), 300);
+                  hit(mm, cd, c.current.mx + 14, 4, "adv-f-skill", `🐄 ${fmt(cd)}`, h);
+                  c.current.stun = Math.max(c.current.stun, performance.now() + 1000);
+                }, 520);
+              } else if (h === "grigri") {
+                pose(h, "cast", 800);
+                effect("void", mxC - 26, 14, 1000);
+                cc.curse = now + 6000 + mods.buffTime * 1000;
+                cc.curseMult = mods.flags.includes("pact") ? 1.5 : 1.25;
+                const vd = Math.round(atk * 3.5 * (1 + mods.skillPct / 100));
+                hit(m, vd, mxC, 2, "adv-f-void", `🔮 ${fmt(vd)}`, h);
+                float(mxC - 14, 40, "Amaldiçoado!", "adv-f-void");
+              } else if (h === "sweet") {
+                pose(h, "happy", 900);
+                effect("charm", mxC - 24, 10, 1200);
+                cc.stun = Math.max(cc.stun, now + 2000);
+                cc.cheer = now + 6000;
+                float(hx - 4, 0, "Miau~ 😻", "adv-f-skill");
+                for (const o of alive) {
+                  const heal = st[o].hp * (0.12 + mods.heal / 100);
+                  sv.heroes[o].hp = Math.min(st[o].hp, sv.heroes[o].hp + heal);
+                  effect("heal", xOf(o) - 8, 20, 900);
+                }
               } else if (h === "tora") {
                 pose(h, "cast", 800);
                 cc.shield = st.tora.hp * (0.3 + mods.shieldPct / 100);
@@ -383,7 +442,8 @@ function AdventureInner({ className }: { className: string }) {
             effect("burst", mxC - 20, 16, 500);
             // o que o monstro deixou cai no chão; o grupo pega ao passar por cima
             const nd: Drop[] = [{ id: ++fid.current, kind: "gold", x: cc.mx + 10, gold: r.gold, dx: 26 }];
-            if (r.drop) nd.push({ id: ++fid.current, kind: m.boss ? "chest" : "item", x: cc.mx + 22, it: r.drop, big: m.mapBoss, dx: 44 });
+            if (r.drop) nd.push({ id: ++fid.current, kind: "item", x: cc.mx + 22, it: r.drop, dx: 44 });
+            if (r.chest) nd.push({ id: ++fid.current, kind: "chest", x: cc.mx + 36, chest: r.chest, big: m.mapBoss, dx: 60 });
             drops.current.push(...nd);
             setDropList([...drops.current]);
             if (r.up) float(g.front - 20, 4, `NÍVEL ${store.s.lvl}!`, "adv-f-lvl");
@@ -457,6 +517,12 @@ function AdventureInner({ className }: { className: string }) {
                     if (who) float(xOf(who) + 6, 2, "🧪 +45%", "adv-f-heal");
                   }
                 }
+                if (sv.heroes[target].hp <= 0 && !cc.nineUsed && team.includes("sweet") && sv.heroes.sweet.hp > 0 && st.sweet.mods.flags.includes("nine")) {
+                  cc.nineUsed = true;
+                  sv.heroes[target].hp = st[target].hp * 0.4;
+                  effect("heal", xOf(target) - 8, 20, 900);
+                  float(xOf(target), 4, "😺 Sete Vidas!", "adv-f-heal");
+                }
                 if (sv.heroes[target].hp <= 0) {
                   sv.heroes[target].hp = 0;
                   pose(target, "dead", 999999);
@@ -497,6 +563,7 @@ function AdventureInner({ className }: { className: string }) {
         monEl.current.classList.toggle("is-dying", cc.phase === "dying");
         monEl.current.classList.toggle("is-stun", now < cc.stun);
         monEl.current.classList.toggle("is-attack", now < cc.lunge);
+        monEl.current.classList.toggle("is-cursed", now < cc.curse);
       }
       if (drops.current.length && stage.current) {
         for (const d of drops.current) {
@@ -584,7 +651,7 @@ function AdventureInner({ className }: { className: string }) {
             <Users className="h-3.5 w-3.5" />
             {pointsLeft(s) > 0 && <span className="adv-dot adv-dot-sp">{pointsLeft(s)}</span>}
           </button>
-          <button className="adv-btn" onClick={() => setPanel("bag")} title="Mochila">
+          <button className={`adv-btn ${s.inv.length >= BAG_SIZE - 5 ? "adv-bagfull" : ""}`} onClick={() => setPanel("bag")} title={s.inv.length >= BAG_SIZE - 5 ? "Mochila quase cheia! Venda ou equipe itens" : "Mochila"}>
             <Backpack className="h-3.5 w-3.5" />
             {chests > 0 && <span className="adv-dot">{chests}</span>}
           </button>
@@ -667,25 +734,35 @@ function AdventureInner({ className }: { className: string }) {
           key={f.id}
           className={`fx fx-${f.kind}`}
           style={{ left: f.x, top: f.y, ["--w" as string]: `${f.w ?? 0}px`, ["--dur" as string]: `${f.dur}ms` }}
-        />
+        >
+          {f.kind === "cow" && <CowArt />}
+        </span>
       ))}
 
       {dropList.map((d) => (
-        <span key={d.id} data-drop={d.id} className={`adv-drop adv-drop-${d.kind} ${d.big ? "is-big" : ""}`} style={{ left: d.x, ["--dx" as string]: `${d.dx}px`, ["--rc" as string]: d.it ? RARITIES[d.it.r].color : "#ffd34d" }}>
+        <span key={d.id} data-drop={d.id} className={`adv-drop adv-drop-${d.kind} ${d.big ? "is-big" : ""}`} style={{ left: d.x, ["--dx" as string]: `${d.dx}px`, ["--rc" as string]: d.it ? RARITIES[d.it.r].color : d.chest ? CHESTS[d.chest].color : "#ffd34d" }}>
           <span className="adv-drop-in">
             {d.kind === "gold" && <CoinPile />}
             {d.kind === "item" && d.it && <><i className="adv-beam" /><ItemIcon it={d.it} size={20} /></>}
-            {d.kind === "chest" && <><i className="adv-beam" /><ChestArt color={d.it ? RARITIES[d.it.r].color : "#ffcf3d"} /></>}
+            {d.kind === "chest" && d.chest && <><i className="adv-beam" /><ChestArt kind={d.chest} size={d.big ? 40 : 28} /></>}
           </span>
         </span>
       ))}
       <div className="adv-pickups">
         {pickups.map((p) =>
-          p.it ? (
-            <div key={p.id} className="adv-pickup" style={{ ["--rc" as string]: RARITIES[p.it.r].color }}>
+          p.chest ? (
+            <div key={p.id} className="adv-pickup" style={{ ["--rc" as string]: CHESTS[p.chest].color }}>
+              <ChestArt kind={p.chest} size={24} />
+              <span className="min-w-0">
+                <small>Baú! · abra na mochila</small>
+                <b>{CHESTS[p.chest].name}</b>
+              </span>
+            </div>
+          ) : p.it ? (
+            <div key={p.id} className="adv-pickup" style={{ ["--rc" as string]: p.full ? "#f87171" : RARITIES[p.it.r].color }}>
               <ItemIcon it={p.it} size={22} />
               <span className="min-w-0">
-                <small>{p.chest ? "Baú aberto!" : "Pegou"} · {RARITIES[p.it.r].name}</small>
+                <small>{p.full ? "Mochila cheia · vendido" : `Pegou · ${RARITIES[p.it.r].name}`}</small>
                 <b>{p.it.name}</b>
               </span>
             </div>
@@ -705,7 +782,13 @@ function AdventureInner({ className }: { className: string }) {
           {banner.sub && <span>{banner.sub}</span>}
         </div>
       )}
-      {paused && <div className="adv-paused">Pausado</div>}
+      {paused && !store.taken && <div className="adv-paused">Pausado</div>}
+      {store.taken && (
+        <div className="adv-taken">
+          <span>O jogo foi aberto em outra aba ou aparelho. Para não perder progresso, ele só roda em um lugar por vez.</span>
+          <button onClick={() => store.takeOver()}>Jogar aqui</button>
+        </div>
+      )}
 
       <LissAdventurePanel store={store} tab={panel} onTab={setPanel} />
     </div>
@@ -726,17 +809,27 @@ function CoinPile() {
   );
 }
 
-function ChestArt({ color }: { color: string }) {
+/** a vaca da habilidade "Mão de Vaca" do Tome */
+export function CowArt() {
   return (
-    <svg viewBox="0 0 32 26" width="30" height="24" aria-hidden className="adv-chest-art">
-      <rect x="3" y="11" width="26" height="13" rx="2" fill="#7a4a24" stroke="#2a160a" strokeWidth="1" />
-      <g className="adv-chest-lid">
-        <path d="M3 12 Q3 3 16 3 Q29 3 29 12 Z" fill="#9a5e2e" stroke="#2a160a" strokeWidth="1" />
-        <path d="M3 12 Q3 3 16 3 Q29 3 29 12" fill="none" stroke={color} strokeWidth="2" />
+    <svg viewBox="0 0 60 40" width="46" height="31" aria-hidden className="cow-art">
+      <ellipse cx="30" cy="38" rx="20" ry="2.5" fill="#000" opacity=".3" />
+      <g className="cow-legs">
+        <rect x="14" y="26" width="5" height="11" rx="1.5" fill="#f4f1ec" stroke="#222" strokeWidth=".8" />
+        <rect x="22" y="26" width="5" height="11" rx="1.5" fill="#f4f1ec" stroke="#222" strokeWidth=".8" />
+        <rect x="34" y="26" width="5" height="11" rx="1.5" fill="#f4f1ec" stroke="#222" strokeWidth=".8" />
+        <rect x="41" y="26" width="5" height="11" rx="1.5" fill="#f4f1ec" stroke="#222" strokeWidth=".8" />
       </g>
-      <rect x="3" y="11" width="26" height="2.6" fill={color} stroke="#2a160a" strokeWidth=".6" />
-      <rect x="13.5" y="10" width="5" height="7" rx="1" fill="#ffd34d" stroke="#2a160a" strokeWidth=".7" />
-      <path d="M8 14 v9 M24 14 v9" stroke={color} strokeWidth="1.6" />
+      <path d="M8 18 q-6 -2 -6 6" stroke="#222" strokeWidth="1.4" fill="none" />
+      <rect x="8" y="10" width="38" height="20" rx="9" fill="#f4f1ec" stroke="#222" strokeWidth="1" />
+      <path d="M14 12 q6 2 4 8 q-6 1 -7 -4z M30 18 q7 -3 9 3 q-4 6 -9 2z M22 24 q3 -2 5 1 q-2 3 -5 1z" fill="#2a2420" />
+      <ellipse cx="38" cy="27" rx="4" ry="2.5" fill="#f5b8cc" stroke="#222" strokeWidth=".6" />
+      <rect x="42" y="6" width="16" height="16" rx="6" fill="#f4f1ec" stroke="#222" strokeWidth="1" />
+      <path d="M44 7 l-3 -5 l5 3z M56 7 l3 -5 l-5 3z" fill="#e8d8b0" stroke="#222" strokeWidth=".6" />
+      <ellipse cx="51" cy="19" rx="7" ry="4.5" fill="#f5b8cc" stroke="#222" strokeWidth=".8" />
+      <circle cx="48.5" cy="19" r=".9" fill="#222" /><circle cx="53.5" cy="19" r=".9" fill="#222" />
+      <circle cx="47" cy="12" r="1.5" fill="#222" /><circle cx="55" cy="12" r="1.5" fill="#222" />
+      <circle cx="50" cy="28" r="2.4" fill="#ffd34d" stroke="#8a6408" strokeWidth=".6" />
     </svg>
   );
 }

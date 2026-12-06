@@ -253,3 +253,40 @@ export function GearHelm({ r, y }: { r?: number; y: number }) {
     </g>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Baús (um visual para cada raridade)                                 */
+/* ------------------------------------------------------------------ */
+const CHEST_LOOK: Record<string, { body: string; dark: string; trim: string; gem?: string }> = {
+  c: { body: "#8a5a2e", dark: "#5a3618", trim: "#b8895a" },
+  f: { body: "#5a6070", dark: "#353a46", trim: "#9aa3b4" },
+  r: { body: "#6a4a7a", dark: "#3e2a4a", trim: "#e8eef8", gem: "#9fd0ff" },
+  e: { body: "#7a2a1a", dark: "#4a160c", trim: "#ffcf3d", gem: "#ff5a5a" },
+  d: { body: "#1e3a6a", dark: "#10203e", trim: "#9fe7ff", gem: "#5ad1ff" },
+  m: { body: "#4a1a4a", dark: "#2a0a2a", trim: "#ff9fd8", gem: "#ff5fae" },
+  g: { body: "#6a2a4a", dark: "#40142a", trim: "#ff7ac6", gem: "#ffd34d" },
+};
+
+export function ChestArt({ kind, size = 30, open = false }: { kind: string; size?: number; open?: boolean }) {
+  const L = CHEST_LOOK[kind] ?? CHEST_LOOK.c;
+  return (
+    <svg viewBox="0 0 36 30" width={size} height={size * 0.83} className={`chest-art chest-${kind} ${open ? "is-open" : ""}`} aria-hidden>
+      {(kind === "d" || kind === "m") && <ellipse cx="18" cy="16" rx="18" ry="14" fill={L.gem} opacity=".25" className="chest-aura" />}
+      <rect x="3" y="13" width="30" height="15" rx="2" fill={L.body} stroke="#120a06" strokeWidth="1" />
+      <path d="M3 22 h30" stroke={L.dark} strokeWidth="1.2" />
+      {kind === "c" && <path d="M3 17.5 h30 M3 25 h30" stroke={L.dark} strokeWidth=".8" />}
+      <g className="chest-lid">
+        <path d="M3 14 Q3 3 18 3 Q33 3 33 14 Z" fill={L.body} stroke="#120a06" strokeWidth="1" />
+        <path d="M3 14 Q3 3 18 3 Q33 3 33 14" fill="none" stroke={L.trim} strokeWidth="2.2" />
+        <path d="M10 4.6 V14 M26 4.6 V14" stroke={L.trim} strokeWidth="2" />
+        {L.gem && <circle cx="18" cy="8" r="2.4" fill={L.gem} stroke="#120a06" strokeWidth=".6" />}
+      </g>
+      <rect x="3" y="12.6" width="30" height="2.8" fill={L.trim} stroke="#120a06" strokeWidth=".6" />
+      <path d="M10 15 V28 M26 15 V28" stroke={L.trim} strokeWidth="2" />
+      <rect x="15" y="12" width="6" height="8" rx="1.2" fill="#ffd34d" stroke="#120a06" strokeWidth=".8" />
+      <circle cx="18" cy="16.5" r="1" fill="#120a06" />
+      {kind === "d" && <path d="M6 9 l1.5 -3 l1.5 3 l-1.5 2z M29 9 l1.5 -3 l1.5 3 l-1.5 2z" fill="#cff6ff" />}
+      {kind === "m" && <path className="item-spark" d="M31 2 l1 2.2 l2.2 1 l-2.2 1 l-1 2.2 l-1 -2.2 l-2.2 -1 l2.2 -1z" fill="#fff" />}
+    </svg>
+  );
+}

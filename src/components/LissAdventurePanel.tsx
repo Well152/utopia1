@@ -12,12 +12,12 @@ import {
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
 import { SLOT_ICON } from "@/game/sprites";
-import { ItemIcon } from "@/game/ItemArt";
+import { ChestArt, ItemIcon } from "@/game/ItemArt";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 
 export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile";
 
-type Reveal = { title: string; color: string; name: string; sub: string; it?: Item; cos?: Cosmetic };
+type Reveal = { title: string; color: string; name: string; sub: string; it?: Item; cos?: Cosmetic; kind?: string };
 
 export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab: AdvTab | null; onTab: (t: AdvTab | null) => void }) {
   const s = store.s;
@@ -72,7 +72,7 @@ function ChestReveal({ r, onClose }: { r: Reveal; onClose: () => void }) {
   return (
     <div className="adv-reveal" onClick={() => open && onClose()} style={{ ["--rc" as string]: r.color }}>
       {!open ? (
-        <div className="adv-reveal-box">🎁</div>
+        <div className="adv-reveal-box"><ChestArt kind={r.kind ?? "c"} size={90} /></div>
       ) : (
         <div className="adv-reveal-item">
           <div className="adv-reveal-rays" />
@@ -230,6 +230,15 @@ function HeroesTab({ store }: { store: AdvStore }) {
               <span className="adv-mini"><Crosshair className="h-3 w-3" /> {st.crit.toFixed(0)}%</span>
               <span className="adv-mini"><Zap className="h-3 w-3" /> {st.aspd.toFixed(2)}/s</span>
               <span className="adv-mini text-[#ff8a3d]"><Flame className="h-3 w-3" /> {fmt(st.dps)} DPS</span>
+              <button
+                className={`col-span-2 ${s.party.includes(hero) ? btnS : btnP} justify-center`}
+                onClick={() => {
+                  const inP = s.party.includes(hero);
+                  if (!store.toggleParty(hero)) toast.error(inP ? "O grupo precisa de pelo menos 1 herói" : "Grupo cheio (4 heróis). Tire alguém primeiro.");
+                }}
+              >
+                {s.party.includes(hero) ? `Tirar do grupo (${s.party.length}/4)` : `Colocar no grupo (${s.party.length}/4)`}
+              </button>
             </div>
           ) : (
             <p className="text-center text-xs text-muted-foreground">
@@ -466,7 +475,7 @@ function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =>
   const open = (k: ChestKind) => {
     const got = store.openChest(k);
     if (!got) return toast.error("Mochila cheia! Venda alguns itens.");
-    onReveal({ title: CHESTS[k].name, color: RARITIES[got.r].color, name: got.name, sub: `${RARITIES[got.r].name} · ${SLOTS.find((x) => x.id === got.slot)?.label}${got.cls ? ` de ${HEROES[got.cls].cls}` : ""} · nível ${got.lvl}`, it: got });
+    onReveal({ kind: k, title: CHESTS[k].name, color: RARITIES[got.r].color, name: got.name, sub: `${RARITIES[got.r].name} · ${SLOTS.find((x) => x.id === got.slot)?.label}${got.cls ? ` de ${HEROES[got.cls].cls}` : ""} · nível ${got.lvl}`, it: got });
     setSel(got.id);
   };
 
@@ -476,7 +485,7 @@ function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =>
         {(Object.keys(CHESTS) as ChestKind[]).map((k) =>
           s.chests[k] > 0 ? (
             <button key={k} onClick={() => open(k)} className="adv-chest" style={{ ["--cc" as string]: CHESTS[k].color }}>
-              🎁 {CHESTS[k].name} <b>×{s.chests[k]}</b>
+              <ChestArt kind={k} size={24} /> {CHESTS[k].name} <b>×{s.chests[k]}</b>
             </button>
           ) : null,
         )}
@@ -557,7 +566,7 @@ function ShopTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =
     if (!store.buyChest(k)) return toast.error("Ouro insuficiente");
     const got = store.openChest(k);
     if (!got) return toast("Mochila cheia: a caixa foi guardada na mochila.");
-    onReveal({ title: CHESTS[k].name, color: RARITIES[got.r].color, name: got.name, sub: `${RARITIES[got.r].name} · ${SLOTS.find((x) => x.id === got.slot)?.label}${got.cls ? ` de ${HEROES[got.cls].cls}` : ""} · nível ${got.lvl}`, it: got });
+    onReveal({ kind: k, title: CHESTS[k].name, color: RARITIES[got.r].color, name: got.name, sub: `${RARITIES[got.r].name} · ${SLOTS.find((x) => x.id === got.slot)?.label}${got.cls ? ` de ${HEROES[got.cls].cls}` : ""} · nível ${got.lvl}`, it: got });
   };
 
   return (
@@ -578,10 +587,10 @@ function ShopTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =
             </span>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            {(["c", "r", "e", "m"] as ChestKind[]).map((k) => (
+            {(["c", "f", "r", "e", "d", "m"] as ChestKind[]).map((k) => (
               <div key={k} className="adv-box" style={{ ["--cc" as string]: CHESTS[k].color }}>
                 <div className="flex items-center gap-2">
-                  <span className="adv-box-ic">🎁</span>
+                  <span className="adv-box-ic"><ChestArt kind={k} size={34} /></span>
                   <span className="min-w-0">
                     <b className="block text-[13px]">{CHESTS[k].name}</b>
                     <small className="text-[10.5px] text-muted-foreground">Mínimo {RARITIES[CHESTS[k].minR].name} · passe o mouse nas cores para ver as chances</small>

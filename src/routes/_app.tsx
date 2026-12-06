@@ -33,6 +33,26 @@ export const Route = createFileRoute("/_app")({
 function AppLayout() {
   const navigate = useNavigate();
   const { session, user, loading } = useAuth();
+
+  // avisos da Arena em qualquer página: convite recebido e quem te atacou
+  useEffect(() => {
+    if (!user) return;
+    const ch = supabase
+      .channel(`arena-notify-${user.id}`)
+      .on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "arena_invites", filter: `to_user=eq.${user.id}` } as never, async (p: { new: { from_user: string } }) => {
+        const { data } = await supabase.from("profiles").select("nome").eq("id", p.new.from_user).maybeSingle();
+        toast(`⚔️ ${data?.nome ?? "Um membro"} te desafiou na Arena!`, { action: { label: "Ver", onClick: () => navigate({ to: "/arena" }) }, duration: 12000 });
+      })
+      .on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "arena_battles", filter: `defender=eq.${user.id}` } as never, async (p: { new: { attacker: string; attacker_won: boolean; delta: number } }) => {
+        const { data } = await supabase.from("profiles").select("nome").eq("id", p.new.attacker).maybeSingle();
+        const nome = data?.nome ?? "Um membro";
+        toast(p.new.attacker_won ? `🛡️ ${nome} atacou seu grupo e venceu (-${p.new.delta})` : `🛡️ ${nome} atacou seu grupo e perdeu! (+${p.new.delta})`, { action: { label: "Revanche", onClick: () => navigate({ to: "/arena" }) } });
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [user, navigate]);
   const { topRole, meIsAdmin } = useRoles();
   const { settings } = useSiteSettings();
   const { rolesOf } = useCustomRoles();

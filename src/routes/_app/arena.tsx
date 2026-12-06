@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Swords, Trophy, History, Eye, Shield, Flame, Crown, Loader2, Heart, Crosshair, Zap } from "lucide-react";
+import { Swords, Trophy, History, Eye, Shield, Flame, Crown, Loader2, Heart, Crosshair, Zap, Send, Link2, Check, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useGuildData } from "@/hooks/use-guild-data";
@@ -9,7 +9,7 @@ import { Avatar } from "@/components/Avatar";
 import { PageHeader } from "@/components/PageHeader";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArenaBattle, lineupOf } from "@/components/ArenaBattle";
-import { HEROES, HERO_IDS, RARITIES, SLOTS, fmt, getAdvStore, heroStats, normalizeSave, useAdvStore, type Save } from "@/game/adventure";
+import { HEROES, HERO_IDS, RARITIES, SLOTS, fmt, heroStats, normalizeSave, type Save } from "@/game/adventure";
 import { HeroSprite, lookOf, HeroFace } from "@/game/heroes";
 import { SLOT_ICON } from "@/game/sprites";
 import { ItemIcon } from "@/game/ItemArt";
@@ -20,6 +20,7 @@ export const Route = createFileRoute("/_app/arena")({
 });
 
 type Row = { user_id: string; data: Save; power: number; best: number; lvl: number; rating: number; wins: number; losses: number; updated_at: string };
+type Invite = { id: string; from_user: string; to_user: string; status: string; created_at: string };
 type Battle = { id: string; attacker: string; defender: string; attacker_won: boolean; delta: number; created_at: string };
 
 const tierOf = (r: number) =>
@@ -28,7 +29,6 @@ const tierOf = (r: number) =>
 function ArenaPage() {
   const { user } = useAuth();
   const { profiles } = useGuildData();
-  const store = useAdvStore(user?.id ?? "anon");
   const [rows, setRows] = useState<Row[]>([]);
   const [battles, setBattles] = useState<Battle[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,8 +37,12 @@ function ArenaPage() {
   const [fight, setFight] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
   const [fightN, setFightN] = useState(0);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [inviteFrom, setInviteFrom] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const inv = await supabase.from("arena_invites" as never).select("*").eq("status", "pending").order("created_at", { ascending: false }).limit(30);
+    setInvites((inv.data as Invite[] | null) ?? []);
     const [a, b] = await Promise.all([
       supabase.from("adventure_saves" as never).select("user_id,data,power,best,lvl,rating,wins,losses,updated_at").order("rating", { ascending: false }),
       supabase.from("arena_battles" as never).select("*").order("created_at", { ascending: false }).limit(60),
@@ -49,12 +53,55 @@ function ArenaPage() {
   }, []);
 
   useEffect(() => {
-    // publica o meu grupo atualizado antes de listar
-    store.ready.then(() => {
-      store.pushCloud(true);
-      setTimeout(load, 600);
-    });
-  }, [store, load]);
+    load();
+    if (!user) return;
+    const ch = supabase
+      .channel(`arena-${user.id}`)
+      .on("postgres_changes" as never, { event: "*", schema: "public", table: "arena_invites" } as never, () => load())
+      .on("postgres_changes" as never, { event: "INSERT", schema: "public", table: "arena_battles" } as never, () => load())
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [load, user]);
+
+  // link de desafio: /arena?desafio=<id>
+  const [autoFoe, setAutoFoe] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("desafio")));
+  useEffect(() => {
+    if (!autoFoe || loading) return;
+    const r = rows.find((x) => x.user_id === autoFoe);
+    setAutoFoe(null);
+    window.history.replaceState(null, "", "/arena");
+    if (r && r.user_id !== user?.id) startFight(r);
+    else if (!r) toast.error("Esse membro ainda não tem grupo na aventura");
+  }, [autoFoe, loading, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const invite = async (to: string) => {
+    if (!user) return;
+    const { error } = await supabase.from("arena_invites" as never).insert({ from_user: user.id, to_user: to } as never);
+    if (error) toast.error(error.message);
+    else toast.success(`Convite enviado para ${nameOf(to)}! Ele vai receber um aviso no site.`);
+  };
+  const copyLink = async () => {
+    const link = `${window.location.origin}/arena?desafio=${user?.id}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      toast.success("Link de desafio copiado! Mande no WhatsApp/Discord da guilda.");
+    } catch {
+      toast(link);
+    }
+  };
+  const answer = async (iv: Invite, accept: boolean) => {
+    await supabase.from("arena_invites" as never).update({ status: accept ? "accepted" : "declined" } as never).eq("id", iv.id);
+    setInvites((l) => l.filter((x) => x.id !== iv.id));
+    if (accept) {
+      const r = rows.find((x) => x.user_id === iv.from_user);
+      if (r) {
+        setInviteFrom(iv.from_user);
+        startFight(r);
+      } else toast.error("O grupo desse membro não foi encontrado");
+    }
+  };
 
   const me = rows.find((r) => r.user_id === user?.id);
   const nameOf = (id: string) => profiles[id]?.nome ?? "Membro";
@@ -73,11 +120,13 @@ function ArenaPage() {
     else {
       const d = (data as { delta: number }).delta;
       toast[won ? "success" : "error"](won ? `Vitória contra ${nameOf(fight.user_id)}! +${d} pontos` : `Derrota para ${nameOf(fight.user_id)}. -${d} pontos`);
+      setInviteFrom(null);
     }
     load();
   };
 
   const startFight = (r: Row) => {
+    if (!me) return toast.error("Abra o Painel primeiro para criar o seu grupo");
     if (!lineupOf(r.data).length) return toast.error("Esse membro ainda não tem heróis");
     if (today >= 30) return toast.error("Limite de 30 batalhas por dia");
     setFightN((n) => n + 1);
@@ -97,13 +146,13 @@ function ArenaPage() {
           <div>
             <p className="text-lg font-bold">{nameOf(user?.id ?? "")}</p>
             <p className="text-xs text-muted-foreground">
-              Nv {store.s.lvl} · fase {store.s.best} · poder <b className="text-foreground">{fmt(store.power)}</b>
+              {me ? <>Nv {me.lvl} · fase {me.best} · poder <b className="text-foreground">{fmt(me.power)}</b></> : "Abra o Painel para criar o seu grupo de heróis"}
             </p>
           </div>
         </div>
         <div className="flex items-end gap-1.5">
-          {lineupOf(store.s).map((h) => {
-            const lk = lookOf(store.s, h);
+          {me && lineupOf(me.data).map((h) => {
+            const lk = lookOf(me.data, h);
             return (
               <div key={h} className="arena-mini-fig" title={HEROES[h].name}>
                 <HeroSprite id={h} pose="idle" weapon={lk.weapon} wr={lk.wr} look={lk.look} />
@@ -117,6 +166,31 @@ function ArenaPage() {
           <div className="arena-stat"><Swords className="mx-auto h-4 w-4 text-primary" /><b>{30 - today}</b><small>batalhas hoje</small></div>
         </div>
       </section>
+
+      {invites.filter((i) => i.to_user === user?.id).length > 0 && (
+        <section className="mb-4 space-y-2">
+          {invites.filter((i) => i.to_user === user?.id).map((iv) => (
+            <div key={iv.id} className="arena-invite">
+              <Avatar url={profiles[iv.from_user]?.avatar_url} nome={nameOf(iv.from_user)} className="h-9 w-9" />
+              <span className="min-w-0 flex-1">
+                <b>{nameOf(iv.from_user)}</b> te desafiou para uma batalha! ⚔️
+                <small className="block text-muted-foreground">{new Date(iv.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</small>
+              </span>
+              <button className="arena-btn flex-none" onClick={() => answer(iv, true)}><Check className="h-3.5 w-3.5" /> Aceitar</button>
+              <button className="arena-btn-s flex-none" onClick={() => answer(iv, false)}><X className="h-3.5 w-3.5" /> Recusar</button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <button className="arena-btn-s flex-none" onClick={copyLink}><Link2 className="h-3.5 w-3.5" /> Copiar meu link de desafio</button>
+        {invites.filter((i) => i.from_user === user?.id).length > 0 && (
+          <span className="text-xs text-muted-foreground">
+            Convites enviados aguardando: {invites.filter((i) => i.from_user === user?.id).map((i) => nameOf(i.to_user)).join(", ")}
+          </span>
+        )}
+      </div>
 
       <div className="adv-seg mb-4">
         <button className={tab === "fight" ? "on" : ""} onClick={() => setTab("fight")}><Swords className="h-3.5 w-3.5" /> Desafiar</button>
@@ -151,7 +225,8 @@ function ArenaPage() {
                   })}
                 </div>
                 <div className="flex gap-1.5">
-                  <button className="arena-btn-s" onClick={() => setView(r)}><Eye className="h-3.5 w-3.5" /> Perfil</button>
+                  <button className="arena-btn-s" onClick={() => setView(r)} title="Ver perfil"><Eye className="h-3.5 w-3.5" /> Perfil</button>
+                  <button className="arena-btn-s" onClick={() => invite(r.user_id)} title="Enviar convite para ele te desafiar"><Send className="h-3.5 w-3.5" /> Convidar</button>
                   <button className="arena-btn" disabled={busy} onClick={() => startFight(r)}><Swords className="h-3.5 w-3.5" /> Batalhar</button>
                 </div>
               </div>
@@ -210,12 +285,12 @@ function ArenaPage() {
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>Batalha na Arena</DialogTitle>
-            <DialogDescription>{nameOf(user?.id ?? "")} contra {fight ? nameOf(fight.user_id) : ""}</DialogDescription>
+            <DialogDescription>{nameOf(user?.id ?? "")} contra {fight ? nameOf(fight.user_id) : ""}{inviteFrom ? " · desafio aceito" : ""}</DialogDescription>
           </DialogHeader>
           {fight && (
             <ArenaBattle
               key={fightN}
-              me={getAdvStore(user?.id ?? "anon").s}
+              me={me!.data}
               foe={fight.data}
               meName={nameOf(user?.id ?? "")}
               foeName={nameOf(fight.user_id)}

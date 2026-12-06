@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 /* ------------------------------------------------------------------ */
 /* Heróis                                                              */
 /* ------------------------------------------------------------------ */
-export type HeroId = "liss" | "kael" | "nyra" | "tora";
+export type HeroId = "liss" | "kael" | "nyra" | "tora" | "grigri" | "tome" | "sweet";
 
 export type HeroDef = {
   id: HeroId;
@@ -48,6 +48,21 @@ export const HEROES: Record<HeroId, HeroDef> = {
     id: "tora", name: "Tora", cls: "Guardião", role: "Tanque · escudo", color: "#fbbf24", order: 0,
     base: { atk: 3.5, atkL: 1.4, hp: 80, hpL: 16, defL: 1, crit: 3, aspd: 0.8 }, ranged: false, unlock: 31, price: 0,
     skills: [{ name: "Muralha Dourada", cd: 15, icon: "🛡️", desc: "Ergue um escudo no grupo que absorve 30% da vida do Tora e provoca o inimigo." }],
+  },
+  sweet: {
+    id: "sweet", name: "Sweet", cls: "Gatinha", role: "Mascote · encanto", color: "#f0abfc", order: 2.5,
+    base: { atk: 3.5, atkL: 1.5, hp: 40, hpL: 8, defL: 0.4, crit: 15, aspd: 1.6 }, ranged: false, unlock: 11, price: 0,
+    skills: [{ name: "Miado Fofo", cd: 15, icon: "😻", desc: "Encanta o inimigo (fica parado 2s), cura o grupo em 12% e dá +15% de crítico ao grupo por 6s." }],
+  },
+  tome: {
+    id: "tome", name: "Tome", cls: "Guerreiro", role: "Dano corpo a corpo", color: "#a855f7", order: 0.5,
+    base: { atk: 6.5, atkL: 2.5, hp: 64, hpL: 12.5, defL: 0.8, crit: 6, aspd: 0.9 }, ranged: false, unlock: 21, price: 0,
+    skills: [{ name: "Mão de Vaca", cd: 14, icon: "🐄", desc: "Invoca uma vaca que atropela o inimigo: 4,5× o ataque e deixa ele tonto por 1s. Muuu!" }],
+  },
+  grigri: {
+    id: "grigri", name: "Grigri", cls: "Feiticeira", role: "Magia sombria · maldição", color: "#c084fc", order: 3.5,
+    base: { atk: 8.5, atkL: 3.1, hp: 34, hpL: 6.5, defL: 0.3, crit: 7, aspd: 0.75 }, ranged: true, unlock: 41, price: 0,
+    skills: [{ name: "Chamas do Vazio", cd: 13, icon: "🔮", desc: "Chamas roxas causam 3,5× o ataque e amaldiçoam: o inimigo recebe +25% de dano por 6s." }],
   },
 };
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
@@ -98,6 +113,9 @@ const WEAPON_NAMES: Record<HeroId, string[]> = {
   kael: ["Arco", "Arco Longo", "Besta", "Arco Composto"],
   nyra: ["Cajado", "Varinha", "Grimório", "Orbe"],
   tora: ["Escudo", "Martelo", "Machado", "Égide"],
+  sweet: ["Sininho", "Coleira", "Novelo", "Pingente de Patinha"],
+  tome: ["Espadão", "Lâmina Serrilhada", "Montante", "Foice"],
+  grigri: ["Orbe Sombrio", "Chama do Vazio", "Cetro", "Tomo Proibido"],
 };
 const BASE_NAMES: Record<Exclude<Slot, "weapon">, string[]> = {
   helm: ["Elmo", "Capuz", "Tiara", "Coroa", "Máscara"],
@@ -144,7 +162,10 @@ export function makeItem(lvl: number, opts: { slot?: Slot; cls?: HeroId; classes
     case "weapon": {
       const cls = opts.cls ?? pick(opts.classes?.length ? opts.classes : (["liss", "kael"] as HeroId[]));
       it.cls = cls;
-      it.atk = 3 * p * (cls === "nyra" ? 1.25 : cls === "tora" ? 0.7 : 1);
+      it.atk = 3 * p * (cls === "nyra" || cls === "grigri" ? 1.25 : cls === "tora" ? 0.7 : cls === "sweet" ? 0.8 : cls === "tome" ? 1.1 : 1);
+      if (cls === "sweet") { it.spd = 3 + r * 2; it.crit = 2 + r; }
+      if (cls === "tome") it.hp = 2 * p;
+      if (cls === "grigri") it.crit = 1 + r;
       if (cls === "tora") { it.def = 0.8 * p; it.hp = 4 * p; }
       if (cls === "kael") it.crit = 2 + r * 1.5;
       if (cls === "liss") it.hp = 2 * p;
@@ -378,11 +399,25 @@ export const xpReq = (lvl: number) => Math.round(30 * Math.pow(1.16, lvl - 1));
 export const potionPrice = (best: number) => unit(best) * 3;
 export const CHESTS = {
   c: { name: "Baú de Madeira", minR: 0, luck: 1, price: 15, color: "#b8895a" },
+  f: { name: "Baú de Ferro", minR: 0, luck: 1.8, price: 30, color: "#8a93a6" },
   r: { name: "Baú de Prata", minR: 1, luck: 2.5, price: 60, color: "#c9d4e4" },
   e: { name: "Baú de Ouro", minR: 2, luck: 5, price: 250, color: "#ffcf3d" },
+  d: { name: "Baú de Diamante", minR: 2, luck: 7, price: 600, color: "#5ad1ff" },
   m: { name: "Baú Mítico", minR: 3, luck: 9, price: 1200, color: "#ff5fae" },
   g: { name: "Baú da Guilda", minR: 1, luck: 4, price: 0, color: "#ff7ac6" },
 } as const;
+
+export const CHEST_ORDER: ChestKind[] = ["c", "f", "r", "e", "d", "m"];
+/** sorteia o baú que cai no chão (chefes e elites dão baús melhores) */
+export function rollChest(minTier = 0): ChestKind {
+  const w = [50, 28, 14, 6, 1.6, 0.4].map((v, i) => (i < minTier ? 0 : v));
+  let x = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < w.length; i++) {
+    x -= w[i];
+    if (x <= 0) return CHEST_ORDER[i];
+  }
+  return CHEST_ORDER[minTier];
+}
 
 /** chance (%) de cada raridade num baú */
 export function chestOdds(k: ChestKind) {
@@ -398,7 +433,7 @@ export const enhanceCost = (it: Item) => Math.round(unit(it.lvl) * 6 * RARITIES[
 export const enhanceChance = (it: Item) => Math.max(25, 100 - it.plus * 6);
 export const recruitPrice = (h: HeroId, best: number) => HEROES[h].price * unit(Math.max(best, HEROES[h].unlock));
 export const MAX_PLUS = 15;
-export const BAG_SIZE = 60;
+export const BAG_SIZE = 150;
 export const SHOP_SIZE = 8;
 
 /* ------------------------------------------------------------------ */
@@ -444,13 +479,20 @@ function fresh(): Save {
       kael: { owned: false, eq: {}, hp: 9999 },
       nyra: { owned: false, eq: {}, hp: 9999 },
       tora: { owned: false, eq: {}, hp: 9999 },
+      sweet: { owned: false, eq: {}, hp: 9999 },
+      tome: { owned: false, eq: {}, hp: 9999 },
+      grigri: { owned: false, eq: {}, hp: 9999 },
     },
     party: ["liss"],
-    tree: { liss: {}, kael: {}, nyra: {}, tora: {} },
-    cos: { owned: [], eq: { liss: {}, kael: {}, nyra: {}, tora: {} } },
-    rec: { dmg: { liss: 0, kael: 0, nyra: 0, tora: 0 }, best: { liss: 0, kael: 0, nyra: 0, tora: 0 }, wipes: 0, mapBosses: 0, time: 0, elites: 0 },
+    tree: { liss: {}, kael: {}, nyra: {}, tora: {}, sweet: {}, tome: {}, grigri: {} },
+    cos: { owned: [], eq: { liss: {}, kael: {}, nyra: {}, tora: {}, sweet: {}, tome: {}, grigri: {} } },
+    rec: {
+      dmg: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0 },
+      best: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0 },
+      wipes: 0, mapBosses: 0, time: 0, elites: 0,
+    },
     inv: [], potions: 3, autoPot: true, auto: true,
-    chests: { c: 1, r: 0, e: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
+    chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
   };
 }
 
@@ -558,6 +600,27 @@ export const TREE: Record<HeroId, TreeNode[]> = {
     { id: "taunt", name: "Grito de Guerra", icon: "📣", tier: 2, max: 3, desc: "-1s na recarga da Muralha por nível", mod: { cdr: 1 } },
     { id: "thorns", name: "Espinhos", icon: "🌵", tier: 3, max: 1, desc: "Devolve 30% do dano recebido ao inimigo", mod: {}, flag: "thorns" },
   ],
+  sweet: [
+    { id: "claw", name: "Unhas Afiadas", icon: "🐾", tier: 1, max: 5, desc: "+5% de velocidade de ataque por nível", mod: { aspdPct: 5 } },
+    { id: "luck", name: "Sorte de Gato", icon: "🍀", tier: 1, max: 5, desc: "+3% de crítico por nível", mod: { crit: 3 } },
+    { id: "purr", name: "Ronronar", icon: "💤", tier: 2, max: 3, desc: "Miado Fofo cura +5% a mais por nível", mod: { heal: 5 } },
+    { id: "whisk", name: "Bigodes Atentos", icon: "〰️", tier: 2, max: 3, desc: "-1s na recarga do Miado por nível", mod: { cdr: 1 } },
+    { id: "nine", name: "Sete Vidas", icon: "😺", tier: 3, max: 1, desc: "Uma vez por luta, quem cair levanta com 40% da vida", mod: {}, flag: "nine" },
+  ],
+  tome: [
+    { id: "brute", name: "Força Bruta", icon: "💥", tier: 1, max: 5, desc: "+6% de ataque por nível", mod: { atkPct: 6 } },
+    { id: "black", name: "Armadura Negra", icon: "🖤", tier: 1, max: 5, desc: "+8% de defesa por nível", mod: { defPct: 8 } },
+    { id: "fat", name: "Vaca Gorda", icon: "🐮", tier: 2, max: 3, desc: "Mão de Vaca +35% de dano por nível", mod: { skillPct: 35 } },
+    { id: "stamp", name: "Estouro da Boiada", icon: "🌪️", tier: 2, max: 3, desc: "-1s na recarga da Mão de Vaca por nível", mod: { cdr: 1 } },
+    { id: "herd", name: "Boiada", icon: "🐄", tier: 3, max: 1, desc: "Invoca três vacas de uma vez (dano dobrado)", mod: {}, flag: "herd" },
+  ],
+  grigri: [
+    { id: "dark", name: "Poder Sombrio", icon: "🌑", tier: 1, max: 5, desc: "+7% de ataque por nível", mod: { atkPct: 7 } },
+    { id: "eyes", name: "Olhar Hipnótico", icon: "👁️", tier: 1, max: 5, desc: "+4% de crítico por nível", mod: { crit: 4 } },
+    { id: "flame", name: "Fogo Roxo", icon: "🔥", tier: 2, max: 3, desc: "Chamas do Vazio +30% de dano por nível", mod: { skillPct: 30 } },
+    { id: "long", name: "Maldição Longa", icon: "⏳", tier: 2, max: 3, desc: "Maldição dura +1,5s por nível", mod: { buffTime: 1.5 } },
+    { id: "pact", name: "Pacto do Vazio", icon: "🕳️", tier: 3, max: 1, desc: "A maldição faz o inimigo receber +50% de dano (em vez de 25%)", mod: {}, flag: "pact" },
+  ],
 };
 
 export function treeMods(s: Save, h: HeroId) {
@@ -631,46 +694,94 @@ export class AdvStore {
     }
     this.s = s ?? fresh();
     this.ready = this.pullCloud();
+    supabase.auth.onAuthStateChange((_e, sess) => {
+      this.token = sess?.access_token ?? this.token;
+    });
   }
 
-  /* ---------- nuvem (cada membro tem o próprio save, em qualquer aparelho) ---------- */
+  /* ---------- nuvem: cada membro tem o próprio save; só um aparelho/aba joga por vez ---------- */
+  sid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  taken = false;
+  private token: string | null = null;
+  private dirty = false;
+
   private async pullCloud() {
     if (this.user === "anon") return;
     try {
-      const { data, error } = await supabase.from("adventure_saves" as never).select("data").eq("user_id", this.user).maybeSingle();
+      const { data: sess } = await supabase.auth.getSession();
+      this.token = sess.session?.access_token ?? null;
+      const { data, error } = await supabase.rpc("adventure_claim" as never, { p_sid: this.sid } as never);
       if (error) throw error;
       const remote = (data as { data?: Record<string, unknown> } | null)?.data;
       if (remote) {
         const r = migrate(remote);
         const localFresh = this.s.total === 0 && this.s.lvl === 1;
-        if (localFresh || (r.lastSeen || 0) > (this.s.lastSeen || 0)) {
+        // fica com o mais avançado/recente
+        if (localFresh || (r.lastSeen || 0) >= (this.s.lastSeen || 0) - 5000) {
           this.s = r;
           this.persistLocal();
-          this.emit(false);
         }
       }
+      this.taken = false;
       this.cloudOk = true;
+      this.emit(false);
       this.pushCloud(true);
     } catch {
-      /* sem conexão: segue só no navegador */
+      /* sem conexão: segue só no navegador e tenta de novo depois */
+      setTimeout(() => this.pullCloud(), 30000);
     }
   }
+  /** assume o jogo nesta aba (quando ele estava aberto em outro lugar) */
+  async takeOver() {
+    this.cloudOk = false;
+    await this.pullCloud();
+  }
   pushCloud(force = false) {
-    if (!this.cloudOk || this.user === "anon") return;
-    const wait = 20000 - (Date.now() - this.lastPush);
+    this.dirty = true;
+    if (!this.cloudOk || this.taken || this.user === "anon") return;
+    const wait = 12000 - (Date.now() - this.lastPush);
     if (!force && wait > 0) {
       if (this.pushT == null) this.pushT = window.setTimeout(() => { this.pushT = null; this.pushCloud(true); }, wait);
       return;
     }
     this.lastPush = Date.now();
+    this.dirty = false;
     const s = this.s;
     s.lastSeen = Date.now();
     supabase
-      .from("adventure_saves" as never)
-      .upsert({ user_id: this.user, data: s, power: this.power, best: s.best, lvl: s.lvl } as never)
-      .then(({ error }) => {
-        if (error) console.warn("[aventura] não salvou na nuvem:", error.message);
+      .rpc("adventure_save" as never, { p_sid: this.sid, p_data: s, p_power: this.power, p_best: s.best, p_lvl: s.lvl } as never)
+      .then(({ data, error }) => {
+        if (error) {
+          console.warn("[aventura] não salvou na nuvem:", error.message);
+          this.dirty = true;
+          return;
+        }
+        if ((data as { taken?: boolean } | null)?.taken) {
+          this.taken = true;
+          this.emit(false);
+        }
       });
+  }
+  /** ao fechar a aba: envia o save mesmo com a página saindo */
+  flush() {
+    this.s.lastSeen = Date.now();
+    this.persistLocal();
+    if (!this.cloudOk || this.taken || !this.token || this.user === "anon" || !this.dirty) return;
+    try {
+      fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/rpc/adventure_save`, {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          "Content-Type": "application/json",
+          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${this.token}`,
+        },
+        body: JSON.stringify({ p_sid: this.sid, p_data: this.s, p_power: this.power, p_best: this.s.best, p_lvl: this.s.lvl }),
+      });
+      this.dirty = false;
+    } catch {
+      /* ignora */
+    }
   }
   private persistLocal() {
     try {
@@ -766,9 +877,14 @@ export class AdvStore {
         advanced = true;
       }
       s.best = Math.max(s.best, s.stage);
-      if (Math.random() < 0.25) s.chests.c++;
-      if (m.mapBoss) s.chests.r++;
     } else s.kills++;
+    // baús caem no chão como no Taskbar Hero
+    let chest: ChestKind | null = null;
+    const ch = m.mapBoss ? 1 : m.boss ? 0.6 : m.elite ? 0.35 : 0.05;
+    if (Math.random() < ch) {
+      chest = rollChest(m.mapBoss ? 2 : m.boss ? 1 : 0);
+      s.chests[chest] = (s.chests[chest] ?? 0) + 1;
+    }
     // heróis novos entram quando o grupo chega na fase deles
     const unlocked: HeroId[] = [];
     for (const h of HERO_IDS) {
@@ -779,7 +895,7 @@ export class AdvStore {
       }
     }
     this.emit();
-    return { gold, xp, up, drop, advanced, unlocked };
+    return { gold, xp, up, drop, advanced, unlocked, chest };
   }
 
   wipe() {

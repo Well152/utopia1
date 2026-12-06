@@ -26,7 +26,7 @@ export function lookOf(s: Save, h: HeroId): { look: Look; weapon: string | null;
 
 export function HeroSprite({ id, pose, weapon, wr = 0, look, talking = false }: { id: HeroId; pose: LissPose; weapon?: string | null; wr?: number; look?: Look; talking?: boolean }) {
   if (id === "liss") return <LissCharacter pose={pose} talking={talking} weapon={weapon} wr={wr} look={look} />;
-  const Body = id === "kael" ? Kael : id === "nyra" ? Nyra : Tora;
+  const Body = { kael: Kael, nyra: Nyra, tora: Tora, grigri: Grigri, tome: Tome, sweet: Sweet }[id];
   return (
     <svg viewBox="0 0 100 150" className={`liss hero-${id} pose-${pose}`} aria-hidden>
       <ellipse className="l-shadow" cx="50" cy="146" rx="20" ry="3.5" fill="#000" opacity=".35" />
@@ -247,6 +247,209 @@ function Tora({ w, r, look }: { w: string; r: number; look: Look }) {
           <path d="M66 82 Q84 80 86 90 Q86 112 74 120 Q62 112 62 90 Q62 84 66 82 Z" fill="#5a6070" stroke={w} strokeWidth="2.4" />
           <path d="M74 88 l3 7 l7 .5 l-5.5 4.5 l2 7 l-6.5 -4 l-6.5 4 l2 -7 l-5.5 -4.5 l7 -.5z" fill="#fbbf24" opacity=".9" />
         </g>
+      </g>
+    </g>
+  );
+}
+
+/* ---------------- Grigri — feiticeira sombria (cabelo cacheado, vestido roxo, chama na mão) ---------------- */
+function Grigri({ w, r, look }: { w: string; r: number; look: Look }) {
+  const dress = look.o1 ?? "#2a1834", trim = look.o2 ?? "#a855f7";
+  const curls = [
+    [26, 30, 9], [22, 44, 9], [20, 58, 9], [22, 72, 8], [28, 84, 7], [74, 30, 9], [78, 44, 9], [80, 58, 9], [78, 72, 8], [72, 84, 7],
+    [34, 16, 9], [50, 11, 10], [66, 16, 9], [40, 12, 8], [60, 12, 8],
+  ];
+  return (
+    <g className="l-all">
+      <BackAcc look={look} />
+      <g className="l-hair-back">
+        {curls.map(([x, y, rr], i) => <circle key={i} cx={x} cy={y} r={rr} fill={i % 2 ? "#1a1418" : "#221a20"} stroke="#0a0608" strokeWidth=".6" />)}
+      </g>
+      <g className="l-leg l-leg-l">
+        <path d="M39 108 L48 108 L47 132 L38 132 Z" fill="#16101c" />
+        <rect x="38" y="116" width="9" height="2.4" fill={trim} />
+        {shoe(37)}
+        <GearBoot r={look.gear?.boots} x={33} />
+      </g>
+      <g className="l-leg l-leg-r">
+        <path d="M52 108 L61 108 L62 132 L53 132 Z" fill="#16101c" />
+        <rect x="53" y="116" width="9" height="2.4" fill={trim} />
+        {shoe(51)}
+        <GearBoot r={look.gear?.boots} x={47} />
+      </g>
+      <g className="l-torso">
+        <path d="M34 92 Q50 88 66 92 L74 114 Q50 120 26 114 Z" fill={dress} stroke="#0a0610" strokeWidth="1.1" />
+        <path d="M26 114 Q50 120 74 114" stroke={trim} strokeWidth="1.6" fill="none" />
+        <path d="M34 74 Q50 68 66 74 L65 96 Q50 100 35 96 Z" fill={dress} stroke="#0a0610" strokeWidth="1.1" />
+        <path d="M42 78 L50 84 L58 78 M42 84 L50 90 L58 84" stroke="#c9c3cf" strokeWidth=".8" fill="none" />
+        <path d="M50 76 l3 4 l-3 4 l-3 -4z" fill={trim} stroke="#0a0610" strokeWidth=".5" />
+        <path d="M35 95 Q50 99 65 95" stroke="#c9c3cf" strokeWidth="1.2" fill="none" />
+        <rect x="44" y="68" width="12" height="3" rx="1.2" fill="#1a1020" />
+        <path d="M50 70 l2 2.5 l-2 2.5 l-2 -2.5z" fill={trim} />
+        <GearArmor r={look.gear?.armor} />
+        <GearAmulet r={look.gear?.amulet} />
+      </g>
+      <g className="l-arm l-arm-l">
+        <path d="M35 76 Q27 86 30 96" stroke="#141018" strokeWidth="8" strokeLinecap="round" fill="none" />
+        <path d="M29 90 h5" stroke={trim} strokeWidth="1.4" />
+        <circle cx="30" cy="99" r="3.8" fill="#141018" />
+        <GearGlove r={look.gear?.gloves} cx={30} cy={99} />
+      </g>
+      <g className="l-arm l-arm-r">
+        <path d="M65 76 Q73 86 70 96" stroke="#141018" strokeWidth="8" strokeLinecap="round" fill="none" />
+        <path d="M66 90 h5" stroke={trim} strokeWidth="1.4" />
+        <g className={`l-weapon wr${r}`} style={{ ["--wc" as string]: w }}>
+          <path className="l-voidflame" d="M76 96 Q70 88 75 80 Q76 86 80 84 Q78 78 84 74 Q84 82 88 86 Q90 94 82 98 Q78 100 76 96 Z" fill={w} opacity=".9" />
+          <path d="M78 95 Q75 89 79 85 Q80 89 83 88 Q85 93 80 96 Z" fill="#fff" opacity=".7" />
+        </g>
+        <circle cx="72" cy="99" r="3.8" fill="#141018" />
+        <GearGlove r={look.gear?.gloves} cx={72} cy={99} />
+      </g>
+      <g className="l-head">
+        <ellipse cx="50" cy="45" rx="20" ry="21" fill="#f3d8cc" />
+        {/* cachos da frente */}
+        {[[31, 30, 6], [38, 24, 6], [46, 22, 6], [54, 22, 6], [62, 24, 6], [69, 30, 6], [30, 40, 5], [70, 40, 5]].map(([x, y, rr], i) => (
+          <circle key={i} cx={x} cy={y} r={rr} fill="#1e171c" stroke="#0a0608" strokeWidth=".5" />
+        ))}
+        <path d="M30 34 Q50 26 70 34 Q60 30 50 31 Q40 30 30 34 Z" fill="#1e171c" />
+        <path d="M37 44 Q42 41 46 44" stroke="#2a1a20" strokeWidth="1.2" fill="none" />
+        <path d="M54 44 Q58 41 63 44" stroke="#2a1a20" strokeWidth="1.2" fill="none" />
+        <ellipse cx="42" cy="49" rx="2.8" ry="3.3" fill="#5a6a80" />
+        <ellipse cx="58" cy="49" rx="2.8" ry="3.3" fill="#5a6a80" />
+        <circle cx="43" cy="48" r="1" fill="#fff" /><circle cx="59" cy="48" r="1" fill="#fff" />
+        <path d="M38.5 46 l-2 -1.5 M61.5 46 l2 -1.5" stroke="#1a1014" strokeWidth="1" />
+        <ellipse cx="36" cy="56" rx="3" ry="1.6" fill="#ff8fbd" opacity=".35" />
+        <ellipse cx="64" cy="56" rx="3" ry="1.6" fill="#ff8fbd" opacity=".35" />
+        <path d="M46.5 58.5 Q50 61 53.5 58.5 Q50 59.6 46.5 58.5 Z" fill="#9a2a4a" stroke="#7a1a3a" strokeWidth=".8" />
+        {!look.head && <GearHelm r={look.gear?.helm} y={27} />}
+        <HeadAcc look={look} y={4} />
+      </g>
+    </g>
+  );
+}
+
+/* ---------------- Tome — guerreiro de armadura negra (espadão roxo) ---------------- */
+function Tome({ w, r, look }: { w: string; r: number; look: Look }) {
+  const plate = look.o1 ?? "#1c1a22", glow = look.o2 ?? "#a855f7";
+  return (
+    <g className="l-all">
+      <BackAcc look={look} />
+      <path className="l-cape" d="M33 74 Q50 70 67 74 Q72 110 74 130 Q50 136 26 130 Q28 110 33 74 Z" fill="#120f16" stroke="#000" strokeWidth="1" />
+      <g className="l-leg l-leg-l">
+        <path d="M37 102 L49 102 L48 132 L37 132 Z" fill={plate} stroke="#000" strokeWidth="1" />
+        <path d="M39 112 l4 -3 l4 3" stroke={glow} strokeWidth="1.2" fill="none" />
+        {shoe(35)}
+        <GearBoot r={look.gear?.boots} x={31} />
+      </g>
+      <g className="l-leg l-leg-r">
+        <path d="M51 102 L63 102 L63 132 L52 132 Z" fill={plate} stroke="#000" strokeWidth="1" />
+        <path d="M53 112 l4 -3 l4 3" stroke={glow} strokeWidth="1.2" fill="none" />
+        {shoe(51)}
+        <GearBoot r={look.gear?.boots} x={47} />
+      </g>
+      <g className="l-arm l-arm-l">
+        <path d="M33 76 Q24 86 27 96" stroke="#24222c" strokeWidth="10" strokeLinecap="round" fill="none" />
+        <circle cx="27" cy="99" r="4.2" fill="#24222c" stroke="#000" strokeWidth=".6" />
+        <GearGlove r={look.gear?.gloves} cx={27} cy={99} />
+      </g>
+      <g className="l-torso">
+        <path d="M29 74 Q50 65 71 74 L70 102 Q50 107 30 102 Z" fill={plate} stroke="#000" strokeWidth="1.2" />
+        <path d="M36 80 L50 74 L64 80 L60 96 L50 100 L40 96 Z" fill="#2a2632" stroke="#000" strokeWidth=".8" />
+        <path d="M50 76 V98 M42 84 L50 90 L58 84" stroke={glow} strokeWidth="1.2" fill="none" opacity=".9" />
+        <rect x="32" y="98" width="36" height="5" rx="1" fill="#3a2a20" />
+        <rect x="47" y="98.5" width="6" height="4" rx=".6" fill="#8a8f9a" />
+        {/* ombreiras pontudas */}
+        <path d="M22 80 Q24 68 36 70 L34 80 Z M24 72 l-4 -7 l7 4z" fill="#2a2632" stroke="#000" strokeWidth=".8" />
+        <path d="M78 80 Q76 68 64 70 L66 80 Z M76 72 l4 -7 l-7 4z" fill="#2a2632" stroke="#000" strokeWidth=".8" />
+        <GearArmor r={look.gear?.armor} w={1.1} />
+        <GearAmulet r={look.gear?.amulet} />
+      </g>
+      <g className="l-head">
+        <ellipse cx="27" cy="46" rx="4" ry="6" fill="#e6b694" />
+        <ellipse cx="73" cy="46" rx="4" ry="6" fill="#e6b694" />
+        <path d="M29 36 Q29 64 50 68 Q71 64 71 36 Q71 18 50 18 Q29 18 29 36 Z" fill="#ecbd9c" />
+        <path d="M31 44 Q32 66 50 69 Q68 66 69 44 Q66 58 58 60 Q50 57 42 60 Q34 58 31 44 Z" fill="#3a2a22" opacity=".75" />
+        <path d="M43 57 Q50 53 57 57 Q50 56 43 57 Z" fill="#2a1a14" />
+        <path d="M46 61 Q50 62.5 55 60" stroke="#8a4a3a" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+        <path d="M29 36 Q28 13 50 12 Q72 13 71 36 Q69 26 62 24 Q52 21 44 23 Q34 25 29 36 Z" fill="#241c18" />
+        <path d="M29 36 Q29 30 32 27 L32 40 Z M71 36 Q71 30 68 27 L68 40 Z" fill="#4a4240" opacity=".7" />
+        <path d="M37 42 Q41 40 46 42 M54 42 Q59 40 63 42" stroke="#241c18" strokeWidth="2" fill="none" />
+        <ellipse cx="42" cy="47" rx="2.4" ry="2.8" fill="#2a1a14" />
+        <ellipse cx="58" cy="47" rx="2.4" ry="2.8" fill="#2a1a14" />
+        <circle cx="42.8" cy="46.2" r=".8" fill="#fff" /><circle cx="58.8" cy="46.2" r=".8" fill="#fff" />
+        {!look.head && <GearHelm r={look.gear?.helm} y={27} />}
+        <HeadAcc look={look} y={2} />
+      </g>
+      <g className="l-arm l-arm-r">
+        <path d="M67 76 Q76 86 73 96" stroke="#24222c" strokeWidth="10" strokeLinecap="round" fill="none" />
+        <g className={`l-weapon wr${r}`} style={{ ["--wc" as string]: w }} transform="translate(73 99) rotate(35)">
+          <rect x="-2" y="-2" width="4" height="12" rx="1" fill="#2a1a14" />
+          <path d="M-9 -3 L9 -3 L7 -6 L-7 -6 Z" fill="#3a3640" stroke="#000" strokeWidth=".6" />
+          <path d="M-4.5 -6 L-5 -40 L0 -48 L5 -40 L4.5 -6 Z" fill="#1c1a22" stroke="#000" strokeWidth=".8" />
+          <path d="M-5 -12 l-3 -3 l3 -2 M-5 -22 l-3 -3 l3 -2 M-5 -32 l-3 -3 l3 -2 M5 -16 l3 -3 l-3 -2 M5 -26 l3 -3 l-3 -2" stroke="#1c1a22" strokeWidth="1.6" fill="none" />
+          <path d="M0 -8 L0 -44" stroke={w} strokeWidth="1.6" />
+          <path d="M-4 -8 L-4.5 -40 M4 -8 L4.5 -40" stroke={glow} strokeWidth=".8" opacity=".9" />
+        </g>
+        <circle cx="73" cy="99" r="4.2" fill="#24222c" stroke="#000" strokeWidth=".6" />
+        <GearGlove r={look.gear?.gloves} cx={73} cy={99} />
+      </g>
+    </g>
+  );
+}
+
+/* ---------------- Sweet — gatinha branca fofinha com coleira roxa ---------------- */
+function Sweet({ w, r, look }: { w: string; r: number; look: Look }) {
+  const collar = look.o1 ?? "#7c3aed";
+  const fur = "#fbfaf8";
+  return (
+    <g className="l-all">
+      <BackAcc look={look} />
+      <path className="l-tail" d="M66 128 Q90 124 86 100 Q84 92 78 96 Q84 112 64 118 Z" fill={fur} stroke="#d9d4d8" strokeWidth="1.2" />
+      <g className="l-leg l-leg-l">
+        <ellipse cx="40" cy="136" rx="7" ry="6" fill={fur} stroke="#d9d4d8" strokeWidth="1" />
+        <path d="M36 139 v2 M40 140 v2 M44 139 v2" stroke="#e0b8c8" strokeWidth="1" />
+      </g>
+      <g className="l-leg l-leg-r">
+        <ellipse cx="60" cy="136" rx="7" ry="6" fill={fur} stroke="#d9d4d8" strokeWidth="1" />
+        <path d="M56 139 v2 M60 140 v2 M64 139 v2" stroke="#e0b8c8" strokeWidth="1" />
+      </g>
+      <g className="l-torso">
+        <path d="M30 132 Q26 98 50 92 Q74 98 70 132 Q50 138 30 132 Z" fill={fur} stroke="#d9d4d8" strokeWidth="1.2" />
+        <path d="M40 104 q4 -3 8 0 M52 102 q4 -3 8 0 M44 114 q3 -2 6 0" stroke="#e9e4e8" strokeWidth="1.4" fill="none" />
+      </g>
+      <g className="l-arm l-arm-l">
+        <ellipse cx="36" cy="124" rx="5.5" ry="7" fill={fur} stroke="#d9d4d8" strokeWidth="1" />
+      </g>
+      <g className="l-arm l-arm-r">
+        <ellipse cx="64" cy="124" rx="5.5" ry="7" fill={fur} stroke="#d9d4d8" strokeWidth="1" />
+        <circle cx="64" cy="129" r="1.4" fill="#f5b8cc" />
+      </g>
+      <g className="l-head">
+        <path d="M24 46 L22 14 L44 30 Z" fill={fur} stroke="#d9d4d8" strokeWidth="1.2" />
+        <path d="M27 38 L26 20 L39 30 Z" fill="#f8c6d6" />
+        <path d="M76 46 L78 14 L56 30 Z" fill={fur} stroke="#d9d4d8" strokeWidth="1.2" />
+        <path d="M73 38 L74 20 L61 30 Z" fill="#f8c6d6" />
+        <ellipse cx="50" cy="58" rx="30" ry="27" fill={fur} stroke="#d9d4d8" strokeWidth="1.2" />
+        <path d="M22 62 q-4 4 -2 8 M78 62 q4 4 2 8 M30 34 q2 -4 6 -4 M64 34 q4 0 6 4" stroke={fur} strokeWidth="4" fill="none" strokeLinecap="round" />
+        <ellipse cx="38" cy="56" rx="7" ry="8" fill="#2a6ad0" />
+        <ellipse cx="62" cy="56" rx="7" ry="8" fill="#2a6ad0" />
+        <ellipse cx="38" cy="57" rx="4" ry="5" fill="#0a1a3a" />
+        <ellipse cx="62" cy="57" rx="4" ry="5" fill="#0a1a3a" />
+        <circle cx="35.5" cy="53" r="2.4" fill="#fff" /><circle cx="59.5" cy="53" r="2.4" fill="#fff" />
+        <circle cx="40" cy="60" r="1" fill="#fff" opacity=".8" /><circle cx="64" cy="60" r="1" fill="#fff" opacity=".8" />
+        <path d="M47 66 h6 l-3 3 z" fill="#f08aa8" />
+        <path d="M50 69 q-3 4 -6 2 M50 69 q3 4 6 2" stroke="#c27a8a" strokeWidth="1" fill="none" />
+        <path d="M30 66 h-12 M30 69 l-11 3 M70 66 h12 M70 69 l11 3" stroke="#d6cfd4" strokeWidth=".8" />
+        <ellipse cx="30" cy="68" rx="4" ry="2.2" fill="#ffb8cc" opacity=".45" />
+        <ellipse cx="70" cy="68" rx="4" ry="2.2" fill="#ffb8cc" opacity=".45" />
+        {/* coleira com pingente de patinha (cor da "arma") */}
+        <path d="M30 82 Q50 92 70 82 L70 87 Q50 97 30 87 Z" fill={collar} stroke="#3a1a6a" strokeWidth=".8" />
+        <g className={`l-weapon wr${r}`} style={{ ["--wc" as string]: w }}>
+          <circle cx="50" cy="96" r="5.4" fill="#e8eef8" stroke={w} strokeWidth="1.6" />
+          <circle cx="50" cy="97.5" r="1.8" fill={w} /><circle cx="47.4" cy="94.4" r=".9" fill={w} /><circle cx="50" cy="93.3" r=".9" fill={w} /><circle cx="52.6" cy="94.4" r=".9" fill={w} />
+        </g>
+        {!look.head && <GearHelm r={look.gear?.helm} y={34} />}
+        <HeadAcc look={look} y={12} />
       </g>
     </g>
   );
