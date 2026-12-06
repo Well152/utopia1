@@ -12,6 +12,7 @@ import {
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
 import { SLOT_ICON } from "@/game/sprites";
+import { ItemIcon } from "@/game/ItemArt";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 
 export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile";
@@ -97,11 +98,10 @@ export function ItemTile({ it, onClick, active, empty }: { it?: Item | null; onC
     );
   }
   const r = RARITIES[it.r];
-  const Icon = SLOT_ICON[it.slot];
   return (
     <button onClick={onClick} className={`adv-tile ${active ? "is-active" : ""} ${it.r >= 4 ? "is-shiny" : ""}`} style={{ ["--rc" as string]: r.color }} title={it.name}>
       {it.slot === "weapon" && it.cls ? <span className="adv-tile-cls"><HeroFace id={it.cls} size={16} /></span> : null}
-      <Icon className="h-5 w-5" style={{ color: r.color }} />
+      <ItemIcon it={it} size={32} />
       {it.plus > 0 && <span className="adv-tile-plus">+{it.plus}</span>}
       <span className="adv-tile-lvl">{it.lvl}</span>
     </button>

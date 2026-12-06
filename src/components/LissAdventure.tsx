@@ -11,10 +11,14 @@ import {
 } from "@/game/adventure";
 import { MonsterSprite, decoTile, groundTile } from "@/game/sprites";
 import { HeroSprite, lookOf } from "@/game/heroes";
+import { ItemIcon } from "@/game/ItemArt";
+import type { Item } from "@/game/adventure";
 
 type Float = { id: number; x: number; y: number; text: string; cls: string };
 type Fx = { id: number; kind: string; x: number; y: number; w?: number; dur: number };
 type Phase = "walk" | "fight" | "dying" | "dead";
+type Drop = { id: number; kind: "gold" | "item" | "chest"; x: number; gold?: number; it?: Item; big?: boolean; dx: number };
+type Pickup = { id: number; it?: Item; gold?: number; chest?: boolean };
 type HeroRt = { acc: number; cds: number[]; pose: LissPose; lock: number; buff: number };
 
 const GAP = 44;
@@ -76,6 +80,9 @@ function AdventureInner({ className }: { className: string }) {
 
   const [, setFrame] = useState(0);
   const [floats, setFloats] = useState<Float[]>([]);
+  const drops = useRef<Drop[]>([]);
+  const [dropList, setDropList] = useState<Drop[]>([]);
+  const [pickups, setPickups] = useState<Pickup[]>([]);
   const [fx, setFx] = useState<Fx[]>([]);
   const [shake, setShake] = useState(false);
   const [banner, setBanner] = useState<{ text: string; sub?: string; boss?: boolean } | null>(null);
@@ -239,6 +246,25 @@ function AdventureInner({ className }: { className: string }) {
         if (cc.phase === "walk") {
           cc.scroll += 55 * dt;
           cc.mx -= 85 * dt;
+          if (drops.current.length) {
+            let changed = false;
+            for (const d of drops.current) d.x -= 55 * dt;
+            const got = drops.current.filter((d) => d.x <= g.front + 26);
+            if (got.length) {
+              drops.current = drops.current.filter((d) => d.x > g.front + 26);
+              changed = true;
+              for (const d of got) {
+                const pid = ++fid.current;
+                if (d.kind === "gold") float(g.front + 10, 30, `+${fmt(d.gold ?? 0)} 🪙`, "adv-f-gold");
+                else {
+                  if (d.kind === "chest") effect("chestopen", g.front + 8, 40, 700);
+                  setPickups((p) => [...p.slice(-2), { id: pid, it: d.it, chest: d.kind === "chest" }]);
+                  setTimeout(() => setPickups((p) => p.filter((x) => x.id !== pid)), 3200);
+                }
+              }
+            }
+            if (changed) setDropList([...drops.current]);
+          }
           for (const h of alive) {
             sv.heroes[h].hp = Math.min(st[h].hp, sv.heroes[h].hp + st[h].hp * 0.07 * dt);
             pose(h, "walk");
@@ -355,8 +381,11 @@ function AdventureInner({ className }: { className: string }) {
             cc.timer = now + 520;
             const r = store.kill(m);
             effect("burst", mxC - 20, 16, 500);
-            float(mxC - 6, 26, `+${fmt(r.gold)} ouro`, "adv-f-gold");
-            if (r.drop) float(mxC - 10, 40, `${RARITIES[r.drop.r].name}!`, `adv-f-drop r${r.drop.r}`);
+            // o que o monstro deixou cai no chão; o grupo pega ao passar por cima
+            const nd: Drop[] = [{ id: ++fid.current, kind: "gold", x: cc.mx + 10, gold: r.gold, dx: 26 }];
+            if (r.drop) nd.push({ id: ++fid.current, kind: m.boss ? "chest" : "item", x: cc.mx + 22, it: r.drop, big: m.mapBoss, dx: 44 });
+            drops.current.push(...nd);
+            setDropList([...drops.current]);
             if (r.up) float(g.front - 20, 4, `NÍVEL ${store.s.lvl}!`, "adv-f-lvl");
             for (const h of team) {
               if (sv.heroes[h].hp <= 0) {
@@ -468,6 +497,12 @@ function AdventureInner({ className }: { className: string }) {
         monEl.current.classList.toggle("is-dying", cc.phase === "dying");
         monEl.current.classList.toggle("is-stun", now < cc.stun);
         monEl.current.classList.toggle("is-attack", now < cc.lunge);
+      }
+      if (drops.current.length && stage.current) {
+        for (const d of drops.current) {
+          const el = stage.current.querySelector<HTMLElement>(`[data-drop="${d.id}"]`);
+          if (el) el.style.left = `${d.x}px`;
+        }
       }
       if (far.current) far.current.style.backgroundPositionX = `${-cc.scroll * 0.35}px`;
       if (near.current) near.current.style.backgroundPositionX = `${-cc.scroll}px`;
@@ -635,6 +670,29 @@ function AdventureInner({ className }: { className: string }) {
         />
       ))}
 
+      {dropList.map((d) => (
+        <span key={d.id} data-drop={d.id} className={`adv-drop adv-drop-${d.kind} ${d.big ? "is-big" : ""}`} style={{ left: d.x, ["--dx" as string]: `${d.dx}px`, ["--rc" as string]: d.it ? RARITIES[d.it.r].color : "#ffd34d" }}>
+          <span className="adv-drop-in">
+            {d.kind === "gold" && <CoinPile />}
+            {d.kind === "item" && d.it && <><i className="adv-beam" /><ItemIcon it={d.it} size={20} /></>}
+            {d.kind === "chest" && <><i className="adv-beam" /><ChestArt color={d.it ? RARITIES[d.it.r].color : "#ffcf3d"} /></>}
+          </span>
+        </span>
+      ))}
+      <div className="adv-pickups">
+        {pickups.map((p) =>
+          p.it ? (
+            <div key={p.id} className="adv-pickup" style={{ ["--rc" as string]: RARITIES[p.it.r].color }}>
+              <ItemIcon it={p.it} size={22} />
+              <span className="min-w-0">
+                <small>{p.chest ? "Baú aberto!" : "Pegou"} · {RARITIES[p.it.r].name}</small>
+                <b>{p.it.name}</b>
+              </span>
+            </div>
+          ) : null,
+        )}
+      </div>
+
       {floats.map((f) => (
         <span key={f.id} className={`adv-float ${f.cls}`} style={{ left: f.x, top: f.y }}>
           {f.text}
@@ -651,5 +709,34 @@ function AdventureInner({ className }: { className: string }) {
 
       <LissAdventurePanel store={store} tab={panel} onTab={setPanel} />
     </div>
+  );
+}
+
+function CoinPile() {
+  return (
+    <svg viewBox="0 0 24 16" width="18" height="12" aria-hidden>
+      <ellipse cx="8" cy="12" rx="6" ry="2.6" fill="#b8860b" />
+      <ellipse cx="8" cy="11" rx="6" ry="2.6" fill="#ffd34d" stroke="#8a6408" strokeWidth=".6" />
+      <ellipse cx="16" cy="12.5" rx="5.5" ry="2.4" fill="#b8860b" />
+      <ellipse cx="16" cy="11.5" rx="5.5" ry="2.4" fill="#ffe27a" stroke="#8a6408" strokeWidth=".6" />
+      <ellipse cx="12" cy="8" rx="5.5" ry="2.4" fill="#b8860b" />
+      <ellipse cx="12" cy="7" rx="5.5" ry="2.4" fill="#ffd34d" stroke="#8a6408" strokeWidth=".6" />
+      <path d="M10 6.6 h4" stroke="#fff" strokeWidth=".8" opacity=".8" />
+    </svg>
+  );
+}
+
+function ChestArt({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 32 26" width="30" height="24" aria-hidden className="adv-chest-art">
+      <rect x="3" y="11" width="26" height="13" rx="2" fill="#7a4a24" stroke="#2a160a" strokeWidth="1" />
+      <g className="adv-chest-lid">
+        <path d="M3 12 Q3 3 16 3 Q29 3 29 12 Z" fill="#9a5e2e" stroke="#2a160a" strokeWidth="1" />
+        <path d="M3 12 Q3 3 16 3 Q29 3 29 12" fill="none" stroke={color} strokeWidth="2" />
+      </g>
+      <rect x="3" y="11" width="26" height="2.6" fill={color} stroke="#2a160a" strokeWidth=".6" />
+      <rect x="13.5" y="10" width="5" height="7" rx="1" fill="#ffd34d" stroke="#2a160a" strokeWidth=".7" />
+      <path d="M8 14 v9 M24 14 v9" stroke={color} strokeWidth="1.6" />
+    </svg>
   );
 }

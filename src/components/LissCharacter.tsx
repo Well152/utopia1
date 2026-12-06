@@ -1,7 +1,9 @@
 /** Liss — personagem original desenhada em SVG (cada parte do corpo anima separada). */
 export type LissPose = "idle" | "walk" | "run" | "wave" | "dance" | "sit" | "sleep" | "happy" | "point" | "look" | "stretch" | "attack" | "attack2" | "hurt" | "dead" | "cast" | "shoot" | "shoot2" | "eat";
 
-export type Look = { o1?: string; o2?: string; head?: string; back?: string; hc1?: string; hc2?: string; bc1?: string; bc2?: string };
+import { GearArmor, GearAmulet, GearBoot, GearGlove, GearHelm, type GearLook } from "@/game/ItemArt";
+
+export type Look = { gear?: GearLook; o1?: string; o2?: string; head?: string; back?: string; hc1?: string; hc2?: string; bc1?: string; bc2?: string };
 
 export function LissCharacter({ pose, talking, blush, weapon, wr = 0, look }: { pose: LissPose; talking: boolean; blush?: boolean; weapon?: string | null; wr?: number; look?: Look }) {
   const clothId = `lCloth-${(look?.o1 ?? "base").replace("#", "")}`;
@@ -38,6 +40,7 @@ export function LissCharacter({ pose, talking, blush, weapon, wr = 0, look }: { 
           <path d="M33 134 q0 -4 6 -4 h7 q4 0 4 4 v3 h-17z" fill="#1d1a20" stroke="#0e0c10" strokeWidth=".8" />
           <path d="M33 137 h17 v3 q0 2 -2 2 h-13 q-2 0 -2 -2z" fill="#ff8fc4" />
           <path d="M34 132.5 q3 -1 5 0" stroke="#fff" strokeWidth="1" fill="none" opacity=".8" />
+          <GearBoot r={look?.gear?.boots} x={33} />
         </g>
         <g className="l-leg l-leg-r">
           <path d="M52 104 L62 104 L63 132 L53 132 Z" fill={`url(#${clothId})`} stroke="#120f14" strokeWidth="1" />
@@ -46,6 +49,7 @@ export function LissCharacter({ pose, talking, blush, weapon, wr = 0, look }: { 
           <path d="M50 134 q0 -4 6 -4 h7 q4 0 4 4 v3 h-17z" fill="#1d1a20" stroke="#0e0c10" strokeWidth=".8" />
           <path d="M50 137 h17 v3 q0 2 -2 2 h-13 q-2 0 -2 -2z" fill="#ff8fc4" />
           <path d="M61 132.5 q3 -1 5 0" stroke="#fff" strokeWidth="1" fill="none" opacity=".8" />
+          <GearBoot r={look?.gear?.boots} x={50} />
         </g>
 
         {/* ---------- tronco ---------- */}
@@ -66,6 +70,8 @@ export function LissCharacter({ pose, talking, blush, weapon, wr = 0, look }: { 
           {/* colar */}
           <path d="M44 70 Q50 79 56 70" stroke="#e8c26b" strokeWidth="1" fill="none" strokeDasharray="1.2 1" />
           <rect x="48.6" y="76" width="2.8" height="2.4" rx=".4" fill="#e8c26b" />
+          <GearArmor r={look?.gear?.armor} />
+          <GearAmulet r={look?.gear?.amulet} />
         </g>
 
         {/* ---------- braços ---------- */}
@@ -73,6 +79,7 @@ export function LissCharacter({ pose, talking, blush, weapon, wr = 0, look }: { 
           <path d="M34 76 Q25 86 28 96" stroke="#2c2731" strokeWidth="8" strokeLinecap="round" fill="none" />
           <path d="M34 76 Q25 86 28 96" stroke="#120f14" strokeWidth="8.8" strokeLinecap="round" fill="none" opacity=".25" />
           <circle cx="28" cy="98" r="3.6" fill="#ffe3d6" stroke="#d9a593" strokeWidth=".6" />
+          <GearGlove r={look?.gear?.gloves} cx={28} cy={98} />
         </g>
         <g className="l-arm l-arm-r">
           <path d="M66 76 Q75 86 72 96" stroke="#2c2731" strokeWidth="8" strokeLinecap="round" fill="none" />
@@ -80,6 +87,7 @@ export function LissCharacter({ pose, talking, blush, weapon, wr = 0, look }: { 
           {weapon && <Sword color={weapon} r={wr} />}
           <circle cx="72" cy="98" r="3.8" fill="#ffe3d6" stroke="#d9a593" strokeWidth=".6" />
           <path d="M69.5 97 h5" stroke="#d9a593" strokeWidth=".6" />
+          <GearGlove r={look?.gear?.gloves} cx={72} cy={98} />
         </g>
 
         {/* ---------- cabeça ---------- */}
@@ -123,6 +131,7 @@ export function LissCharacter({ pose, talking, blush, weapon, wr = 0, look }: { 
             <circle r="2.4" fill="#f3d9a4" stroke="#b98a3a" strokeWidth=".5" />
             <circle r=".9" fill="#d79c3c" />
           </g>
+          {!look?.head && <GearHelm r={look?.gear?.helm} y={22} />}
           <HeadAcc look={look} y={6} />
         </g>
       </g>

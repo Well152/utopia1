@@ -1,5 +1,6 @@
 import { LissCharacter, HeadAcc, BackAcc, type LissPose, type Look } from "@/components/LissCharacter";
 import { RARITIES, cosById, type HeroId, type Save } from "./adventure";
+import { GearArmor, GearAmulet, GearBoot, GearGlove, GearHelm } from "./ItemArt";
 
 /**
  * Heróis do grupo. Todos usam as mesmas camadas da Liss (l-all, l-leg-*, l-arm-*, l-head)
@@ -11,7 +12,13 @@ export function lookOf(s: Save, h: HeroId): { look: Look; weapon: string | null;
   const o = cosById(e.outfit), hd = cosById(e.head), bk = cosById(e.back);
   const w = s.heroes[h].eq.weapon;
   return {
-    look: { o1: o?.c1, o2: o?.c2, head: hd?.id, hc1: hd?.c1, hc2: hd?.c2, back: bk?.id, bc1: bk?.c1, bc2: bk?.c2 },
+    look: {
+      o1: o?.c1, o2: o?.c2, head: hd?.id, hc1: hd?.c1, hc2: hd?.c2, back: bk?.id, bc1: bk?.c1, bc2: bk?.c2,
+      gear: {
+        helm: s.heroes[h].eq.helm?.r, armor: s.heroes[h].eq.armor?.r, gloves: s.heroes[h].eq.gloves?.r,
+        boots: s.heroes[h].eq.boots?.r, amulet: s.heroes[h].eq.amulet?.r, ring: s.heroes[h].eq.ring?.r,
+      },
+    },
     weapon: w ? RARITIES[w.r].color : null,
     wr: w?.r ?? 0,
   };
@@ -54,10 +61,12 @@ function Kael({ w, r, look }: { w: string; r: number; look: Look }) {
       <g className="l-leg l-leg-l">
         <path d="M38 102 L49 102 L48 132 L37 132 Z" fill={pants} stroke="#0a0a0e" strokeWidth="1" />
         {shoe(36)}
+        <GearBoot r={look.gear?.boots} x={32} />
       </g>
       <g className="l-leg l-leg-r">
         <path d="M51 102 L62 102 L63 132 L52 132 Z" fill={pants} stroke="#0a0a0e" strokeWidth="1" />
         {shoe(51)}
+        <GearBoot r={look.gear?.boots} x={47} />
       </g>
       <g className="l-torso">
         <path d="M31 74 Q50 67 69 74 L68 101 Q50 104 32 101 Z" fill={shirt} stroke="#b9b9c8" strokeWidth="1.1" />
@@ -70,11 +79,14 @@ function Kael({ w, r, look }: { w: string; r: number; look: Look }) {
         {/* alça transversal */}
         <path d="M35 72 L66 100" stroke="#3a2a22" strokeWidth="4.2" strokeLinecap="round" />
         <rect x="45" y="80" width="5" height="4" rx=".6" fill="none" stroke="#1a1210" strokeWidth="1" transform="rotate(42 47 82)" />
+        <GearArmor r={look.gear?.armor} />
+        <GearAmulet r={look.gear?.amulet} />
       </g>
       <g className="l-arm l-arm-l">
         <path d="M34 76 Q26 86 29 95" stroke={shirt} strokeWidth="9" strokeLinecap="round" fill="none" />
         <path d="M27.5 92 h6" stroke="#d6d6e2" strokeWidth="3" strokeLinecap="round" />
         <circle cx="29" cy="98" r="4" fill="#efc2a6" stroke="#c99a80" strokeWidth=".6" />
+        <GearGlove r={look.gear?.gloves} cx={29} cy={98} />
       </g>
       <g className="l-arm l-arm-r">
         <path d="M66 76 Q74 86 71 95" stroke={shirt} strokeWidth="9" strokeLinecap="round" fill="none" />
@@ -89,6 +101,7 @@ function Kael({ w, r, look }: { w: string; r: number; look: Look }) {
         </g>
         <circle cx="72" cy="98" r="4.2" fill="#efc2a6" stroke="#c99a80" strokeWidth=".6" />
         <path d="M69.5 96.5 h5 M69.5 99 h5" stroke="#c99a80" strokeWidth=".5" />
+        <GearGlove r={look.gear?.gloves} cx={72} cy={98} />
       </g>
       <g className="l-head">
         <ellipse cx="27" cy="46" rx="4" ry="6" fill="#efc2a6" stroke="#c99a80" strokeWidth=".6" />
@@ -114,6 +127,7 @@ function Kael({ w, r, look }: { w: string; r: number; look: Look }) {
         </g>
         {/* folhinha (erva verde) aparece na boca ao usar a habilidade */}
         <path className="l-herb" d="M52 61 q6 -1 9 -5 q-5 0 -9 5z" fill="#4ade80" stroke="#1f7a3a" strokeWidth=".6" />
+        {!look.head && <GearHelm r={look.gear?.helm} y={27} />}
         <HeadAcc look={look} y={2} />
       </g>
     </g>
@@ -129,10 +143,12 @@ function Nyra({ w, r, look }: { w: string; r: number; look: Look }) {
       <g className="l-leg l-leg-l">
         <path d="M40 112 L48 112 L47 132 L39 132 Z" fill="#2a2040" />
         {shoe(38)}
+        <GearBoot r={look.gear?.boots} x={34} />
       </g>
       <g className="l-leg l-leg-r">
         <path d="M52 112 L60 112 L61 132 L53 132 Z" fill="#2a2040" />
         {shoe(51)}
+        <GearBoot r={look.gear?.boots} x={47} />
       </g>
       <g className="l-torso">
         <path d="M33 74 Q50 67 67 74 L74 118 Q50 124 26 118 Z" fill={robe} stroke="#1e1038" strokeWidth="1.2" />
@@ -140,10 +156,13 @@ function Nyra({ w, r, look }: { w: string; r: number; look: Look }) {
         <path d="M27 116 Q50 122 73 116" stroke={trim} strokeWidth="1.6" fill="none" />
         <rect x="34" y="94" width="32" height="4" rx="1" fill="#2a1650" />
         <circle cx="50" cy="96" r="2.6" fill="#ffd34d" />
+        <GearArmor r={look.gear?.armor} w={0.9} />
+        <GearAmulet r={look.gear?.amulet} />
       </g>
       <g className="l-arm l-arm-l">
         <path d="M35 76 Q27 86 30 96" stroke={robe} strokeWidth="9" strokeLinecap="round" fill="none" />
         <circle cx="30" cy="99" r="3.6" fill="#ffe3d6" />
+        <GearGlove r={look.gear?.gloves} cx={30} cy={99} />
       </g>
       <g className="l-arm l-arm-r">
         <path d="M65 76 Q73 86 70 96" stroke={robe} strokeWidth="9" strokeLinecap="round" fill="none" />
@@ -154,6 +173,7 @@ function Nyra({ w, r, look }: { w: string; r: number; look: Look }) {
           <circle cx="73.5" cy="61.5" r="1.6" fill="#fff" opacity=".8" />
         </g>
         <circle cx="72" cy="99" r="4" fill="#ffe3d6" stroke="#d9a593" strokeWidth=".5" />
+        <GearGlove r={look.gear?.gloves} cx={72} cy={99} />
       </g>
       <g className="l-head">
         <path d="M24 44 Q22 70 30 78 L40 70 L60 70 L70 78 Q78 70 76 44 Z" fill="#1e2a5a" />
@@ -170,6 +190,7 @@ function Nyra({ w, r, look }: { w: string; r: number; look: Look }) {
         <path d="M30 32 Q40 0 66 -6 Q58 8 64 30 Z" fill={robe} stroke="#1e1038" strokeWidth="1" />
         <path d="M31 30 Q50 25 64 29" stroke="#ffd34d" strokeWidth="2.4" fill="none" />
         <path d="M50 14 l1.5 3 l3 .5 l-2.2 2 l.6 3 l-2.9 -1.5 l-2.9 1.5 l.6 -3 l-2.2 -2 l3 -.5z" fill="#ffd34d" />
+        {!look.head && <GearHelm r={look.gear?.helm} y={36} />}
         <HeadAcc look={look} y={16} />
       </g>
     </g>
@@ -185,14 +206,17 @@ function Tora({ w, r, look }: { w: string; r: number; look: Look }) {
       <g className="l-leg l-leg-l">
         <path d="M36 102 L48 102 L47 132 L36 132 Z" fill="#6a7080" stroke="#2a2e38" strokeWidth="1" />
         {shoe(35)}
+        <GearBoot r={look.gear?.boots} x={31} />
       </g>
       <g className="l-leg l-leg-r">
         <path d="M52 102 L64 102 L64 132 L53 132 Z" fill="#6a7080" stroke="#2a2e38" strokeWidth="1" />
         {shoe(51)}
+        <GearBoot r={look.gear?.boots} x={47} />
       </g>
       <g className="l-arm l-arm-l">
         <path d="M33 76 Q24 86 27 96" stroke="#8a93a6" strokeWidth="10" strokeLinecap="round" fill="none" />
         <circle cx="27" cy="99" r="4" fill="#e6b898" />
+        <GearGlove r={look.gear?.gloves} cx={27} cy={99} />
         <path d="M27 99 L14 82" stroke="#6a4a2a" strokeWidth="3" strokeLinecap="round" />
         <rect x="6" y="74" width="14" height="10" rx="2" fill="#9aa3b4" stroke="#3a3e48" strokeWidth="1" transform="rotate(-40 13 79)" />
       </g>
@@ -202,6 +226,8 @@ function Tora({ w, r, look }: { w: string; r: number; look: Look }) {
         <path d="M50 78 L50 98" stroke={accent} strokeWidth="2" />
         <circle cx="31" cy="76" r="6" fill="#8a93a6" stroke="#3a3e48" />
         <circle cx="69" cy="76" r="6" fill="#8a93a6" stroke="#3a3e48" />
+        <GearArmor r={look.gear?.armor} w={1.15} />
+        <GearAmulet r={look.gear?.amulet} />
       </g>
       <g className="l-head">
         <path d="M28 46 Q28 18 50 17 Q72 18 72 46 L72 60 Q50 70 28 60 Z" fill={plate} stroke="#3a3e48" strokeWidth="1.3" />
@@ -210,11 +236,13 @@ function Tora({ w, r, look }: { w: string; r: number; look: Look }) {
         <path d="M50 18 L50 66" stroke={accent} strokeWidth="2" />
         <path d="M48 17 Q44 2 60 -2 Q54 8 56 18 Z" fill="#e0402a" stroke="#7a1a10" strokeWidth=".8" />
         <path d="M34 58 Q50 64 66 58" stroke="#5a6070" strokeWidth="1" fill="none" />
+        {!look.head && <GearHelm r={look.gear?.helm} y={30} />}
         <HeadAcc look={look} y={4} />
       </g>
       <g className="l-arm l-arm-r">
         <path d="M67 76 Q76 86 73 96" stroke="#8a93a6" strokeWidth="10" strokeLinecap="round" fill="none" />
         <circle cx="73" cy="99" r="4" fill="#e6b898" />
+        <GearGlove r={look.gear?.gloves} cx={73} cy={99} />
         <g className={`l-weapon wr${r}`} style={{ ["--wc" as string]: w }}>
           <path d="M66 82 Q84 80 86 90 Q86 112 74 120 Q62 112 62 90 Q62 84 66 82 Z" fill="#5a6070" stroke={w} strokeWidth="2.4" />
           <path d="M74 88 l3 7 l7 .5 l-5.5 4.5 l2 7 l-6.5 -4 l-6.5 4 l2 -7 l-5.5 -4.5 l7 -.5z" fill="#fbbf24" opacity=".9" />

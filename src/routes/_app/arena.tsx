@@ -12,6 +12,7 @@ import { ArenaBattle, lineupOf } from "@/components/ArenaBattle";
 import { HEROES, HERO_IDS, RARITIES, SLOTS, fmt, getAdvStore, heroStats, normalizeSave, useAdvStore, type Save } from "@/game/adventure";
 import { HeroSprite, lookOf, HeroFace } from "@/game/heroes";
 import { SLOT_ICON } from "@/game/sprites";
+import { ItemIcon } from "@/game/ItemArt";
 
 export const Route = createFileRoute("/_app/arena")({
   head: () => ({ meta: [{ title: "Arena — Utopia" }] }),
@@ -267,7 +268,7 @@ function PlayerProfile({ row, name, onFight }: { row: Row; name: string; onFight
                     const Icon = SLOT_ICON[sl.id];
                     return (
                       <span key={sl.id} className="arena-eq" title={it ? `${it.name} +${it.plus} (${RARITIES[it.r].name})` : sl.label} style={{ ["--rc" as string]: it ? RARITIES[it.r].color : "#555" }}>
-                        <Icon className="h-3.5 w-3.5" />
+                        {it ? <ItemIcon it={it} size={22} /> : <Icon className="h-3.5 w-3.5" />}
                         {it && it.plus > 0 && <i>+{it.plus}</i>}
                       </span>
                     );
