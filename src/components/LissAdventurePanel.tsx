@@ -24,7 +24,7 @@ export function LissAdventurePanel({ store, tab, onTab, name }: { store: AdvStor
     <Dialog open={!!tab} onOpenChange={(o) => !o && onTab(null)}>
       <DialogContent className="adv-panel max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex flex-wrap items-center gap-2">
+          <DialogTitle className="flex flex-wrap items-center gap-2 pr-8">
             Aventura da {name}
             <span className="rounded-md bg-primary/15 px-2 py-0.5 text-xs font-bold text-primary">Nv {s.lvl}</span>
             <span className="ml-auto flex items-center gap-1 text-sm font-bold text-[#ffd34d]">
