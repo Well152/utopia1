@@ -101,16 +101,21 @@ function PainelPage() {
 
   const [clock, setClock] = useState(0);
   // "server" = horário do jogo (igual ao site de referência); "local" = convertido pro fuso do seu aparelho
-  const [timeMode, setTimeMode] = useState<"server" | "local">("local");
+  // Em qual fuso mostrar os horários: "server" = o do servidor escolhido, "local" = seu aparelho, ou um servidor específico (SA, NA, EU…)
+  const [timeMode, setTimeMode] = useState<string>("local");
   useEffect(() => {
-    try { if (localStorage.getItem("bt-time-mode2") === "server") setTimeMode("server"); } catch { /* */ }
+    try { const v = localStorage.getItem("bt-time-mode2"); if (v) setTimeMode(v); } catch { /* */ }
   }, []);
-  const changeTimeMode = (m: "server" | "local") => {
+  const changeTimeMode = (m: string) => {
     setTimeMode(m);
     try { localStorage.setItem("bt-time-mode2", m); } catch { /* */ }
   };
   const myOffsetMin = -new Date().getTimezoneOffset();
-  const dispShift = timeMode === "local" ? myOffsetMin - regionOffset(region) * 60 : 0;
+  const viewOffsetMin =
+    timeMode === "local" ? myOffsetMin
+      : timeMode === "server" || !regions.some((r) => r.key === timeMode) ? regionOffset(region) * 60
+        : regionOffset(timeMode) * 60;
+  const dispShift = viewOffsetMin - regionOffset(region) * 60;
   const myTz = (() => { const h = myOffsetMin / 60; return `UTC${h >= 0 ? "+" : ""}${h}`; })();
 
   useEffect(() => {
@@ -338,13 +343,29 @@ function PainelPage() {
               </button>
             ))}
           </div>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-muted-foreground">Horários dos bosses em</span>
-            <div className="seg">
-              <button onClick={() => changeTimeMode("server")} className={timeMode === "server" ? "seg-item seg-item-active" : "seg-item"} title="Horário do jogo no servidor escolhido">
-                Servidor {region}
-              </button>
-              <button onClick={() => changeTimeMode("local")} className={timeMode === "local" ? "seg-item seg-item-active" : "seg-item"} title="Convertido para o fuso do seu aparelho">
+          <div className="mt-3">
+            <span className="text-[11px] text-muted-foreground">Mostrar horários dos bosses em</span>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {regions.map((r) => {
+                const active = timeMode === r.key || (timeMode === "server" && r.key === region);
+                return (
+                  <button
+                    key={`tz-${r.key}`}
+                    onClick={() => changeTimeMode(r.key)}
+                    className={active ? "region-pill region-pill-active" : "region-pill"}
+                    title={`Ver os horários no relógio do ${r.label}`}
+                  >
+                    <ProIcon name="clock" size={12} />
+                    {r.key}
+                  </button>
+                );
+              })}
+              <button
+                onClick={() => changeTimeMode("local")}
+                className={timeMode === "local" ? "region-pill region-pill-active" : "region-pill"}
+                title="Convertido para o fuso do seu aparelho"
+              >
+                <ProIcon name="user" size={12} />
                 Meu horário ({myTz})
               </button>
             </div>
