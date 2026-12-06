@@ -244,15 +244,21 @@ function PainelPage() {
 
   // Bosses que nasceram nos últimos 30 minutos (e se alguém da guilda já marcou)
   const recentSpawns = useMemo(() => {
-    const today = todayBR();
     const list: { boss: (typeof bosses)[number]; spawn: string; minutes: number; ago: number; who: number }[] = [];
+    const minuteStart = Math.floor(Date.now() / 60_000) * 60_000;
     for (const b of bosses) {
       for (const s of b.spawns) {
         const m = parseSpawn(s);
         if (m < 0) continue;
         const ago = ((now - m) % 1440 + 1440) % 1440;
         if (ago === 0 || ago > 30) continue;
-        const who = kills.filter((k) => k.boss_key === b.key && k.kill_date === today).length;
+        // Só conta quem marcou ESTE spawn: marcações feitas a partir de 5 min antes do nascimento.
+        const since = minuteStart - ago * 60_000 - 5 * 60_000;
+        const who = new Set(
+          kills
+            .filter((k) => k.boss_key === b.key && new Date(k.created_at).getTime() >= since)
+            .map((k) => k.user_id),
+        ).size;
         list.push({ boss: b, spawn: s, minutes: m, ago, who });
       }
     }
