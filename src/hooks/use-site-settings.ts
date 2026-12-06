@@ -90,7 +90,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   danger_hex: null,
   shadow_strength: 60,
   effect_strength: 45,
-  icon_pack: "classic",
+  icon_pack: "pro",
   icon_color: null,
   icon_size: 18,
   icon_stroke: 2,

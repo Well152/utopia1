@@ -2,7 +2,8 @@ import { Outlet, createFileRoute, useNavigate, Link, useRouterState } from "@tan
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2, Eraser, LogOut, LayoutDashboard, Trophy, Users, BarChart3, Sparkles, Search, Gem, ShieldCheck, BellRing, BellOff, Swords, Gamepad2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { ProIcon, type ProIconName } from "@/components/ProIcon";
 import { useBosses } from "@/hooks/use-bosses";
 import { useRegion } from "@/hooks/use-region";
 import { useSpawnAlerts } from "@/hooks/use-spawn-alerts";
@@ -33,6 +34,19 @@ export const Route = createFileRoute("/_app")({
 function AppLayout() {
   const navigate = useNavigate();
   const { session, user, loading } = useAuth();
+
+  // Borda de foco só para quem navega pelo teclado (Tab/setas). Clicar com o mouse
+  // e depois apertar Alt/Ctrl/Shift não deve deixar contorno no botão.
+  useEffect(() => {
+    const root = document.documentElement;
+    const NAV = new Set(["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
+    const onKey = (e: KeyboardEvent) => { if (NAV.has(e.key)) root.dataset.input = "keyboard"; };
+    const onPointer = () => { root.dataset.input = "pointer"; };
+    root.dataset.input = "pointer";
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointerdown", onPointer, true);
+    return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("pointerdown", onPointer, true); };
+  }, []);
 
   // avisos da Arena em qualquer página: convite recebido e quem te atacou
   useEffect(() => {
@@ -121,26 +135,26 @@ function AppLayout() {
     navigate({ to: "/auth" });
   };
 
-  type NavItem = { to: string; label: string; short: string; icon: React.ElementType };
+  type NavItem = { to: string; label: string; short: string; icon: ProIconName };
   const navGroups: { title: string; items: NavItem[] }[] = [
     {
       title: "Guilda",
       items: [
-        { to: "/painel", label: "Painel de bosses", short: "Painel", icon: LayoutDashboard },
-        { to: "/ranking", label: "Ranking", short: "Ranking", icon: Trophy },
-        { to: "/aventura", label: "Aventura", short: "Jogo", icon: Gamepad2 },
-        { to: "/arena", label: "Arena", short: "Arena", icon: Swords },
-        { to: "/membros", label: "Membros", short: "Membros", icon: Users },
-        { to: "/estatisticas", label: "Estatísticas", short: "Stats", icon: BarChart3 },
+        { to: "/painel", label: "Painel de bosses", short: "Painel", icon: "dashboard" },
+        { to: "/ranking", label: "Ranking", short: "Ranking", icon: "trophy" },
+        { to: "/aventura", label: "Aventura", short: "Jogo", icon: "gamepad" },
+        { to: "/arena", label: "Arena", short: "Arena", icon: "swords" },
+        { to: "/membros", label: "Membros", short: "Membros", icon: "users" },
+        { to: "/estatisticas", label: "Estatísticas", short: "Stats", icon: "chart" },
       ],
     },
     {
       title: "Ferramentas",
       items: [
-        ...(settings.show_invocations ? [{ to: "/invocacao", label: t("nav.invocations"), short: "Invocação", icon: Sparkles }] : []),
-        { to: "/nick", label: t("nav.searchNick"), short: "Nick", icon: Search },
-        ...(settings.show_nft ? [{ to: "/nft", label: t("nav.nft"), short: "NFT", icon: Gem }] : []),
-        ...(meIsAdmin ? [{ to: "/admin", label: t("nav.admin"), short: "Admin", icon: ShieldCheck }] : []),
+        ...(settings.show_invocations ? [{ to: "/invocacao", label: t("nav.invocations"), short: "Invocação", icon: "sparkles" }] : []),
+        { to: "/nick", label: t("nav.searchNick"), short: "Nick", icon: "search" },
+        ...(settings.show_nft ? [{ to: "/nft", label: t("nav.nft"), short: "NFT", icon: "gem" }] : []),
+        ...(meIsAdmin ? [{ to: "/admin", label: t("nav.admin"), short: "Admin", icon: "shield" }] : []),
       ],
     },
   ];
@@ -200,7 +214,7 @@ function AppLayout() {
                 {g.items.map((it) => (
                   <li key={it.to}>
                     <Link to={it.to} className="side-link" activeProps={{ className: "side-link side-link-active" }}>
-                      <it.icon className="h-[18px] w-[18px]" />
+                      <span className="side-ico"><ProIcon name={it.icon} size={17} /></span>
                       <span>{it.label}</span>
                     </Link>
                   </li>
@@ -213,7 +227,7 @@ function AppLayout() {
         {!onPainel && <LissStage compact className="mx-3" />}
         <div className="space-y-2 border-t border-border/50 p-3">
           <button onClick={alerts.toggle} className={`side-link w-full ${alerts.enabled ? "side-link-on" : ""}`}>
-            {alerts.enabled ? <BellRing className="h-[18px] w-[18px]" /> : <BellOff className="h-[18px] w-[18px]" />}
+            <span className="side-ico"><ProIcon name={alerts.enabled ? "bell" : "bellOff"} size={17} /></span>
             <span className="flex-1 text-left">Alerta de spawn</span>
             <span className={`toggle ${alerts.enabled ? "toggle-on" : ""}`} />
           </button>
@@ -241,10 +255,10 @@ function AppLayout() {
               </span>
             </Link>
             <button onClick={clearMine} className="icon-btn" title={t("nav.clear")} aria-label={t("nav.clear")}>
-              <Eraser className="h-4 w-4" />
+              <ProIcon name="eraser" size={17} />
             </button>
             <button onClick={logout} className="icon-btn hover:!text-destructive" title="Sair" aria-label="Sair">
-              <LogOut className="h-4 w-4" />
+              <ProIcon name="logout" size={17} />
             </button>
           </div>
           <LanguageSelect className="w-full justify-center" />
@@ -263,12 +277,12 @@ function AppLayout() {
         </Link>
         <div className="flex items-center gap-2">
           <button onClick={alerts.toggle} className={`icon-btn ${alerts.enabled ? "!border-primary/50 !text-primary" : ""}`} aria-label="Alerta de spawn" title="Alerta de spawn">
-            {alerts.enabled ? <BellRing className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+            <ProIcon name={alerts.enabled ? "bell" : "bellOff"} size={17} />
           </button>
           <Link to="/perfil" aria-label="Perfil">
             <Avatar url={profile?.avatar_url} nome={profile?.nome ?? "?"} className="h-9 w-9 rounded-full border border-border" textClass="text-[10px]" />
           </Link>
-          <button onClick={logout} className="icon-btn" aria-label="Sair"><LogOut className="h-4 w-4" /></button>
+          <button onClick={logout} className="icon-btn" aria-label="Sair"><ProIcon name="logout" size={17} /></button>
         </div>
       </header>
 
@@ -292,7 +306,7 @@ function AppLayout() {
       <nav className="mobile-nav fixed inset-x-0 bottom-0 z-40 flex items-stretch gap-1 overflow-x-auto border-t border-border/60 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 lg:hidden">
         {mobileItems.map((it) => (
           <Link key={it.to} to={it.to} className="mobile-link" activeProps={{ className: "mobile-link mobile-link-active" }}>
-            <it.icon className="h-5 w-5" />
+            <span className="mobile-ico"><ProIcon name={it.icon} size={20} /></span>
             <span>{it.short}</span>
           </Link>
         ))}

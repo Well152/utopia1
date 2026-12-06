@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useBosses } from "@/hooks/use-bosses";
 import { toast } from "sonner";
-import { Check, Clock3, MapPin, Skull, Users2, Filter, Search, Trash2, Globe2, AlertTriangle } from "lucide-react";
+import { Check, Clock3, Trash2, Globe2, Filter } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import { useRoles } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
@@ -12,6 +12,7 @@ import { useCustomRoles } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import { useI18n } from "@/lib/i18n";
 import { ThemedIcon } from "@/components/ThemedIcon";
+import { ProIcon, IconTile } from "@/components/ProIcon";
 import { lissSay as utaSay, lissCheer } from "@/components/MascotAssistant";
 import { LissAdventure } from "@/components/LissAdventure";
 import { useSiteSettings } from "@/hooks/use-site-settings";
@@ -300,7 +301,7 @@ function PainelPage() {
         <div className="clock-card p-5">
           <div className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              <Clock3 className="h-3.5 w-3.5 text-primary" /> {t("panel.serverTime")}
+              <ProIcon name="clock" size={14} className="text-primary" /> {t("panel.serverTime")}
             </span>
             <span className="text-[11px] text-muted-foreground">{regions.find((r) => r.key === region)?.label ?? region}</span>
           </div>
@@ -358,9 +359,7 @@ function PainelPage() {
       <section className="command-panel mb-5 p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/15 text-primary">
-              <Clock3 className="h-4 w-4" />
-            </span>
+            <IconTile name="clock" className="h-9 w-9" />
             <div>
               <h2 className="text-base font-semibold text-foreground">{spawnView === "next" ? "Próximos spawns" : "Nasceram há pouco"}</h2>
               <p className="text-xs text-muted-foreground">
@@ -461,7 +460,7 @@ function PainelPage() {
 
       <div className="command-panel mb-5 flex flex-col gap-3 p-4 md:flex-row md:items-center">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <ProIcon name="search" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -554,7 +553,7 @@ function PainelPage() {
                    <h3 className="command-title truncate text-xl font-semibold tracking-tight text-tactical-frost">{boss.nome}</h3>
 
                   <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                    <MapPin className="h-3 w-3 shrink-0" />
+                    <ProIcon name="pin" size={13} className="shrink-0" />
                     <span className="truncate">{boss.local}</span>
                   </p>
                 </div>
@@ -607,7 +606,7 @@ function PainelPage() {
               <footer className="mt-auto border-t border-border/50 pt-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground flex items-center gap-1.5">
-                    <Users2 className="h-3.5 w-3.5" />
+                    <ProIcon name="users" size={15} />
                     {doneByUser.size === 0
                       ? t("panel.nobody")
                       : `${doneByUser.size} ${t("panel.members")}`}

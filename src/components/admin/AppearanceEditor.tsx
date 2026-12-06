@@ -306,7 +306,7 @@ export function AppearanceEditor() {
 
       <SectionTitle icon={<Palette className="h-4 w-4" />} title="Ícones do site" text="Escolha um pacote ou personalize os ícones principais individualmente." />
       <div className="grid gap-4 sm:grid-cols-3">
-        <SelectField label="Pacote de ícones" value={form.icon_pack} options={Object.keys(ICON_PACKS).map((x) => [x, ({classic:'Clássico',modern:'Moderno',minimal:'Minimalista',fantasy:'Fantasia'} as Record<string,string>)[x]])} onChange={(v) => set('icon_pack', v)} />
+        <SelectField label="Pacote de ícones" value={form.icon_pack} options={Object.keys(ICON_PACKS).map((x) => [x, ({pro:'Profissional (recomendado)',classic:'Clássico',modern:'Moderno',minimal:'Minimalista',fantasy:'Fantasia'} as Record<string,string>)[x]])} onChange={(v) => set('icon_pack', v)} />
         <label className="block"><span className="field-label">Cor dos ícones</span><div className="mt-1.5 flex gap-2"><input type="color" value={form.icon_color || form.bg_hex || '#d4a72c'} onChange={(e) => set('icon_color', e.target.value)} className="h-9 w-12 rounded border border-border bg-transparent"/><button type="button" className="btn btn-sm" onClick={() => set('icon_color', null)}>Usar destaque</button></div></label>
         <RangeField label={`Tamanho (${form.icon_size}px)`} value={form.icon_size} min={14} max={28} onChange={(v) => set('icon_size', v)} />
       </div>
