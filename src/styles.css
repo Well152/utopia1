@@ -641,151 +641,9 @@
   .hero-aurora, .hero-petals span, .hero-mascot, .uta-avatar { animation: none !important; }
 }
 
-/* ---------- Uta andando pelo site ---------- */
-.uta-walker { position: fixed; left: 0; bottom: 0; z-index: 45; width: 96px; will-change: transform; pointer-events: none; }
-.uta-walker > * { pointer-events: auto; }
-.uta-figure { width: 96px; height: 136px; cursor: grab; touch-action: none; user-select: none; transition: transform 180ms ease; }
-.uta-figure:active { cursor: grabbing; }
-.uta-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 14px rgb(255 122 198 / .25)); }
-.uta-walker .uta-bubble { position: absolute; bottom: calc(100% + 4px); width: min(20rem, calc(100vw - 2rem)); }
-.uta-bubble-left { left: 0; border-radius: 1rem 1rem 1rem .3rem; }
-.uta-bubble-right { right: 0; border-radius: 1rem 1rem .3rem 1rem; }
 
-.uta-svg * { transform-box: fill-box; }
-.uta-body { transform-origin: 50% 100%; animation: uta-breathe 3.2s ease-in-out infinite; }
-.uta-head { transform-origin: 50% 90%; animation: uta-head 4s ease-in-out infinite; }
-.uta-bun { transform-origin: 50% 100%; animation: uta-bun 3.2s ease-in-out infinite; }
-.uta-bun-r { animation-delay: .4s; }
-.uta-arm { transform-origin: 50% 0%; }
-.uta-leg { transform-origin: 50% 0%; }
-.uta-mouth-open { opacity: 0; }
-.uta-hearts { opacity: 0; transform-origin: 50% 50%; }
-.uta-screen { animation: uta-screen 2.4s ease-in-out infinite; }
-.uta-glint { animation: uta-glint 5s ease-in-out infinite; }
 
-@keyframes uta-breathe { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.02); } }
-@keyframes uta-head { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(-2.5deg); } }
-@keyframes uta-bun { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
-@keyframes uta-screen { 0%,100% { fill: #8b9cff; } 33% { fill: #ff7ac6; } 66% { fill: #5cc8ff; } }
-@keyframes uta-glint { 0%,85%,100% { opacity: .2; } 90% { opacity: 1; } }
 
-/* andando */
-.pose-walk .uta-leg-l { animation: uta-step 0.5s ease-in-out infinite; }
-.pose-walk .uta-leg-r { animation: uta-step 0.5s ease-in-out infinite reverse; }
-.pose-walk .uta-body { animation: uta-bob .25s ease-in-out infinite alternate; }
-.pose-walk .uta-arm-l { animation: uta-swing .5s ease-in-out infinite; }
-.pose-walk .uta-arm-r { animation: uta-swing .5s ease-in-out infinite reverse; }
-@keyframes uta-step { 0%,100% { transform: rotate(14deg); } 50% { transform: rotate(-14deg); } }
-@keyframes uta-swing { 0%,100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
-@keyframes uta-bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
-
-/* acenando */
-.pose-wave .uta-arm-l { animation: uta-wave .45s ease-in-out infinite alternate; }
-@keyframes uta-wave { from { transform: rotate(150deg); } to { transform: rotate(190deg); } }
-
-/* jogando videogame */
-.pose-play .uta-head { animation: uta-focus 1.6s ease-in-out infinite; }
-.pose-play .uta-arm-l, .pose-play .uta-arm-r { animation: uta-tap .18s ease-in-out infinite alternate; }
-.pose-play .uta-screen { animation-duration: .8s; }
-@keyframes uta-focus { 0%,100% { transform: rotate(4deg) translateY(1px); } 50% { transform: rotate(6deg) translateY(2px); } }
-@keyframes uta-tap { from { transform: rotate(0deg); } to { transform: rotate(-6deg); } }
-
-/* sentada */
-.pose-sit .uta-body { transform: translateY(12px); animation: none; }
-.pose-sit .uta-leg { transform: rotate(-75deg) translateY(-4px); }
-.pose-sit .uta-shadow { rx: 32; }
-
-/* carregada (arrastando) */
-.pose-fall .uta-leg-l { animation: uta-kick .3s ease-in-out infinite alternate; }
-.pose-fall .uta-leg-r { animation: uta-kick .3s ease-in-out infinite alternate-reverse; }
-.pose-fall .uta-arm-l { transform: rotate(150deg); }
-.pose-fall .uta-arm-r { transform: rotate(-150deg); }
-.pose-fall .uta-mouth-open { opacity: 1; }
-.pose-fall .uta-mouth-closed { opacity: 0; }
-.pose-fall .uta-shadow { opacity: .12; }
-@keyframes uta-kick { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
-
-/* feliz */
-.pose-happy .uta-body { animation: uta-jump .4s ease-out 2; }
-.pose-happy .uta-hearts { animation: uta-hearts 1.4s ease-out forwards; }
-.pose-happy .uta-arm-l { transform: rotate(150deg); }
-.pose-happy .uta-arm-r { transform: rotate(-150deg); }
-@keyframes uta-jump { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-@keyframes uta-hearts { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px) scale(1.1); } }
-
-/* falando */
-.is-talking .uta-mouth-open { animation: uta-talk .22s steps(1) infinite; }
-.is-talking .uta-mouth-closed { animation: uta-talk .22s steps(1) infinite reverse; }
-@keyframes uta-talk { 0% { opacity: 1; } 50% { opacity: 0; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .uta-svg *, .uta-body { animation: none !important; }
-}
-
-/* ---------- Liss (sprite em partes) ---------- */
-.uta-walker { width: 110px; }
-.uta-figure { width: 110px; height: 176px; }
-.liss { position: relative; width: 100%; height: 100%; }
-.liss-body { position: absolute; inset: 0; transform-origin: 50% 100%; animation: liss-breathe 3.4s ease-in-out infinite; filter: drop-shadow(0 0 1px rgb(255 160 210 / .9)) drop-shadow(0 8px 16px rgb(255 122 198 / .28)); }
-.liss img { position: absolute; user-select: none; -webkit-user-drag: none; pointer-events: none; }
-.liss-head { left: 0; top: 0; width: 100%; height: 30.71%; z-index: 3; transform-origin: 50% 92%; animation: liss-head 4.2s ease-in-out infinite; }
-.liss-torso { left: 0; top: 28.64%; width: 100%; height: 25.48%; z-index: 2; }
-.liss-leg { top: 50.79%; height: 49.29%; z-index: 1; transform-origin: 50% 2%; }
-.liss-leg-l { left: 0; width: 49.05%; }
-.liss-leg-r { left: 48.86%; width: 50.95%; }
-.liss-shadow { position: absolute; left: 22%; right: 22%; bottom: -2px; height: 8px; border-radius: 50%; background: rgb(0 0 0 / .45); filter: blur(2px); }
-.liss-fx { position: absolute; opacity: 0; pointer-events: none; font-size: 18px; }
-.liss-hearts { left: 70%; top: 2%; }
-.liss-zzz { left: 68%; top: 0; font-weight: 800; color: #b9c2ff; font-size: 14px; }
-.liss-zzz b { font-size: 17px; } .liss-zzz i { font-size: 20px; font-style: normal; }
-.liss-notes { left: 12%; top: 6%; color: #ff9fd3; font-size: 20px; font-weight: 800; }
-
-@keyframes liss-breathe { 0%,100% { transform: scale(1, 1); } 50% { transform: scale(1.012, .99); } }
-@keyframes liss-head { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-3deg); } }
-
-.pose-walk .liss-body { animation: liss-bob .3s ease-in-out infinite alternate; }
-.pose-walk .liss-leg-l { animation: liss-step .6s ease-in-out infinite; }
-.pose-walk .liss-leg-r { animation: liss-step .6s ease-in-out infinite reverse; }
-.pose-walk .liss-head { animation: liss-nod .6s ease-in-out infinite; }
-@keyframes liss-bob { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-4px) rotate(1deg); } }
-@keyframes liss-step { 0%,100% { transform: rotate(7deg); } 50% { transform: rotate(-7deg); } }
-@keyframes liss-nod { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
-
-.pose-wave .liss-head { animation: liss-tilt .5s ease-in-out infinite alternate; }
-.pose-wave .liss-body { animation: liss-sway 1s ease-in-out infinite alternate; }
-@keyframes liss-tilt { from { transform: rotate(-6deg); } to { transform: rotate(4deg); } }
-@keyframes liss-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
-
-.pose-dance .liss-body { animation: liss-dance .45s ease-in-out infinite alternate; }
-.pose-dance .liss-head { animation: liss-tilt .45s ease-in-out infinite alternate; }
-.pose-dance .liss-leg-l { animation: liss-step .45s ease-in-out infinite; }
-.pose-dance .liss-leg-r { animation: liss-step .45s ease-in-out infinite reverse; }
-.pose-dance .liss-notes { animation: liss-float 1.2s ease-out infinite; }
-@keyframes liss-dance { from { transform: translateY(0) rotate(-5deg); } to { transform: translateY(-6px) rotate(5deg); } }
-
-.pose-sit .liss-body { transform: translateY(10%) scaleY(.92); animation: none; }
-.pose-sit .liss-leg { transform: scaleY(.75); }
-.pose-sit .liss-head { animation: liss-head 6s ease-in-out infinite; }
-
-.pose-sleep .liss-body { transform: translateY(8%) rotate(-4deg); animation: none; }
-.pose-sleep .liss-head { transform: rotate(12deg); animation: none; }
-.pose-sleep .liss-zzz { animation: liss-float 2.4s ease-out infinite; }
-
-.pose-fall .liss-body { animation: liss-wobble .25s ease-in-out infinite alternate; }
-.pose-fall .liss-leg-l { animation: liss-step .3s ease-in-out infinite; }
-.pose-fall .liss-leg-r { animation: liss-step .3s ease-in-out infinite reverse; }
-.pose-fall .liss-shadow { opacity: .15; }
-@keyframes liss-wobble { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
-
-.pose-happy .liss-body { animation: liss-jump .42s ease-out 2; }
-.pose-happy .liss-hearts { animation: liss-float 1.4s ease-out forwards; }
-@keyframes liss-jump { 0%,100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-16px) scale(.97, 1.04); } 80% { transform: translateY(0) scale(1.05, .95); } }
-@keyframes liss-float { 0% { opacity: 0; transform: translateY(6px) scale(.7); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px) scale(1.1); } }
-
-.is-talking .liss-head { animation: liss-talk .3s ease-in-out infinite alternate; }
-@keyframes liss-talk { from { transform: rotate(-2deg) translateY(0); } to { transform: rotate(1deg) translateY(-1px); } }
-
-@media (prefers-reduced-motion: reduce) { .liss *, .liss-body { animation: none !important; } }
 
 /* ---------- Efeitos do site ---------- */
 .hero-mascot img { border: none !important; box-shadow: none !important; filter: drop-shadow(0 0 1px rgb(255 160 210 / .9)) drop-shadow(0 14px 22px rgb(255 122 198 / .35)); }
@@ -847,3 +705,120 @@
 .admin-tab:hover { color: var(--color-foreground); background: color-mix(in oklab, var(--color-foreground) 5%, transparent); }
 .admin-tab-active { color: var(--color-primary-foreground); background: var(--color-primary); box-shadow: 0 8px 20px -12px var(--color-primary); }
 .site-theme .panel { border-radius: 1rem; }
+
+/* =========================================================
+   Liss — palco e animações
+   ========================================================= */
+.liss-stage {
+  position: relative; height: 92px; overflow: visible;
+  border-top: 1px dashed color-mix(in oklab, var(--color-border) 70%, transparent);
+  background: linear-gradient(180deg, transparent, rgb(255 122 198 / .05));
+}
+.hero-card > .liss-stage { position: relative; z-index: 2; border-radius: 0 0 1.25rem 1.25rem; }
+.liss-stage-compact { height: 84px; border-top: none; border-radius: .9rem; background: radial-gradient(120% 90% at 50% 100%, rgb(255 122 198 / .10), transparent 70%); margin-bottom: .25rem; }
+.liss-floor { position: absolute; left: 0; right: 0; bottom: 8px; height: 1px; background: linear-gradient(90deg, transparent, rgb(255 122 198 / .35), transparent); }
+.liss-actor { position: absolute; left: 0; bottom: 6px; width: 56px; height: 84px; will-change: transform; }
+.liss-figure { width: 56px; height: 84px; cursor: pointer; transition: transform 160ms ease; }
+.liss { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 8px rgb(255 122 198 / .3)); }
+.liss * { transform-box: fill-box; }
+.liss-bubble {
+  position: absolute; bottom: calc(100% - 4px); width: min(260px, 100%); z-index: 6; padding: .6rem .75rem;
+  border-radius: .9rem; background: color-mix(in oklab, var(--color-card) 94%, transparent); backdrop-filter: blur(12px);
+  border: 1px solid rgb(255 122 198 / .35); box-shadow: 0 18px 36px -18px rgb(0 0 0 / .9);
+  animation: bubble-in 240ms ease-out; transition: left 260ms ease;
+}
+.liss-stage-compact .liss-bubble { width: 232px; }
+.liss-sign {
+  position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); white-space: nowrap;
+  padding: .2rem .5rem; border-radius: .4rem; font-size: .65rem; font-weight: 800; color: #1b0b14;
+  background: linear-gradient(180deg, #ffd6ea, #ff9fcf); border: 1.5px solid #b8467a;
+  box-shadow: 0 6px 14px -6px rgb(255 122 198 / .7); animation: sign-up .35s cubic-bezier(.3,1.6,.5,1);
+}
+@keyframes sign-up { from { transform: translate(-50%, 10px) scale(.6); opacity: 0; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+
+/* partes */
+.l-all { transform-origin: 50% 100%; animation: l-breathe 3.2s ease-in-out infinite; }
+.l-head { transform-origin: 50% 95%; animation: l-head 4s ease-in-out infinite; }
+.l-bun { transform-origin: 50% 100%; animation: l-bun 3.2s ease-in-out infinite; }
+.l-bun-r { animation-delay: .35s; }
+.l-arm-l { transform-origin: 90% 5%; }
+.l-arm-r { transform-origin: 10% 5%; }
+.l-leg { transform-origin: 50% 0%; }
+.l-mouth-open, .l-mouth-smile, .l-fx { opacity: 0; }
+.l-glint { animation: l-glint 5s ease-in-out infinite; }
+.is-blush .l-blush { opacity: .9; }
+.is-blush .l-mouth-smile { opacity: 1; } .is-blush .l-mouth-closed { opacity: 0; }
+@keyframes l-breathe { 0%,100% { transform: scale(1,1); } 50% { transform: scale(1.015,.99); } }
+@keyframes l-head { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-3deg); } }
+@keyframes l-bun { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-1.2px); } }
+@keyframes l-glint { 0%,82%,100% { opacity: .25; } 88% { opacity: 1; } }
+@keyframes l-fx { 0% { opacity: 0; transform: translateY(6px) scale(.7); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-16px) scale(1.1); } }
+
+/* andar / correr */
+.pose-walk .l-all { animation: l-bob .28s ease-in-out infinite alternate; }
+.pose-walk .l-leg-l { animation: l-step .56s ease-in-out infinite; }
+.pose-walk .l-leg-r { animation: l-step .56s ease-in-out infinite reverse; }
+.pose-walk .l-arm-l { animation: l-swing .56s ease-in-out infinite; }
+.pose-walk .l-arm-r { animation: l-swing .56s ease-in-out infinite reverse; }
+.pose-run .l-all { animation: l-bob .16s ease-in-out infinite alternate; transform: rotate(6deg); }
+.pose-run .l-leg-l { animation: l-step .32s ease-in-out infinite; }
+.pose-run .l-leg-r { animation: l-step .32s ease-in-out infinite reverse; }
+.pose-run .l-arm-l { animation: l-swing .32s ease-in-out infinite; }
+.pose-run .l-arm-r { animation: l-swing .32s ease-in-out infinite reverse; }
+@keyframes l-bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+@keyframes l-step { 0%,100% { transform: rotate(16deg); } 50% { transform: rotate(-16deg); } }
+@keyframes l-swing { 0%,100% { transform: rotate(-22deg); } 50% { transform: rotate(22deg); } }
+
+/* acenar */
+.pose-wave .l-arm-r { animation: l-wave .32s ease-in-out infinite alternate; }
+@keyframes l-wave { from { transform: rotate(-150deg); } to { transform: rotate(-115deg); } }
+
+/* apontar (mostra a placa do próximo boss) */
+.pose-point .l-arm-r { transform: rotate(-140deg); }
+.pose-point .l-arm-l { transform: rotate(20deg); }
+.pose-point .l-head { animation: l-head 1.4s ease-in-out infinite; }
+
+/* olhar curioso */
+.pose-look .l-head { animation: l-look 1.6s ease-in-out infinite; }
+@keyframes l-look { 0%,100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+
+/* dançar */
+.pose-dance .l-all { animation: l-dance .42s ease-in-out infinite alternate; }
+.pose-dance .l-arm-l { animation: l-dance-arm .42s ease-in-out infinite alternate; }
+.pose-dance .l-arm-r { animation: l-dance-arm .42s ease-in-out infinite alternate-reverse; }
+.pose-dance .l-leg-l { animation: l-step .42s ease-in-out infinite; }
+.pose-dance .l-leg-r { animation: l-step .42s ease-in-out infinite reverse; }
+.pose-dance .l-notes { animation: l-fx 1.1s ease-out infinite; }
+@keyframes l-dance { from { transform: translateY(0) rotate(-7deg); } to { transform: translateY(-5px) rotate(7deg); } }
+@keyframes l-dance-arm { from { transform: rotate(-160deg); } to { transform: rotate(-40deg); } }
+
+/* espreguiçar / acordar */
+.pose-stretch .l-arm-l { transform: rotate(160deg); transition: transform .3s; }
+.pose-stretch .l-arm-r { transform: rotate(-160deg); transition: transform .3s; }
+.pose-stretch .l-all { animation: l-stretch .8s ease-in-out 2; }
+.pose-stretch .l-alert { animation: l-fx 1.2s ease-out forwards; }
+@keyframes l-stretch { 0%,100% { transform: scale(1,1); } 50% { transform: scale(.96,1.06); } }
+
+/* sentar / dormir */
+.pose-sit .l-all, .pose-sleep .l-all { animation: none; transform: translateY(12%); }
+.pose-sit .l-leg, .pose-sleep .l-leg { transform: rotate(-80deg) translateX(-2px); }
+.pose-sit .l-leg-r, .pose-sleep .l-leg-r { transform: rotate(80deg) translateX(2px); }
+.pose-sit .l-arm-l { transform: rotate(-30deg); } .pose-sit .l-arm-r { transform: rotate(30deg); }
+.pose-sleep .l-head { animation: l-snore 2.4s ease-in-out infinite; }
+.pose-sleep .l-zzz { animation: l-fx 2.4s ease-out infinite; }
+.pose-sleep .l-arm-l { transform: rotate(-20deg); } .pose-sleep .l-arm-r { transform: rotate(20deg); }
+@keyframes l-snore { 0%,100% { transform: rotate(10deg) translateY(1px); } 50% { transform: rotate(14deg) translateY(2px); } }
+
+/* feliz */
+.pose-happy .l-all { animation: l-jump .42s ease-out 2; }
+.pose-happy .l-hearts { animation: l-fx 1.3s ease-out forwards; }
+.pose-happy .l-arm-l { transform: rotate(150deg); } .pose-happy .l-arm-r { transform: rotate(-150deg); }
+.pose-happy .l-mouth-smile { opacity: 1; } .pose-happy .l-mouth-closed { opacity: 0; }
+@keyframes l-jump { 0%,100% { transform: translateY(0) scale(1); } 40% { transform: translateY(-14px) scale(.96,1.05); } 80% { transform: translateY(0) scale(1.06,.94); } }
+
+/* falando */
+.is-talking .l-mouth-open { animation: l-talk .22s steps(1) infinite; }
+.is-talking .l-mouth-closed { animation: l-talk .22s steps(1) infinite reverse; }
+@keyframes l-talk { 0% { opacity: 1; } 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { .liss *, .l-all { animation: none !important; } }

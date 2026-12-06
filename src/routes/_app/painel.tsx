@@ -12,7 +12,7 @@ import { useCustomRoles } from "@/hooks/use-custom-roles";
 import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import { useI18n } from "@/lib/i18n";
 import { ThemedIcon } from "@/components/ThemedIcon";
-import { lissSay as utaSay, MASCOT_NAME } from "@/components/MascotAssistant";
+import { lissSay as utaSay, lissCheer, LissStage } from "@/components/MascotAssistant";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 
 import {
@@ -204,6 +204,7 @@ function PainelPage() {
       const nomeBoss = bosses.find((b) => b.key === bossKey)?.nome ?? "Boss";
       const frases = [`Boa! ${nomeBoss} marcado ✅`, `${nomeBoss} no papo! Mais um pra conta 💪`, `Anotado: ${nomeBoss} feito. Partiu o próximo! ⚔️`];
       utaSay(frases[Math.floor(Math.random() * frases.length)]);
+      lissCheer();
     }
   }
 
@@ -269,10 +270,7 @@ function PainelPage() {
           ))}
         </div>
         <div className="flex items-center gap-5 sm:gap-6">
-          <div className="hero-mascot shrink-0">
-            <img src="/liss/full.webp" alt={settings.mascot_name || MASCOT_NAME} className="h-36 w-auto object-contain sm:h-40" />
-            <span className="hero-mascot-tag">{settings.mascot_name || MASCOT_NAME} · IA</span>
-          </div>
+          <ProgressRing value={myDone} total={bosses.length} />
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
               <span className="relative flex h-2 w-2">
@@ -330,6 +328,7 @@ function PainelPage() {
             </p>
           )}
         </div>
+        <LissStage className="lg:col-span-2 -mx-6 -mb-6 sm:-mx-7 sm:-mb-7" />
       </section>
 
       {/* ---------- Métricas ---------- */}

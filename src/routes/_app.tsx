@@ -1,4 +1,4 @@
-import { Outlet, createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { Outlet, createFileRoute, useNavigate, Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -6,7 +6,7 @@ import { Loader2, Eraser, LogOut, LayoutDashboard, Trophy, Users, BarChart3, Spa
 import { useBosses } from "@/hooks/use-bosses";
 import { useRegion } from "@/hooks/use-region";
 import { useSpawnAlerts } from "@/hooks/use-spawn-alerts";
-import { MascotAssistant } from "@/components/MascotAssistant";
+import { LissProvider, LissStage } from "@/components/MascotAssistant";
 import { SiteEffects } from "@/components/SiteEffects";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/ChatPanel";
@@ -41,6 +41,7 @@ function AppLayout() {
   const { region } = useRegion();
   const { bosses } = useBosses(region);
   const alerts = useSpawnAlerts(bosses, region);
+  const pathname = useRouterState({ select: (st) => st.location.pathname });
 
 
   useEffect(() => {
@@ -122,6 +123,7 @@ function AppLayout() {
     },
   ];
   const mobileItems = navGroups.flatMap((g) => g.items);
+  const onPainel = pathname.startsWith("/painel");
 
   if (loading || !session) {
     return (
@@ -134,6 +136,7 @@ function AppLayout() {
 
 
   return (
+    <LissProvider value={{ bosses, region, userId: user?.id, nome: profile?.nome, alertsOn: alerts.enabled, toggleAlerts: alerts.toggle, name: settings.mascot_name || "Liss", enabled: settings.show_mascot }}>
     <div
       className="site-theme command-shell min-h-screen bg-cover bg-center bg-fixed"
       data-shell="sidebar"
@@ -185,6 +188,7 @@ function AppLayout() {
           ))}
         </nav>
 
+        {!onPainel && <LissStage compact className="mx-3" />}
         <div className="space-y-2 border-t border-border/50 p-3">
           <button onClick={alerts.toggle} className={`side-link w-full ${alerts.enabled ? "side-link-on" : ""}`}>
             {alerts.enabled ? <BellRing className="h-[18px] w-[18px]" /> : <BellOff className="h-[18px] w-[18px]" />}
@@ -273,11 +277,9 @@ function AppLayout() {
       </nav>
 
       <SiteEffects petals={settings.show_petals} intensity={settings.effect_strength} animations={settings.animations_on} />
-      {settings.show_mascot && (
-        <MascotAssistant bosses={bosses} region={region} userId={user?.id} nome={profile?.nome} alertsOn={alerts.enabled} toggleAlerts={alerts.toggle} name={settings.mascot_name || "Liss"} />
-      )}
       {settings.show_chat && <ChatPanel />}
     </div>
+    </LissProvider>
   );
 }
 

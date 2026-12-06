@@ -5,6 +5,7 @@ import { formatMinutes24, nowMinutesInRegion } from "@/hooks/use-region";
 import { useGuildData } from "@/hooks/use-guild-data";
 import { parseSpawn, todayBR } from "@/lib/spawn";
 import { LissCharacter, type LissPose } from "@/components/LissCharacter";
+import { createContext, useContext } from "react";
 
 export const MASCOT_NAME = "Liss";
 
@@ -115,40 +116,67 @@ export function useUtaBrain({
   return { answers, ambient, hello: (): Line => ({ text: `${greeting()} Eu sou a ${name}, assistente da Utopia. Me chama se precisar! ✨` }) };
 }
 
-export function MascotAssistant(props: Parameters<typeof useUtaBrain>[0]) {
-  const brain = useUtaBrain(props);
+type BrainProps = Parameters<typeof useUtaBrain>[0] & { enabled: boolean };
+const LissCtx = createContext<BrainProps | null>(null);
+
+/** Fornece os dados da guilda para a Liss em qualquer "palco" do site. */
+export function LissProvider({ value, children }: { value: BrainProps; children: React.ReactNode }) {
+  return <LissCtx.Provider value={value}>{children}</LissCtx.Provider>;
+}
+
+/** Faz a Liss comemorar (pulo + corações). */
+export function lissCheer() {
+  window.dispatchEvent(new CustomEvent("liss-cheer"));
+}
+
+const W = 56; // largura da Liss em px
+
+/**
+ * Palco da Liss: uma faixa onde ela vive, anda e interage, sem cobrir o conteúdo.
+ * Inspirado em mascotes de tela ("desktop pets" como Shimeji e o gatinho oneko):
+ * ela tem rotina própria, segue o mouse com o olhar, dorme quando você fica parado,
+ * reage a carinho, a cliques e aos eventos da guilda.
+ */
+export function LissStage({ className = "", compact = false }: { className?: string; compact?: boolean }) {
+  const ctx = useContext(LissCtx);
+  if (!ctx || !ctx.enabled) return null;
+  return <LissStageInner ctx={ctx} className={className} compact={compact} />;
+}
+
+function LissStageInner({ ctx, className, compact }: { ctx: BrainProps; className: string; compact: boolean }) {
+  const name = ctx.name ?? MASCOT_NAME;
+  const brain = useUtaBrain(ctx);
   const brainRef = useRef(brain);
   brainRef.current = brain;
-  const [line, setLine] = useState<Line | null>(null);
-  const [typed, setTyped] = useState("");
-  const [open, setOpen] = useState(false);
-  const [hidden, setHidden] = useState(false);
+
+  const stage = useRef<HTMLDivElement>(null);
+  const me = useRef<HTMLDivElement>(null);
+  const pos = useRef({ x: 20, tx: 20, speed: 40 });
+  const lastActivity = useRef(Date.now());
+  const busyUntil = useRef(0);
+  const hoverTimer = useRef<number | null>(null);
+
   const [pose, setPose] = useState<LissPose>("idle");
   const [dir, setDir] = useState<1 | -1>(1);
-  const [side, setSide] = useState<"left" | "right">("left");
+  const [blush, setBlush] = useState(false);
+  const [line, setLine] = useState<Line | null>(null);
+  const [typed, setTyped] = useState("");
+  const [menu, setMenu] = useState(false);
+  const [sign, setSign] = useState<string | null>(null);
+  const [bubbleLeft, setBubbleLeft] = useState(0);
 
-  const wrap = useRef<HTMLDivElement>(null);
-  const pos = useRef({ x: 300, y: 0, tx: 300, vy: 0 });
-  const mode = useRef<"auto" | "drag" | "fall" | "busy">("auto");
-  const drag = useRef({ id: -1, dx: 0, dy: 0, sx: 0, sy: 0, moved: false });
-
-  const bounds = () => {
-    const w = window.innerWidth;
-    const desktop = w >= 1024;
-    return { min: desktop ? 268 : 4, max: w - (desktop ? 200 : 150), floor: desktop ? 2 : 66 };
-  };
-
-  const say = useCallback((l: Line) => {
-    setLine(l);
-    if (mode.current === "auto") {
-      mode.current = "busy";
-      setPose("wave");
-      setTimeout(() => {
-        setPose("idle");
-        if (mode.current === "busy") mode.current = "auto";
-      }, 1800);
-    }
+  const act = useCallback((p: LissPose, ms = 1800) => {
+    busyUntil.current = Date.now() + ms;
+    setPose(p);
   }, []);
+
+  const say = useCallback(
+    (l: Line, p: LissPose = "wave") => {
+      setLine(l);
+      act(p, 1800);
+    },
+    [act],
+  );
 
   // digitação
   useEffect(() => {
@@ -162,197 +190,218 @@ export function MascotAssistant(props: Parameters<typeof useUtaBrain>[0]) {
     }, 22);
     return () => clearInterval(t);
   }, [line]);
-
   useEffect(() => {
-    if (!line || open) return;
-    const t = setTimeout(() => setLine(null), 11000);
+    if (!line || menu) return;
+    const t = setTimeout(() => setLine(null), 10000);
     return () => clearTimeout(t);
-  }, [line, open]);
+  }, [line, menu]);
 
-  // falas automáticas
+  // posição da bolha acompanha a Liss
   useEffect(() => {
-    try {
-      setHidden(localStorage.getItem("uta-hidden") === "1");
-    } catch {
-      /* ignore */
-    }
-    const b = bounds();
-    pos.current.x = pos.current.tx = b.min + 40;
-    const first = setTimeout(() => say(brainRef.current.hello()), 2500);
-    const loop = setInterval(() => say(brainRef.current.ambient()), 45000);
-    const onSay = (e: Event) => {
-      say({ text: (e as CustomEvent<string>).detail });
-      setPose("happy");
-      setTimeout(() => setPose("idle"), 1600);
-    };
-    window.addEventListener("uta-say", onSay);
-    return () => {
-      clearTimeout(first);
-      clearInterval(loop);
-      window.removeEventListener("uta-say", onSay);
-    };
-  }, [say]);
+    const t = setInterval(() => {
+      const sw = stage.current?.clientWidth ?? 300;
+      const bw = Math.min(260, sw);
+      setBubbleLeft(Math.max(0, Math.min(sw - bw, pos.current.x + W / 2 - bw / 2)));
+    }, 200);
+    return () => clearInterval(t);
+  }, []);
 
-  // motor de movimento
+  // motor: andar suave
   useEffect(() => {
-    if (hidden) return;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const p = pos.current;
-      const b = bounds();
-      if (mode.current === "fall") {
-        p.vy -= 1400 * dt;
-        p.y = Math.max(0, p.y + p.vy * dt);
-        if (p.y === 0) {
-          mode.current = "busy";
-          setPose("happy");
-          setTimeout(() => {
-            setPose("idle");
-            mode.current = "auto";
-          }, 1200);
-        }
-      } else if (mode.current === "auto" && Math.abs(p.tx - p.x) > 1) {
-        const step = 70 * dt * Math.sign(p.tx - p.x);
-        p.x = Math.abs(p.tx - p.x) < Math.abs(step) ? p.tx : p.x + step;
-        if (Math.abs(p.tx - p.x) <= 1) setPose((ps) => (ps === "walk" ? "idle" : ps));
+      const max = Math.max(0, (stage.current?.clientWidth ?? 300) - W);
+      p.tx = Math.min(Math.max(0, p.tx), max);
+      const d = p.tx - p.x;
+      if (Math.abs(d) > 0.5) {
+        const step = p.speed * dt * Math.sign(d);
+        p.x = Math.abs(d) < Math.abs(step) ? p.tx : p.x + step;
+        if (Math.abs(p.tx - p.x) <= 0.5) setPose((ps) => (ps === "walk" || ps === "run" ? "idle" : ps));
       }
-      p.x = Math.min(Math.max(p.x, b.min), Math.max(b.min, b.max));
-      if (wrap.current) wrap.current.style.transform = `translate(${p.x}px, ${-(p.y + b.floor)}px)`;
+      p.x = Math.min(Math.max(0, p.x), max);
+      if (me.current) me.current.style.transform = `translateX(${p.x}px)`;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
-    const brainLoop = setInterval(() => {
-      if (mode.current !== "auto" || open) return;
-      const b = bounds();
+  const goTo = useCallback((tx: number, run = false) => {
+    pos.current.tx = tx;
+    pos.current.speed = run ? 110 : 42;
+    setDir(tx > pos.current.x ? 1 : -1);
+    setPose(run ? "run" : "walk");
+  }, []);
+
+  // rotina própria
+  useEffect(() => {
+    const loop = setInterval(() => {
+      if (Date.now() < busyUntil.current || menu) return;
+      const idleFor = Date.now() - lastActivity.current;
+      const max = Math.max(0, (stage.current?.clientWidth ?? 300) - W);
+      if (idleFor > 40000) {
+        setPose((p) => (p === "sleep" ? p : "sit"));
+        if (idleFor > 46000) setPose("sleep");
+        return;
+      }
       const r = Math.random();
-      if (r < 0.45) {
-        const tx = b.min + Math.random() * Math.max(0, b.max - b.min);
-        pos.current.tx = tx;
-        setDir(tx > pos.current.x ? 1 : -1);
-        setPose("walk");
-      } else if (r < 0.62) setPose("dance");
-      else if (r < 0.8) setPose(new Date().getHours() < 6 ? "sleep" : "sit");
-      else if (r < 0.9) setPose("wave");
-      else setPose("idle");
-      setSide(pos.current.x > window.innerWidth / 2 ? "right" : "left");
-    }, 4500);
-    return () => {
-      cancelAnimationFrame(raf);
-      clearInterval(brainLoop);
+      if (r < 0.4) goTo(Math.random() * max, Math.random() < 0.2);
+      else if (r < 0.52) act("dance", 3200);
+      else if (r < 0.64) act("sit", 4000);
+      else if (r < 0.72) act("stretch", 1600);
+      else if (r < 0.8) act("wave", 1600);
+      else if (r < 0.9) {
+        const n = brainRef.current.answers.next().text;
+        const short = n.split(" nasce")[0].split(",")[0];
+        const m = n.match(/em (\d+) min/);
+        setSign(m ? `${short} • ${m[1]} min` : short);
+        act("point", 4200);
+        setTimeout(() => setSign(null), 4200);
+      } else setPose("idle");
+    }, 3800);
+    return () => clearInterval(loop);
+  }, [act, goTo, menu]);
+
+  // olhar e seguir o mouse; acordar
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const wasAsleep = Date.now() - lastActivity.current > 40000;
+      lastActivity.current = Date.now();
+      const r = stage.current?.getBoundingClientRect();
+      if (!r) return;
+      if (wasAsleep) {
+        act("stretch", 1500);
+        setLine({ text: "Hã?! Eu não tava dormindo, juro! 😳" });
+        return;
+      }
+      if (Date.now() < busyUntil.current) return;
+      const cx = r.left + pos.current.x + W / 2;
+      const near = e.clientY > r.top - 220 && e.clientY < r.bottom + 60;
+      if (!near) return;
+      setDir(e.clientX > cx ? 1 : -1);
+      // às vezes corre atrás do mouse (como o gatinho oneko)
+      const localX = e.clientX - r.left - W / 2;
+      if (Math.abs(e.clientX - cx) > 140 && Math.random() < 0.02) goTo(localX, true);
     };
-  }, [hidden, open]);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onMove);
+  }, [act, goTo]);
 
-  const setHide = (v: boolean) => {
-    setHidden(v);
-    try {
-      localStorage.setItem("uta-hidden", v ? "1" : "0");
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    const b = bounds();
-    const p = pos.current;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    drag.current = { id: e.pointerId, dx: e.clientX - p.x, dy: window.innerHeight - e.clientY - (p.y + b.floor), sx: e.clientX, sy: e.clientY, moved: false };
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (d.id !== e.pointerId) return;
-    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return;
-    if (!d.moved) {
-      d.moved = true;
-      mode.current = "drag";
-      setPose("fall");
-    }
-    const b = bounds();
-    const p = pos.current;
-    p.x = p.tx = e.clientX - d.dx;
-    p.y = Math.max(0, window.innerHeight - e.clientY - d.dy - b.floor);
-  };
-  const onPointerUp = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (d.id !== e.pointerId) return;
-    drag.current.id = -1;
-    if (d.moved) {
-      pos.current.vy = 0;
-      mode.current = "fall";
-      setSide(pos.current.x > window.innerWidth / 2 ? "right" : "left");
-      say({ text: ["Uiii! Me põe no chão com cuidado! 😵", "Voandooo! ✨", "Hehe, gostei do passeio!"][Math.floor(Math.random() * 3)] });
-      return;
-    }
-    setSide(pos.current.x > window.innerWidth / 2 ? "right" : "left");
-    setOpen((o) => !o);
-    if (!line) say(brain.answers.next());
-  };
-
-  if (hidden) {
-    return (
-      <button onClick={() => setHide(false)} className="uta-peek" title={`Chamar a ${props.name ?? MASCOT_NAME}`} aria-label={`Chamar a ${props.name ?? MASCOT_NAME}`}>
-        <img src="/liss/face.webp" alt="" />
-      </button>
-    );
-  }
+  // eventos da guilda
+  useEffect(() => {
+    const first = setTimeout(() => say(brainRef.current.hello()), 2200);
+    const ambient = setInterval(() => {
+      if (Date.now() - lastActivity.current < 40000) say(brainRef.current.ambient(), "look");
+    }, 50000);
+    const onSay = (e: Event) => {
+      say({ text: (e as CustomEvent<string>).detail }, "happy");
+      setBlush(true);
+      setTimeout(() => setBlush(false), 1600);
+    };
+    const onCheer = () => act("happy", 1500);
+    // aviso de spawn chegando (1 min antes)
+    const warned = new Set<string>();
+    const spawnCheck = setInterval(() => {
+      const n = brainRef.current.answers.next().text;
+      if (/em 1 min|agora mesmo/.test(n) && !warned.has(n)) {
+        warned.add(n);
+        say({ text: `⚔️ Corre! ${n}` }, "point");
+      }
+    }, 20000);
+    window.addEventListener("uta-say", onSay);
+    window.addEventListener("liss-cheer", onCheer);
+    return () => {
+      clearTimeout(first);
+      clearInterval(ambient);
+      clearInterval(spawnCheck);
+      window.removeEventListener("uta-say", onSay);
+      window.removeEventListener("liss-cheer", onCheer);
+    };
+  }, [act, say]);
 
   const quick = [
-    { icon: Swords, label: "Próximo boss", run: () => say(brain.answers.next()) },
+    { icon: Swords, label: "Próximo boss", run: () => say(brain.answers.next(), "point") },
     { icon: Sparkles, label: "Meu progresso", run: () => say(brain.answers.progress()) },
     { icon: Trophy, label: "Quem mais caçou?", run: () => say(brain.answers.top()) },
     { icon: BellRing, label: "Alertas", run: () => say(brain.answers.alert()) },
     { icon: Lightbulb, label: "Dica", run: () => say(brain.answers.tip()) },
   ];
 
+  const clicks = useRef(0);
+  const onClick = () => {
+    lastActivity.current = Date.now();
+    clicks.current += 1;
+    setTimeout(() => {
+      if (clicks.current >= 2) {
+        act("dance", 3000);
+        setLine({ text: "Música! 🎶" });
+      } else {
+        setMenu((m) => !m);
+        if (!line) say(brain.answers.next(), "wave");
+      }
+      clicks.current = 0;
+    }, 240);
+  };
+
   return (
-    <div ref={wrap} className="uta-walker">
-      {(line || open) && (
-        <div className={`uta-bubble uta-bubble-${side}`}>
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#ff7ac6]">
-              <span className="uta-live" /> {props.name ?? MASCOT_NAME} · IA da guilda
+    <div ref={stage} className={`liss-stage ${compact ? "liss-stage-compact" : ""} ${className}`}>
+      <div className="liss-floor" />
+      {(line || menu) && (
+        <div className="liss-bubble" style={{ left: bubbleLeft }}>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#ff7ac6]">
+              <span className="uta-live" /> {name} · IA da guilda
             </span>
-            <button onClick={() => { setOpen(false); setLine(null); }} className="text-muted-foreground hover:text-foreground" aria-label="Fechar">
+            <button onClick={() => { setMenu(false); setLine(null); }} className="text-muted-foreground hover:text-foreground" aria-label="Fechar">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
-          <p className="min-h-[2.5rem] text-[13px] leading-snug text-foreground">
+          <p className="text-[12.5px] leading-snug text-foreground">
             {line ? typed : "Oi! Sobre o que você quer saber?"}
             {line && typed.length < line.text.length && <span className="uta-caret" />}
           </p>
           {line?.action && typed.length >= line.text.length && (
-            <button onClick={() => { line.action!.run(); say({ text: "Prontinho! Vou te avisar antes dos spawns. 🔔" }); }} className="mt-2 rounded-lg bg-[#ff7ac6] px-3 py-1.5 text-xs font-bold text-black">
+            <button onClick={() => { line.action!.run(); say({ text: "Prontinho! Vou te avisar antes dos spawns. 🔔" }, "happy"); }} className="mt-2 rounded-lg bg-[#ff7ac6] px-3 py-1 text-xs font-bold text-black">
               {line.action.label}
             </button>
           )}
-          {open && (
-            <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border/60 pt-3">
+          {menu && (
+            <div className="mt-2 flex flex-wrap gap-1 border-t border-border/60 pt-2">
               {quick.map((q) => (
                 <button key={q.label} onClick={q.run} className="uta-chip">
                   <q.icon className="h-3 w-3" /> {q.label}
                 </button>
               ))}
-              <button onClick={() => { setOpen(false); setLine(null); setHide(true); }} className="uta-chip !text-muted-foreground">
-                <ChevronDown className="h-3 w-3" /> Esconder
-              </button>
             </div>
           )}
         </div>
       )}
-      <div
-        className="uta-figure"
-        style={{ transform: `scaleX(${dir})` }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        title={`${props.name ?? MASCOT_NAME} — clique para conversar, arraste para mover`}
-        role="button"
-        aria-label={`Conversar com a ${props.name ?? MASCOT_NAME}`}
-      >
-        <LissCharacter pose={pose} talking={!!line && typed.length < (line?.text.length ?? 0)} />
+      <div ref={me} className="liss-actor">
+        {sign && <div className="liss-sign">{sign}</div>}
+        <div
+          className="liss-figure"
+          style={{ transform: `scaleX(${dir})` }}
+          onClick={onClick}
+          onPointerEnter={() => {
+            hoverTimer.current = window.setTimeout(() => {
+              setBlush(true);
+              act("happy", 1200);
+            }, 650);
+          }}
+          onPointerLeave={() => {
+            if (hoverTimer.current) clearTimeout(hoverTimer.current);
+            setBlush(false);
+          }}
+          role="button"
+          aria-label={`Conversar com a ${name}`}
+          title={`${name}: clique para conversar, dois cliques para dançar, deixe o mouse em cima para fazer carinho`}
+        >
+          <LissCharacter pose={pose} talking={!!line && typed.length < (line?.text.length ?? 0)} blush={blush} />
+        </div>
       </div>
     </div>
   );
