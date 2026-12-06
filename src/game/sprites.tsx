@@ -2,11 +2,20 @@ import type { MonsterKind, Scenario, Slot } from "./adventure";
 import { Sword, HardHat, Shirt, Hand, Footprints, Gem, Sparkles } from "lucide-react";
 
 /** Monstros originais em SVG (viewBox 60x60, pés em y=58). */
-export function MonsterSprite({ kind, c1, c2, boss }: { kind: MonsterKind; c1: string; c2: string; boss?: boolean }) {
+export function MonsterSprite({ kind, c1, c2, boss, mapBoss, elite }: { kind: MonsterKind; c1: string; c2: string; boss?: boolean; mapBoss?: boolean; elite?: boolean }) {
+  const aura = mapBoss ? "#ff3a3a" : elite ? "#ffcf3d" : null;
   return (
     <svg viewBox="0 0 60 60" className={`mon mon-${kind}`} aria-hidden>
+      {aura && <ellipse className="mon-aura" cx="30" cy="36" rx="26" ry="24" fill={aura} opacity=".22" />}
       <ellipse cx="30" cy="58" rx={kind === "bat" || kind === "eye" || kind === "ghost" ? 10 : kind === "snake" || kind === "spider" ? 20 : 16} ry="2.5" fill="#000" opacity=".35" />
-      <g className="mon-body">{(BODY[kind] ?? BODY.slime!)(c1, c2)}</g>
+      <g className="mon-body">
+        {(BODY[kind] ?? BODY.slime!)(c1, c2)}
+      </g>
+      {mapBoss && (
+        <g className="mon-horns">
+          <path d="M14 18 Q6 8 10 0 Q14 10 20 14 Z M46 18 Q54 8 50 0 Q46 10 40 14 Z" fill="#2a0a0a" stroke="#ff3a3a" strokeWidth=".8" />
+        </g>
+      )}
       {boss && (
         <g className="mon-crown">
           <path d="M20 8 L24 2 L28 7 L30 0 L32 7 L36 2 L40 8 Z" fill="#ffcf3d" stroke="#a8741a" strokeWidth="1" />

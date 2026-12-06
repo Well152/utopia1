@@ -32,7 +32,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
   },
   kael: {
     id: "kael", name: "Kael", cls: "Arqueiro", role: "Dano à distância", color: "#4ade80", order: 2,
-    base: { atk: 6, atkL: 2.4, hp: 38, hpL: 7, defL: 0.3, crit: 10, aspd: 1.15 }, ranged: true, unlock: 1, price: 0,
+    base: { atk: 6, atkL: 2.4, hp: 38, hpL: 7, defL: 0.3, crit: 10, aspd: 1.15 }, ranged: true, unlock: 6, price: 0,
     skills: [
       { name: "Erva Verde", cd: 16, icon: "🌿", desc: "Mastiga a erva verde: por 8s ganha +70% de velocidade, +25% de crítico e flechas venenosas." },
       { name: "Flecha Perfurante", cd: 10, icon: "🏹", desc: "Disparo carregado que causa 4× o ataque." },
@@ -40,17 +40,17 @@ export const HEROES: Record<HeroId, HeroDef> = {
   },
   nyra: {
     id: "nyra", name: "Nyra", cls: "Maga", role: "Dano mágico", color: "#a78bfa", order: 3,
-    base: { atk: 8, atkL: 3, hp: 32, hpL: 6, defL: 0.25, crit: 6, aspd: 0.7 }, ranged: true, unlock: 10, price: 120,
+    base: { atk: 8, atkL: 3, hp: 32, hpL: 6, defL: 0.25, crit: 6, aspd: 0.7 }, ranged: true, unlock: 16, price: 0,
     skills: [{ name: "Meteoro", cd: 14, icon: "☄️", desc: "Invoca um meteoro que causa 5× o ataque e atordoa o inimigo por 1,5s." }],
   },
   tora: {
     id: "tora", name: "Tora", cls: "Guardião", role: "Tanque · escudo", color: "#fbbf24", order: 0,
-    base: { atk: 3.5, atkL: 1.4, hp: 80, hpL: 16, defL: 1, crit: 3, aspd: 0.8 }, ranged: false, unlock: 25, price: 400,
+    base: { atk: 3.5, atkL: 1.4, hp: 80, hpL: 16, defL: 1, crit: 3, aspd: 0.8 }, ranged: false, unlock: 31, price: 0,
     skills: [{ name: "Muralha Dourada", cd: 15, icon: "🛡️", desc: "Ergue um escudo no grupo que absorve 30% da vida do Tora e provoca o inimigo." }],
   },
 };
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
-export const partySize = (best: number) => (best >= 40 ? 4 : best >= 15 ? 3 : 2);
+export const partySize = (_best?: number) => 4;
 
 /* ------------------------------------------------------------------ */
 /* Itens                                                               */
@@ -120,8 +120,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 export const ITEM_GROWTH = 1.125;
-export const MON_HP_GROWTH = 1.135;
-export const MON_ATK_GROWTH = 1.125;
+export const MON_HP_GROWTH = 1.16;
+export const MON_ATK_GROWTH = 1.15;
 
 export function rollRarity(minR = 0, luck = 1) {
   const pool = RARITIES.map((r, i) => (i < minR ? 0 : r.w * (i >= 2 ? luck : 1)));
@@ -353,14 +353,20 @@ export function scenarioFor(stage: number) {
   return { ...s, title: s.name + (ROMAN[cycle] ?? ` ${cycle + 1}`) };
 }
 
-export type Monster = MonDef & { boss: boolean; hp: number; max: number; atk: number; spd: number; stage: number };
+export type Monster = MonDef & { boss: boolean; mapBoss: boolean; elite: boolean; hp: number; max: number; atk: number; spd: number; stage: number };
 
-export function monsterFor(stage: number, boss: boolean): Monster {
+/** o último chefe de cada mapa (fase 5, 10, 15…) é o Chefe do Mapa, bem mais forte */
+export const isMapBossStage = (stage: number) => stage % STAGES_PER_SCENARIO === 0;
+
+export function monsterFor(stage: number, boss: boolean, elite = false): Monster {
   const sc = scenarioFor(stage);
-  const def = boss ? sc.boss : pick(sc.mons);
-  const hp = Math.round(34 * Math.pow(MON_HP_GROWTH, stage - 1) * (boss ? 7 : rnd(0.9, 1.15)));
-  const atk = 3.5 * Math.pow(MON_ATK_GROWTH, stage - 1) * (boss ? 1.6 : 1);
-  return { ...def, boss, hp, max: hp, atk, spd: boss ? 0.75 : rnd(0.7, 0.9), stage };
+  const mapBoss = boss && isMapBossStage(stage);
+  const def = boss ? (mapBoss ? sc.boss : { ...pick(sc.mons), name: `${pick(sc.mons).name.split(" ")[0]} Gigante` }) : pick(sc.mons);
+  const mult = mapBoss ? 12 : boss ? 6 : elite ? 2.6 : rnd(0.9, 1.15);
+  const hp = Math.round(45 * Math.pow(MON_HP_GROWTH, stage - 1) * mult);
+  const atk = 6.5 * Math.pow(MON_ATK_GROWTH, stage - 1) * (mapBoss ? 2.2 : boss ? 1.5 : elite ? 1.4 : 1);
+  const name = elite ? `${def.name} Elite` : def.name;
+  return { ...def, name, boss, mapBoss, elite, hp, max: hp, atk, spd: mapBoss ? 0.8 : boss ? 0.75 : rnd(0.7, 0.9), stage };
 }
 
 /* ------------------------------------------------------------------ */
@@ -376,6 +382,14 @@ export const CHESTS = {
   m: { name: "Baú Mítico", minR: 3, luck: 9, price: 1200, color: "#ff5fae" },
   g: { name: "Baú da Guilda", minR: 1, luck: 4, price: 0, color: "#ff7ac6" },
 } as const;
+
+/** chance (%) de cada raridade num baú */
+export function chestOdds(k: ChestKind) {
+  const c = CHESTS[k];
+  const pool = RARITIES.map((r, i) => (i < c.minR ? 0 : r.w * (i >= 2 ? c.luck : 1)));
+  const total = pool.reduce((a, b) => a + b, 0);
+  return pool.map((v) => (v / total) * 100);
+}
 export type ChestKind = keyof typeof CHESTS;
 export const chestPrice = (k: ChestKind, best: number) => CHESTS[k].price * unit(best);
 export const sellPrice = (it: Item) => Math.round(unit(it.lvl) * 2 * RARITIES[it.r].mult * (1 + it.plus * 0.5));
@@ -402,6 +416,9 @@ export type Save = {
   bosses: number;
   heroes: Record<HeroId, HeroSave>;
   party: HeroId[];
+  tree: Record<HeroId, Record<string, number>>;
+  cos: { owned: string[]; eq: Record<HeroId, Partial<Record<CosKind, string>>> };
+  rec: { dmg: Record<HeroId, number>; best: Record<HeroId, number>; wipes: number; mapBosses: number; time: number; elites: number };
   inv: Item[];
   potions: number;
   autoPot: boolean;
@@ -423,11 +440,14 @@ function fresh(): Save {
     v: 2, lvl: 1, xp: 0, gold: 0, stage: 1, best: 1, kills: 0, total: 0, bosses: 0,
     heroes: {
       liss: { owned: true, eq: { weapon: starter("liss", "Espada de Treino") }, hp: 9999 },
-      kael: { owned: true, eq: { weapon: starter("kael", "Arco de Treino") }, hp: 9999 },
+      kael: { owned: false, eq: {}, hp: 9999 },
       nyra: { owned: false, eq: {}, hp: 9999 },
       tora: { owned: false, eq: {}, hp: 9999 },
     },
-    party: ["liss", "kael"],
+    party: ["liss"],
+    tree: { liss: {}, kael: {}, nyra: {}, tora: {} },
+    cos: { owned: [], eq: { liss: {}, kael: {}, nyra: {}, tora: {} } },
+    rec: { dmg: { liss: 0, kael: 0, nyra: 0, tora: 0 }, best: { liss: 0, kael: 0, nyra: 0, tora: 0 }, wipes: 0, mapBosses: 0, time: 0, elites: 0 },
     inv: [], potions: 3, autoPot: true, auto: true,
     chests: { c: 1, r: 0, e: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: Date.now(),
   };
@@ -440,6 +460,9 @@ function migrate(raw: Record<string, unknown>): Save {
     const s = { ...f, ...raw } as Save;
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
     s.chests = { ...f.chests, ...(s.chests ?? {}) };
+    s.tree = { ...f.tree, ...(s.tree ?? {}) };
+    s.cos = { owned: s.cos?.owned ?? [], eq: { ...f.cos.eq, ...(s.cos?.eq ?? {}) } };
+    s.rec = { ...f.rec, ...(s.rec ?? {}), dmg: { ...f.rec.dmg, ...(s.rec?.dmg ?? {}) }, best: { ...f.rec.best, ...(s.rec?.best ?? {}) } };
     if (!s.party?.length) s.party = ["liss"];
     return s;
   }
@@ -448,7 +471,7 @@ function migrate(raw: Record<string, unknown>): Save {
   const eq = old.eq ?? {};
   if (eq.weapon) eq.weapon.cls = "liss";
   s.heroes = { ...f.heroes, liss: { owned: true, eq, hp: 9999 } };
-  s.party = ["liss", "kael"];
+  s.party = ["liss"];
   s.chests = { ...f.chests, ...((old.chests as object) ?? {}) };
   for (const it of s.inv ?? []) if (it.slot === "weapon" && !it.cls) it.cls = "liss";
   s.shop = { items: [], at: 0 };
@@ -459,22 +482,121 @@ function migrate(raw: Record<string, unknown>): Save {
 
 export function heroStats(s: Save, h: HeroId) {
   const b = HEROES[h].base;
+  const t = treeMods(s, h);
   let atk = b.atk + s.lvl * b.atkL, hp = b.hp + s.lvl * b.hpL, def = s.lvl * b.defL, crit = b.crit, spd = 0, gold = 0;
   for (const it of Object.values(s.heroes[h].eq)) {
     if (!it) continue;
     const e = eff(it);
     atk += e.atk; hp += e.hp; def += e.def; crit += e.crit; spd += e.spd; gold += e.gold;
   }
+  atk *= 1 + t.atkPct / 100;
+  hp *= 1 + t.hpPct / 100;
+  def *= 1 + t.defPct / 100;
+  crit += t.crit;
+  spd += t.aspdPct;
+  const aspd = Math.min(4, b.aspd * (1 + spd / 100));
+  const critC = Math.min(75, crit);
   return {
     atk: Math.round(atk),
     hp: Math.round(hp),
     def: Math.round(def),
-    crit: Math.min(75, crit),
-    aspd: Math.min(4, b.aspd * (1 + spd / 100)),
+    crit: critC,
+    aspd,
     gold,
-    power: Math.round(atk * 3 + hp * 0.35 + def * 2.5 + crit * 4 + spd * 3),
+    dps: Math.round(atk * aspd * (1 + critC / 100)),
+    power: Math.round(atk * 3 + hp * 0.35 + def * 2.5 + critC * 4 + spd * 3),
+    mods: t,
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Árvore de habilidades                                               */
+/* ------------------------------------------------------------------ */
+export type TreeNode = {
+  id: string;
+  name: string;
+  icon: string;
+  tier: 1 | 2 | 3;
+  max: number;
+  desc: string;
+  mod: Partial<Record<"atkPct" | "hpPct" | "defPct" | "crit" | "aspdPct" | "skillPct" | "cdr" | "heal" | "buffTime" | "stun" | "shieldPct", number>>;
+  flag?: string;
+};
+export const TIER_REQ = { 1: 0, 2: 5, 3: 10 } as const;
+
+export const TREE: Record<HeroId, TreeNode[]> = {
+  liss: [
+    { id: "edge", name: "Lâmina Afiada", icon: "🗡️", tier: 1, max: 5, desc: "+6% de ataque por nível", mod: { atkPct: 6 } },
+    { id: "skin", name: "Pele de Pétala", icon: "🌷", tier: 1, max: 5, desc: "+8% de vida por nível", mod: { hpPct: 8 } },
+    { id: "bloom", name: "Florescer", icon: "💗", tier: 2, max: 3, desc: "Pétalas Curativas cura +6% a mais por nível", mod: { heal: 6 } },
+    { id: "wind", name: "Vento de Pétalas", icon: "🍃", tier: 2, max: 3, desc: "-1s na recarga da habilidade por nível", mod: { cdr: 1 } },
+    { id: "bless", name: "Bênção da Sakura", icon: "🌸", tier: 3, max: 1, desc: "Depois da cura, o grupo ganha +25% de ataque por 5s", mod: {}, flag: "bless" },
+  ],
+  kael: [
+    { id: "aim", name: "Mira Certeira", icon: "🎯", tier: 1, max: 5, desc: "+3% de crítico por nível", mod: { crit: 3 } },
+    { id: "quick", name: "Dedos Ágeis", icon: "⚡", tier: 1, max: 5, desc: "+5% de velocidade de ataque por nível", mod: { aspdPct: 5 } },
+    { id: "herb", name: "Erva Potente", icon: "🌿", tier: 2, max: 3, desc: "Erva Verde dura +1,5s por nível", mod: { buffTime: 1.5 } },
+    { id: "heavy", name: "Flecha Pesada", icon: "🏹", tier: 2, max: 3, desc: "Flecha Perfurante +25% de dano por nível", mod: { skillPct: 25 } },
+    { id: "multi", name: "Chuva de Flechas", icon: "🌧️", tier: 3, max: 1, desc: "15% de chance de disparar 3 flechas de uma vez", mod: {}, flag: "multi" },
+  ],
+  nyra: [
+    { id: "int", name: "Intelecto", icon: "📘", tier: 1, max: 5, desc: "+7% de ataque por nível", mod: { atkPct: 7 } },
+    { id: "focus", name: "Foco Arcano", icon: "🔮", tier: 1, max: 5, desc: "+4% de crítico por nível", mod: { crit: 4 } },
+    { id: "big", name: "Meteoro Maior", icon: "☄️", tier: 2, max: 3, desc: "Meteoro +30% de dano por nível", mod: { skillPct: 30 } },
+    { id: "daze", name: "Atordoar", icon: "💫", tier: 2, max: 3, desc: "Meteoro atordoa +0,5s por nível", mod: { stun: 0.5 } },
+    { id: "rain", name: "Chuva de Meteoros", icon: "🌠", tier: 3, max: 1, desc: "O meteoro cai duas vezes", mod: {}, flag: "double" },
+  ],
+  tora: [
+    { id: "tough", name: "Robustez", icon: "💪", tier: 1, max: 5, desc: "+10% de vida por nível", mod: { hpPct: 10 } },
+    { id: "plate", name: "Placas de Aço", icon: "🛡️", tier: 1, max: 5, desc: "+8% de defesa por nível", mod: { defPct: 8 } },
+    { id: "wall", name: "Muralha Reforçada", icon: "🧱", tier: 2, max: 3, desc: "Escudo absorve +8% a mais por nível", mod: { shieldPct: 8 } },
+    { id: "taunt", name: "Grito de Guerra", icon: "📣", tier: 2, max: 3, desc: "-1s na recarga da Muralha por nível", mod: { cdr: 1 } },
+    { id: "thorns", name: "Espinhos", icon: "🌵", tier: 3, max: 1, desc: "Devolve 30% do dano recebido ao inimigo", mod: {}, flag: "thorns" },
+  ],
+};
+
+export function treeMods(s: Save, h: HeroId) {
+  const out = { atkPct: 0, hpPct: 0, defPct: 0, crit: 0, aspdPct: 0, skillPct: 0, cdr: 0, heal: 0, buffTime: 0, stun: 0, shieldPct: 0, flags: [] as string[] };
+  const ranks = s.tree?.[h] ?? {};
+  for (const n of TREE[h]) {
+    const r = ranks[n.id] ?? 0;
+    if (!r) continue;
+    for (const [k, v] of Object.entries(n.mod)) (out as Record<string, number | string[]>)[k] = ((out as Record<string, number>)[k] ?? 0) + (v as number) * r;
+    if (n.flag) out.flags.push(n.flag);
+  }
+  return out;
+}
+export const treeSpent = (s: Save, h: HeroId) => Object.values(s.tree?.[h] ?? {}).reduce((a, b) => a + b, 0);
+export const pointsTotal = (s: Save) => Math.max(0, s.lvl - 1) + (s.rec?.mapBosses ?? 0);
+export const pointsLeft = (s: Save) => pointsTotal(s) - HERO_IDS.reduce((a, h) => a + treeSpent(s, h), 0);
+
+/* ------------------------------------------------------------------ */
+/* Visual: roupas e acessórios                                         */
+/* ------------------------------------------------------------------ */
+export type CosKind = "outfit" | "head" | "back";
+export type Cosmetic = { id: string; kind: CosKind; name: string; price: number; r: number; c1: string; c2: string };
+export const COSMETICS: Cosmetic[] = [
+  { id: "o-noite", kind: "outfit", name: "Traje Noturno", price: 20, r: 1, c1: "#2a2f4a", c2: "#121528" },
+  { id: "o-rosa", kind: "outfit", name: "Traje Cerejeira", price: 25, r: 1, c1: "#ff9fcf", c2: "#b8467a" },
+  { id: "o-mata", kind: "outfit", name: "Traje do Caçador", price: 25, r: 1, c1: "#3f6a3a", c2: "#1f3a1c" },
+  { id: "o-real", kind: "outfit", name: "Traje Real", price: 60, r: 2, c1: "#2a3fa8", c2: "#ffcf3d" },
+  { id: "o-sangue", kind: "outfit", name: "Traje Rubro", price: 60, r: 2, c1: "#a8182a", c2: "#2a0a10" },
+  { id: "o-neve", kind: "outfit", name: "Traje da Neve", price: 80, r: 3, c1: "#eaf4ff", c2: "#7ab8e8" },
+  { id: "o-ouro", kind: "outfit", name: "Traje Dourado", price: 200, r: 4, c1: "#ffcf3d", c2: "#8a5a10" },
+  { id: "o-vazio", kind: "outfit", name: "Traje do Vazio", price: 400, r: 5, c1: "#1a0a2a", c2: "#b04aff" },
+  { id: "h-gato", kind: "head", name: "Orelhas de Gato", price: 30, r: 1, c1: "#2a2320", c2: "#ff9fcf" },
+  { id: "h-flor", kind: "head", name: "Tiara de Flores", price: 30, r: 1, c1: "#ff9fcf", c2: "#ffe27a" },
+  { id: "h-faixa", kind: "head", name: "Faixa Ninja", price: 40, r: 2, c1: "#c4302a", c2: "#9aa3b4" },
+  { id: "h-chifre", kind: "head", name: "Chifres de Oni", price: 70, r: 3, c1: "#e8e0d0", c2: "#c4302a" },
+  { id: "h-coroa", kind: "head", name: "Coroa Real", price: 150, r: 4, c1: "#ffcf3d", c2: "#ff5fae" },
+  { id: "h-aureola", kind: "head", name: "Auréola", price: 300, r: 5, c1: "#fff3a0", c2: "#ffffff" },
+  { id: "b-capa", kind: "back", name: "Capa Vermelha", price: 40, r: 1, c1: "#c4302a", c2: "#7a1a10" },
+  { id: "b-fada", kind: "back", name: "Asas de Fada", price: 90, r: 3, c1: "#9fe7ff", c2: "#ff9fcf" },
+  { id: "b-morcego", kind: "back", name: "Asas de Morcego", price: 120, r: 3, c1: "#2a1830", c2: "#ff3a5a" },
+  { id: "b-anjo", kind: "back", name: "Asas de Anjo", price: 350, r: 5, c1: "#ffffff", c2: "#ffe27a" },
+];
+export const cosById = (id?: string) => COSMETICS.find((c) => c.id === id);
+export const cosPrice = (c: Cosmetic) => c.price * 50;
 export type Stats = ReturnType<typeof heroStats>;
 
 /* ------------------------------------------------------------------ */
@@ -566,20 +688,22 @@ export class AdvStore {
 
   kill(m: Monster) {
     const s = this.s;
-    const gold = Math.round(3 * Math.pow(1.12, m.stage - 1) * (m.boss ? 10 : rnd(0.8, 1.2)) * (1 + this.goldBonus / 100));
-    const xp = Math.round(5 * Math.pow(1.11, m.stage - 1) * (m.boss ? 8 : 1));
+    const gold = Math.round(3 * Math.pow(1.12, m.stage - 1) * (m.mapBoss ? 25 : m.boss ? 10 : m.elite ? 3 : rnd(0.8, 1.2)) * (1 + this.goldBonus / 100));
+    const xp = Math.round(5 * Math.pow(1.11, m.stage - 1) * (m.mapBoss ? 20 : m.boss ? 8 : m.elite ? 3 : 1));
     s.gold += gold;
     s.total++;
     const up = this.gainXp(xp);
     let drop: Item | null = null;
-    if (m.boss || Math.random() < 0.09) {
-      drop = makeItem(m.stage, { minR: m.boss ? 1 : 0, luck: m.boss ? 3 : 1, classes: this.owned });
+    if (m.boss || m.elite || Math.random() < 0.09) {
+      drop = makeItem(m.stage, { minR: m.mapBoss ? 2 : m.boss || m.elite ? 1 : 0, luck: m.mapBoss ? 5 : m.boss ? 3 : m.elite ? 2 : 1, classes: this.owned });
       this.addItem(drop);
     }
     if (!m.boss && Math.random() < 0.04) s.potions++;
     let advanced = false;
+    if (m.elite) s.rec.elites++;
     if (m.boss) {
       s.bosses++;
+      if (m.mapBoss) s.rec.mapBosses++;
       s.kills = 0;
       if (s.auto || s.stage < s.best) {
         s.stage++;
@@ -587,13 +711,24 @@ export class AdvStore {
       }
       s.best = Math.max(s.best, s.stage);
       if (Math.random() < 0.25) s.chests.c++;
+      if (m.mapBoss) s.chests.r++;
     } else s.kills++;
+    // heróis novos entram quando o grupo chega na fase deles
+    const unlocked: HeroId[] = [];
+    for (const h of HERO_IDS) {
+      if (!s.heroes[h].owned && s.best >= HEROES[h].unlock) {
+        s.heroes[h] = { owned: true, eq: { weapon: starter(h, `${WEAPON_NAMES[h][0]} de Treino`) }, hp: 9999 };
+        if (s.party.length < 4) s.party.push(h);
+        unlocked.push(h);
+      }
+    }
     this.emit();
-    return { gold, xp, up, drop, advanced };
+    return { gold, xp, up, drop, advanced, unlocked };
   }
 
   wipe() {
     this.s.kills = 0;
+    this.s.rec.wipes++;
     for (const h of this.s.party) this.s.heroes[h].hp = this.stats(h).hp;
     this.emit();
   }
@@ -827,6 +962,75 @@ export class AdvStore {
   guildChest() {
     this.s.chests.g++;
     this.emit();
+  }
+
+  /* ---------- árvore ---------- */
+  learn(h: HeroId, id: string) {
+    const s = this.s;
+    const n = TREE[h].find((x) => x.id === id);
+    if (!n || !s.heroes[h].owned) return "no" as const;
+    const r = s.tree[h][id] ?? 0;
+    if (r >= n.max) return "max" as const;
+    if (treeSpent(s, h) < TIER_REQ[n.tier]) return "tier" as const;
+    if (pointsLeft(s) <= 0) return "points" as const;
+    s.tree[h] = { ...s.tree[h], [id]: r + 1 };
+    this.emit();
+    return "ok" as const;
+  }
+  resetTree(h: HeroId) {
+    const p = unit(this.s.best) * 20;
+    if (this.s.gold < p) return false;
+    this.s.gold -= p;
+    this.s.tree[h] = {};
+    this.emit();
+    return true;
+  }
+
+  /* ---------- visual ---------- */
+  buyCos(id: string) {
+    const c = cosById(id);
+    const s = this.s;
+    if (!c || s.cos.owned.includes(id)) return false;
+    const p = cosPrice(c);
+    if (s.gold < p) return false;
+    s.gold -= p;
+    s.cos.owned.push(id);
+    this.emit();
+    return true;
+  }
+  wearCos(h: HeroId, id: string | null, kind: CosKind) {
+    const s = this.s;
+    if (id && !s.cos.owned.includes(id)) return;
+    s.cos.eq[h] = { ...s.cos.eq[h], [kind]: id ?? undefined };
+    this.emit();
+  }
+  /** Caixa de Visual: dá uma roupa/acessório que você ainda não tem */
+  openCosBox() {
+    const s = this.s;
+    const price = unit(s.best) * 40;
+    const left = COSMETICS.filter((c) => !s.cos.owned.includes(c.id));
+    if (!left.length || s.gold < price) return null;
+    s.gold -= price;
+    const weights = left.map((c) => RARITIES[c.r].w);
+    let x = Math.random() * weights.reduce((a, b) => a + b, 0);
+    let got = left[0];
+    for (let i = 0; i < left.length; i++) {
+      x -= weights[i];
+      if (x <= 0) {
+        got = left[i];
+        break;
+      }
+    }
+    s.cos.owned.push(got.id);
+    this.emit();
+    return got;
+  }
+
+  /* ---------- registros ---------- */
+  record(h: HeroId, dmg: number) {
+    const r = this.s.rec;
+    r.dmg[h] = (r.dmg[h] ?? 0) + dmg;
+    if (dmg > (r.best[h] ?? 0)) r.best[h] = dmg;
   }
 
   /* ---------- mapa ---------- */

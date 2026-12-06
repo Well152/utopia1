@@ -5,11 +5,11 @@ import type { LissPose } from "@/components/LissCharacter";
 import { useLissCtx, useUtaBrain } from "@/components/MascotAssistant";
 import { LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel";
 import {
-  HEROES, KILLS_PER_STAGE, RARITIES, fmt, heroStats, monsterFor, scenarioFor, scenarioIndex, useAdvStore, xpReq,
+  HEROES, KILLS_PER_STAGE, RARITIES, fmt, pointsLeft, heroStats, monsterFor, scenarioFor, scenarioIndex, useAdvStore, xpReq,
   type HeroId, type Monster, type Stats,
 } from "@/game/adventure";
 import { MonsterSprite, decoTile, groundTile } from "@/game/sprites";
-import { HeroSprite } from "@/game/heroes";
+import { HeroSprite, lookOf } from "@/game/heroes";
 
 type Float = { id: number; x: number; y: number; text: string; cls: string };
 type Fx = { id: number; kind: string; x: number; y: number; w?: number; dur: number };
@@ -62,6 +62,9 @@ function AdventureInner({ className }: { className: string }) {
     scroll: 0,
     hitFlash: 0,
     shield: 0,
+    bless: 0,
+    mHits: 0,
+    lunge: 0,
     hero: {} as Partial<Record<HeroId, HeroRt>>,
   });
   const rt = (h: HeroId): HeroRt => {
@@ -194,16 +197,21 @@ function AdventureInner({ className }: { className: string }) {
       const cc = c.current;
       const boss = store.s.kills >= KILLS_PER_STAGE;
       const g = geo();
-      cc.m = monsterFor(store.s.stage, boss);
+      const elite = !boss && Math.random() < 0.08;
+      cc.m = monsterFor(store.s.stage, boss, elite);
+      cc.mHits = 0;
       cc.mx = Math.min(g.w + 30, g.meet + 340);
       cc.phase = "walk";
       cc.mAcc = 0;
       cc.stun = 0;
-      if (boss) showBanner(`⚔️ Chefe: ${cc.m.name}`, `Fase ${store.s.stage}`, true);
+      if (cc.m.mapBoss) showBanner(`👹 Chefe do Mapa: ${cc.m.name}`, `Fim de ${scenarioFor(store.s.stage).name}`, true);
+      else if (boss) showBanner(`⚔️ Chefe: ${cc.m.name}`, `Fase ${store.s.stage}`, true);
+      else if (elite) float(g.meet + 200, 30, "⭐ Elite!", "adv-f-crit");
     };
 
-    const hit = (m: Monster, dmg: number, x: number, y: number, cls: string, text?: string) => {
+    const hit = (m: Monster, dmg: number, x: number, y: number, cls: string, text?: string, who?: HeroId) => {
       m.hp -= dmg;
+      if (who) store.record(who, dmg);
       c.current.hitFlash = performance.now() + 140;
       float(x, y, text ?? fmt(dmg), cls);
     };
@@ -222,6 +230,7 @@ function AdventureInner({ className }: { className: string }) {
       if (!cc.m) spawn();
 
       if (!pausedRef.current) {
+        sv.rec.time += dt;
         if (cc.phase === "walk") {
           cc.scroll += 55 * dt;
           cc.mx -= 85 * dt;
@@ -241,7 +250,9 @@ function AdventureInner({ className }: { className: string }) {
           for (const h of alive) {
             if (m.hp <= 0) break;
             const r = rt(h);
+            const mods = st[h].mods;
             const buffed = h === "kael" && now < r.buff;
+            const blessed = now < cc.bless;
             const aspd = st[h].aspd * (buffed ? 1.7 : 1);
             const crit = st[h].crit + (buffed ? 25 : 0);
             r.acc += dt * aspd;
@@ -253,10 +264,17 @@ function AdventureInner({ className }: { className: string }) {
               const isCrit = Math.random() * 100 < crit;
               let dmg = st[h].atk * (isCrit ? 2 : 1) * (0.9 + Math.random() * 0.2);
               if (buffed) dmg *= 1.2;
+              if (blessed) dmg *= 1.25;
+              const multi = h === "kael" && mods.flags.includes("multi") && Math.random() < 0.15;
+              if (multi) dmg *= 3;
               dmg = Math.max(1, Math.round(dmg));
               if (h === "kael") {
                 pose(h, r.pose === "shoot" ? "shoot2" : "shoot", 260);
                 effect(buffed ? "arrow arrow-green" : "arrow", hx + 30, 58, 220, cc.mx - hx - 20);
+                if (multi) {
+                  effect("arrow", hx + 30, 50, 240, cc.mx - hx - 20);
+                  effect("arrow", hx + 30, 66, 260, cc.mx - hx - 20);
+                }
               } else if (h === "nyra") {
                 pose(h, "cast", 320);
                 effect("orb", hx + 30, 52, 260, cc.mx - hx - 20);
@@ -264,45 +282,61 @@ function AdventureInner({ className }: { className: string }) {
                 pose(h, r.pose === "attack" ? "attack2" : "attack", 260);
                 if (isCrit) effect("slash", mxC - 6, 40, 300);
               }
-              hit(m, dmg, mxC, 18, isCrit ? "adv-f-crit" : buffed ? "adv-f-poison" : "adv-f-dmg", isCrit ? `${fmt(dmg)}!` : undefined);
+              hit(m, dmg, mxC, 18, isCrit ? "adv-f-crit" : buffed ? "adv-f-poison" : "adv-f-dmg", multi ? `🌧️ ${fmt(dmg)}` : isCrit ? `${fmt(dmg)}!` : undefined, h);
             }
 
             const sk = HEROES[h].skills;
             for (let i = 0; i < sk.length && m.hp > 0; i++) {
-              if (r.cds[i] < sk[i].cd) continue;
+              if (r.cds[i] < Math.max(4, sk[i].cd - mods.cdr)) continue;
               r.cds[i] = 0;
               const atk = st[h].atk;
               if (h === "liss") {
                 pose(h, "cast", 700);
                 effect("petals", mxC - 30, 0, 1100);
-                hit(m, Math.round(atk * 2.5), mxC - 4, 4, "adv-f-skill", `🌸 ${fmt(atk * 2.5)}`);
+                hit(m, Math.round(atk * 2.5), mxC - 4, 4, "adv-f-skill", `🌸 ${fmt(atk * 2.5)}`, h);
+                if (mods.flags.includes("bless")) {
+                  cc.bless = now + 5000;
+                  float(hx - 10, -4, "🌸 Bênção!", "adv-f-skill");
+                }
                 for (const o of alive) {
-                  const heal = st[o].hp * 0.25;
+                  const heal = st[o].hp * (0.25 + mods.heal / 100);
                   sv.heroes[o].hp = Math.min(st[o].hp, sv.heroes[o].hp + heal);
                   effect("heal", xOf(o) - 8, 20, 900);
                   float(xOf(o) + 10, 6, `+${fmt(heal)}`, "adv-f-heal");
                 }
               } else if (h === "kael" && i === 0) {
-                r.buff = now + 8000;
+                r.buff = now + 8000 + mods.buffTime * 1000;
                 pose(h, "eat", 700);
                 effect("herb", hx - 14, 6, 1200);
                 float(hx - 6, 0, "🌿 Erva Verde!", "adv-f-herb");
               } else if (h === "kael") {
                 pose(h, "shoot", 400);
                 effect("pierce", hx + 30, 56, 450, cc.mx - hx + 10);
-                hit(m, Math.round(atk * 4), mxC, 2, "adv-f-skill", `🏹 ${fmt(atk * 4)}`);
+                const pd = Math.round(atk * 4 * (1 + mods.skillPct / 100));
+                hit(m, pd, mxC, 2, "adv-f-skill", `🏹 ${fmt(pd)}`, h);
               } else if (h === "nyra") {
                 pose(h, "cast", 900);
                 effect("meteor", mxC - 30, -40, 900);
-                cc.stun = now + 1500;
-                setTimeout(() => {
+                cc.stun = now + 1500 + mods.stun * 1000;
+                const md = Math.round(atk * 5 * (1 + mods.skillPct / 100));
+                const boom = () => {
                   setShake(true);
                   setTimeout(() => setShake(false), 400);
-                }, 380);
-                hit(m, Math.round(atk * 5), mxC, 2, "adv-f-meteor", `☄️ ${fmt(atk * 5)}`);
+                };
+                setTimeout(boom, 380);
+                hit(m, md, mxC, 2, "adv-f-meteor", `☄️ ${fmt(md)}`, h);
+                if (mods.flags.includes("double")) {
+                  setTimeout(() => {
+                    const mm = c.current.m;
+                    if (!mm || mm !== m || mm.hp <= 0) return;
+                    effect("meteor", c.current.mx - 16, -40, 900);
+                    setTimeout(boom, 380);
+                    hit(mm, md, c.current.mx + 14, 0, "adv-f-meteor", `🌠 ${fmt(md)}`, h);
+                  }, 650);
+                }
               } else if (h === "tora") {
                 pose(h, "cast", 800);
-                cc.shield = st.tora.hp * 0.3;
+                cc.shield = st.tora.hp * (0.3 + mods.shieldPct / 100);
                 effect("shield", g.front - (team.length - 1) * GAP - 12, 4, 1400, (team.length - 1) * GAP + 70);
                 effect("shock", hx - 20, 30, 700);
                 float(hx, 0, "🛡️ Muralha!", "adv-f-lvl");
@@ -328,13 +362,42 @@ function AdventureInner({ className }: { className: string }) {
               pose(h, "happy", r.up ? 1200 : 450);
             }
             cc.shield = 0;
-            if (m.boss) showBanner("🏆 Vitória!", r.advanced ? `Fase ${store.s.stage}` : "Fase dominada");
+            if (r.unlocked.length) {
+              const hn = HEROES[r.unlocked[0]];
+              setTimeout(() => showBanner(`🎉 Novo herói: ${hn.name}!`, `${hn.cls} entrou para o grupo`, true), 2300);
+              toast.success(`${hn.name} (${hn.cls}) entrou para o grupo!`, { description: "Veja as habilidades dele em Heróis 👥" });
+            }
+            if (m.mapBoss) showBanner("🏆 Mapa concluído!", `+1 ponto de habilidade · Baú de Prata`, true);
+            else if (m.boss) showBanner("🏆 Vitória!", r.advanced ? `Fase ${store.s.stage}` : "Fase dominada");
           } else if (now > cc.stun) {
             cc.mAcc += dt * m.spd;
             if (cc.mAcc >= 1) {
               cc.mAcc -= 1;
-              const target = alive.includes("tora") ? "tora" : alive[0];
-              if (target) {
+              cc.mHits++;
+              cc.lunge = now + 260;
+              // Chefe do Mapa: a cada 4 ataques, golpe em área no grupo todo
+              if (m.mapBoss && cc.mHits % 4 === 0) {
+                effect("quake", g.front - (team.length - 1) * GAP - 20, 60, 700, (team.length - 1) * GAP + 90);
+                setShake(true);
+                setTimeout(() => setShake(false), 400);
+                float(cc.mx - 10, 4, "💥 Golpe em área!", "adv-f-hurt");
+                for (const o of alive) {
+                  const d = Math.max(1, Math.round(m.atk * 0.6 * (60 / (60 + st[o].def))));
+                  sv.heroes[o].hp -= d;
+                  float(xOf(o) + 12, 22, `-${fmt(d)}`, "adv-f-hurt");
+                  if (sv.heroes[o].hp <= 0) {
+                    sv.heroes[o].hp = 0;
+                    pose(o, "dead", 999999);
+                  } else pose(o, "hurt", 220);
+                }
+                if (team.every((h) => sv.heroes[h].hp <= 0)) {
+                  cc.phase = "dead";
+                  cc.timer = now + 2600;
+                  showBanner("💀 Grupo derrotado", "Melhore os heróis e tente de novo");
+                }
+              }
+              const target = alive.filter((h) => sv.heroes[h].hp > 0).includes("tora") ? "tora" : alive.find((h) => sv.heroes[h].hp > 0);
+              if (target && cc.phase === "fight") {
                 let dmg = Math.max(1, Math.round(m.atk * (60 / (60 + st[target].def)) * (0.85 + Math.random() * 0.3)));
                 if (cc.shield > 0) {
                   const ab = Math.min(cc.shield, dmg);
@@ -343,6 +406,12 @@ function AdventureInner({ className }: { className: string }) {
                   if (ab) float(xOf(target) + 4, 26, `🛡️${fmt(ab)}`, "adv-f-lvl");
                 }
                 sv.heroes[target].hp -= dmg;
+                if (target === "tora" && st.tora.mods.flags.includes("thorns") && dmg > 0) {
+                  const th = Math.round(dmg * 0.3);
+                  m.hp -= th;
+                  store.record("tora", th);
+                  float(mxC, 30, `🌵${fmt(th)}`, "adv-f-poison");
+                }
                 if (dmg > 0) {
                   pose(target, "hurt", 220);
                   float(xOf(target) + 18, 14, `-${fmt(dmg)}`, "adv-f-hurt");
@@ -361,7 +430,7 @@ function AdventureInner({ className }: { className: string }) {
                   if (team.every((h) => sv.heroes[h].hp <= 0)) {
                     cc.phase = "dead";
                     cc.timer = now + 2600;
-                    showBanner("💀 Grupo derrotado", "Tentando de novo…");
+                    showBanner("💀 Grupo derrotado", m.boss ? "Melhore os heróis e tente de novo" : "Tentando de novo…");
                   }
                 }
               }
@@ -393,6 +462,7 @@ function AdventureInner({ className }: { className: string }) {
         monEl.current.classList.toggle("is-hit", now < cc.hitFlash);
         monEl.current.classList.toggle("is-dying", cc.phase === "dying");
         monEl.current.classList.toggle("is-stun", now < cc.stun);
+        monEl.current.classList.toggle("is-attack", now < cc.lunge);
       }
       if (far.current) far.current.style.backgroundPositionX = `${-cc.scroll * 0.35}px`;
       if (near.current) near.current.style.backgroundPositionX = `${-cc.scroll}px`;
@@ -470,8 +540,9 @@ function AdventureInner({ className }: { className: string }) {
           <button className="adv-chip hidden sm:inline-flex" onClick={() => store.usePotion()} title="Usar poção no herói mais ferido">
             <FlaskConical className="h-3 w-3 text-[#ff7ac6]" /> {s.potions}
           </button>
-          <button className="adv-btn" onClick={() => setPanel("gear")} title="Heróis e equipamentos">
+          <button className="adv-btn" onClick={() => setPanel("gear")} title="Heróis, perfil e habilidades">
             <Users className="h-3.5 w-3.5" />
+            {pointsLeft(s) > 0 && <span className="adv-dot adv-dot-sp">{pointsLeft(s)}</span>}
           </button>
           <button className="adv-btn" onClick={() => setPanel("bag")} title="Mochila">
             <Backpack className="h-3.5 w-3.5" />
@@ -490,12 +561,12 @@ function AdventureInner({ className }: { className: string }) {
       </div>
 
       {m && (
-        <div ref={monEl} className={`adv-mon ${m.boss ? "is-boss" : ""}`}>
+        <div ref={monEl} className={`adv-mon ${m.boss ? "is-boss" : ""} ${m.mapBoss ? "is-mapboss" : ""} ${m.elite ? "is-elite" : ""}`}>
           <div className="adv-bar adv-bar-mon">
             <span style={{ width: `${(m.hp / m.max) * 100}%` }} />
           </div>
-          <div className="adv-mon-name">{m.boss ? `👑 ${m.name}` : m.name}</div>
-          <MonsterSprite kind={m.kind} c1={m.c1} c2={m.c2} boss={m.boss} />
+          <div className="adv-mon-name">{m.mapBoss ? `👹 ${m.name}` : m.boss ? `👑 ${m.name}` : m.elite ? `⭐ ${m.name}` : m.name}</div>
+          <MonsterSprite kind={m.kind} c1={m.c1} c2={m.c2} boss={m.boss} mapBoss={m.mapBoss} elite={m.elite} />
           <span className="adv-stun">💫</span>
         </div>
       )}
@@ -508,9 +579,9 @@ function AdventureInner({ className }: { className: string }) {
         const sk = HEROES[h].skills[0];
         const cdPct = Math.min(100, (Math.max(0, r.cds[0]) / sk.cd) * 100);
         const buffed = h === "kael" && now < r.buff;
-        const wp = hs.eq.weapon ? RARITIES[hs.eq.weapon.r].color : null;
+        const lk = lookOf(s, h);
         return (
-          <div key={h} className={`adv-hero ${buffed ? "is-buffed" : ""} ${hs.hp <= 0 ? "is-down" : ""}`} style={{ transform: `translateX(${heroX(i)}px)` }}>
+          <div key={h} className={`adv-hero ${buffed ? "is-buffed" : ""} ${now < c.current.bless ? "is-blessed" : ""} ${hs.hp <= 0 ? "is-down" : ""}`} style={{ transform: `translateX(${heroX(i)}px)` }}>
             {h === talker && (line || menu) && (
               <div className="adv-bubble">
                 <div className="mb-1 flex items-center justify-between gap-2">
@@ -541,7 +612,7 @@ function AdventureInner({ className }: { className: string }) {
               role="button"
               title={`${HEROES[h].name} — ${HEROES[h].cls}`}
             >
-              <HeroSprite id={h} pose={r.pose} weapon={wp} />
+              <HeroSprite id={h} pose={r.pose} weapon={lk.weapon} wr={lk.wr} look={lk.look} />
             </div>
           </div>
         );
