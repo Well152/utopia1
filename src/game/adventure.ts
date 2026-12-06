@@ -665,6 +665,11 @@ function migrate(raw: Record<string, unknown>): Save {
   return s;
 }
 
+export type FeedSource = "drop" | "bau" | "cubo" | "invocacao" | "loja" | "chefe";
+/** raridade mínima para aparecer no mural: item Lendário (4) ou pet Épico (3) */
+export const FEED_MIN_ITEM = 4;
+export const FEED_MIN_PET = 3;
+
 /* ------------------------------------------------------------------ */
 /* Bônus de conjunto (estilo MIR4): raridade mínima dos 7 itens e soma dos aprimoramentos */
 /* ------------------------------------------------------------------ */
@@ -1024,8 +1029,21 @@ export class AdvStore {
     return up;
   }
 
+  /** anuncia no mural da guilda (estilo MIR4) quando pega algo raro: item Lendário+ ou pet Épico+ */
+  announce(kind: "item" | "pet", r: number, name: string, source: FeedSource, slot?: string) {
+    if (kind === "item" ? r < FEED_MIN_ITEM : r < FEED_MIN_PET) return;
+    void supabase.auth.getSession().then(({ data }) => {
+      const id = data.session?.user.id;
+      if (!id) return;
+      void supabase
+        .from("adventure_feed" as never)
+        .insert({ user_id: id, kind, rarity: r, name: name.slice(0, 80), source, slot: slot ?? null } as never)
+        .then(() => undefined);
+    });
+  }
   /** guarda o item; devolve false se foi vendido (mochila cheia ou venda automática) */
-  addItem(it: Item) {
+  addItem(it: Item, source: FeedSource | null = "drop") {
+    if (source) this.announce("item", it.r, it.name, source, it.slot);
     this.tickDaily({ items: 1 });
     const auto = this.s.autoSell >= 0 && it.r <= this.s.autoSell && it.plus === 0 && itemScore(it) <= this.worstEquippedPublic(it);
     if (auto || this.s.inv.length >= BAG_SIZE) {
@@ -1095,6 +1113,7 @@ export class AdvStore {
       } else s.pets.owned[pet.id] = cur + 1;
       if (!s.pets.active) s.pets.active = pet.id;
       out.push({ pet, isNew: cur === 0, stars: Math.min(PET_MAX_STARS, cur + 1), gold });
+      this.announce("pet", r, pet.name, "invocacao");
     }
     this.emit();
     return { out } as const;
@@ -1171,7 +1190,7 @@ export class AdvStore {
     let drop: Item | null = null;
     if (m.boss || m.elite || Math.random() < 0.09 * (1 + upMods(s).drop / 100)) {
       drop = makeItem(m.stage, { minR: m.mapBoss ? 2 : m.boss || m.elite ? 1 : 0, luck: m.mapBoss ? 5 : m.boss ? 3 : m.elite ? 2 : 1, classes: this.owned });
-      this.addItem(drop);
+      this.addItem(drop, m.mapBoss || m.boss ? "chefe" : "drop");
     }
     if (!m.boss && Math.random() < 0.04) s.potions++;
     let advanced = false;
@@ -1237,7 +1256,7 @@ export class AdvStore {
     s.total += kills;
     const up = this.gainXp(xp);
     const items = Math.min(5, Math.floor(kills * 0.06));
-    for (let i = 0; i < items; i++) this.addItem(makeItem(s.stage, { classes: this.owned }));
+    for (let i = 0; i < items; i++) this.addItem(makeItem(s.stage, { classes: this.owned }), null);
     s.lastSeen = Date.now();
     this.emit();
     return { mins: Math.round(secs / 60), kills, gold, xp, up, items };
@@ -1362,6 +1381,7 @@ export class AdvStore {
     s.inv = s.inv.filter((x) => !ids.includes(x.id));
     s.inv.unshift(out);
     s.stats2.fusions++;
+    this.announce("item", out.r, out.name, "cubo", out.slot);
     if (out.r > s.stats2.bestR) s.stats2.bestR = out.r;
     this.emit();
     return { item: out, lucky } as const;
@@ -1544,6 +1564,7 @@ export class AdvStore {
     const it = makeItem(s.best, { minR: c.minR, luck: c.luck, classes: this.owned });
     s.inv.unshift(it);
     s.stats2.chests++;
+    this.announce("item", it.r, it.name, "bau", it.slot);
     if (it.r > s.stats2.bestR) s.stats2.bestR = it.r;
     if (s.autoEq) this.autoEquipQuiet();
     this.emit();

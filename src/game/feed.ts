@@ -1,0 +1,102 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { supabase } from "@/integrations/supabase/client";
+
+/** Mural da guilda (estilo MIR4): drops raros de todo mundo, ao vivo. */
+export type FeedRow = {
+  id: number;
+  user_id: string;
+  kind: "item" | "pet";
+  rarity: number;
+  name: string;
+  source: "drop" | "bau" | "cubo" | "invocacao" | "loja" | "chefe";
+  slot: string | null;
+  created_at: string;
+  nome?: string;
+  avatar?: string | null;
+};
+
+export const SOURCE_LABEL: Record<FeedRow["source"], string> = {
+  drop: "caçando monstros",
+  chefe: "derrotando um chefe",
+  bau: "abrindo um baú",
+  cubo: "no Cubo de Fusão",
+  invocacao: "na Invocação",
+  loja: "na Loja",
+};
+
+type State = { list: FeedRow[]; queue: FeedRow[]; loaded: boolean };
+let state: State = { list: [], queue: [], loaded: false };
+const subs = new Set<() => void>();
+const names = new Map<string, { nome: string; avatar: string | null }>();
+let started = false;
+let users = 0;
+let channel: ReturnType<typeof supabase.channel> | null = null;
+
+const emit = () => subs.forEach((f) => f());
+const set = (p: Partial<State>) => {
+  state = { ...state, ...p };
+  emit();
+};
+
+async function withNames(rows: FeedRow[]) {
+  const miss = [...new Set(rows.map((r) => r.user_id).filter((id) => !names.has(id)))];
+  if (miss.length) {
+    const { data } = await supabase.from("profiles").select("id,nome,avatar_url").in("id", miss);
+    for (const p of (data ?? []) as { id: string; nome: string | null; avatar_url: string | null }[]) {
+      names.set(p.id, { nome: p.nome || "Membro", avatar: p.avatar_url });
+    }
+  }
+  return rows.map((r) => ({ ...r, nome: names.get(r.user_id)?.nome ?? "Membro", avatar: names.get(r.user_id)?.avatar ?? null }));
+}
+
+function start() {
+  if (started) return;
+  started = true;
+  void (async () => {
+    const { data } = await supabase
+      .from("adventure_feed" as never)
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(60);
+    const rows = await withNames(((data ?? []) as unknown) as FeedRow[]);
+    set({ list: rows, loaded: true });
+  })();
+  channel = supabase
+    .channel(`adv-feed-${Math.random().toString(36).slice(2)}`)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "adventure_feed" }, async (p) => {
+      const [row] = await withNames([p.new as FeedRow]);
+      if (state.list.some((r) => r.id === row.id)) return;
+      set({ list: [row, ...state.list].slice(0, 60), queue: [...state.queue, row].slice(-8) });
+    })
+    .subscribe();
+}
+
+function stop() {
+  if (channel) void supabase.removeChannel(channel);
+  channel = null;
+  started = false;
+}
+
+/** tira o primeiro anúncio da fila (depois que ele passou na tela) */
+export function shiftFeedQueue() {
+  set({ queue: state.queue.slice(1) });
+}
+
+export function useFeed() {
+  useEffect(() => {
+    users++;
+    start();
+    return () => {
+      users--;
+      if (users <= 0) stop();
+    };
+  }, []);
+  return useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => state,
+    () => state,
+  );
+}

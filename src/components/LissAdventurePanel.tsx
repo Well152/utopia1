@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import {
   Coins, FlaskConical, Hammer, Lock, RefreshCw, Shield, Sparkles, Swords, Heart, Zap, Crosshair, Wand2, Trash2, MapPin, Check,
   Flame, Timer, Skull, Crown, Star, RotateCcw, Shirt, X, ChevronLeft, ChevronRight, Unlock, Gift, Box, LockOpen,
-  Users, PawPrint, Backpack, Store, ScrollText, Trophy, Map as MapIcon, UserRound, ArrowUp, Wand, BarChart3,
+  Users, PawPrint, Backpack, Store, ScrollText, Trophy, Map as MapIcon, UserRound, ArrowUp, Wand, BarChart3, Megaphone,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -16,8 +16,10 @@ import { ChestArt, CubeArt, ItemIcon } from "@/game/ItemArt";
 import { sfx } from "@/game/sfx";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 import { PetSprite } from "@/game/pets";
+import { SOURCE_LABEL, useFeed } from "@/game/feed";
+import { Avatar } from "@/components/Avatar";
 
-export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily" | "upgrades" | "cube" | "ach" | "pets" | "summon";
+export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily" | "upgrades" | "cube" | "ach" | "pets" | "summon" | "feed";
 
 type Reveal = { title: string; color: string; name: string; sub: string; it?: Item; cos?: Cosmetic; kind?: string; cube?: boolean };
 
@@ -34,6 +36,7 @@ const MENU: { id: AdvTab; label: string; icon: typeof Coins; badge?: (st: AdvSto
   { id: "ach", label: "Conquistas", icon: Trophy, badge: (st) => st.achReady },
   { id: "map", label: "Mapa", icon: MapIcon },
   { id: "profile", label: "Perfil", icon: UserRound },
+  { id: "feed", label: "Mural", icon: Megaphone },
 ];
 
 function PanelBody({ store, tab, onTab, setReveal }: { store: AdvStore; tab: AdvTab; onTab: (t: AdvTab | null) => void; setReveal: (r: Reveal) => void }) {
@@ -42,6 +45,7 @@ function PanelBody({ store, tab, onTab, setReveal }: { store: AdvStore; tab: Adv
     case "pets": return <PetsTab store={store} onTab={onTab} />;
     case "summon": return <SummonTab store={store} />;
     case "profile": return <ProfileTab store={store} />;
+    case "feed": return <FeedTab />;
     case "daily": return <DailyTab store={store} />;
     case "ach": return <AchTab store={store} />;
     case "upgrades": return <UpgradesTab store={store} />;
@@ -1423,3 +1427,55 @@ function MapTab({ store, onDone }: { store: AdvStore; onDone: () => void }) {
   );
 }
 
+
+function agoTxt(iso: string) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 1) return "agora";
+  if (m < 60) return `há ${m} min`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `há ${h} h` : `há ${Math.round(h / 24)} d`;
+}
+
+/** Mural da guilda: tudo de raro que o pessoal pegou */
+function FeedTab() {
+  const { list, loaded } = useFeed();
+  const [f, setF] = useState<"all" | "item" | "pet" | "top">("all");
+  const rows = list.filter((r) => (f === "all" ? true : f === "top" ? (r.kind === "item" ? r.rarity >= 5 : r.rarity >= 4) : r.kind === f));
+  return (
+    <div className="space-y-3 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          Quando alguém da guilda pega item <b style={{ color: RARITIES[4].color }}>Lendário</b> ou melhor, ou pet <b style={{ color: PET_RARITIES[3].color }}>Épico</b> ou melhor, aparece aqui e passa na tela de todo mundo.
+        </p>
+        <div className="adv-seg">
+          {([["all", "Tudo"], ["item", "Itens"], ["pet", "Pets"], ["top", "Só os raríssimos"]] as const).map(([k, l]) => (
+            <button key={k} className={f === k ? "on" : ""} onClick={() => setF(k)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {!loaded ? (
+        <p className="text-xs text-muted-foreground">Carregando…</p>
+      ) : !rows.length ? (
+        <p className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">Ninguém pegou nada raro ainda. Seja o primeiro!</p>
+      ) : (
+        <div className="mfeed-list">
+          {rows.map((r) => {
+            const rar = r.kind === "pet" ? PET_RARITIES[r.rarity] : RARITIES[r.rarity];
+            return (
+              <div key={r.id} className="mfeed-row" style={{ ["--rc" as string]: rar?.color ?? "#fb923c" }}>
+                <Avatar url={r.avatar ?? undefined} nome={r.nome ?? "Membro"} className="h-8 w-8" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[12.5px]">
+                    <b>{r.nome}</b> obteve {r.kind === "pet" ? "o pet " : ""}<b style={{ color: rar?.color }}>[{r.name}]</b>
+                  </p>
+                  <p className="text-[10.5px] text-muted-foreground">{rar?.name} · {SOURCE_LABEL[r.source]} · {agoTxt(r.created_at)}</p>
+                </div>
+                <span className="mfeed-gem">{r.kind === "pet" ? "🐾" : "✦"}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

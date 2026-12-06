@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Backpack, Coins, FlaskConical, Map as MapIcon, Pause, Play, Store, Swords, X, Sparkles, Trophy, Users, Volume2, VolumeX, Repeat, Repeat1, Hammer, Music, Box, PawPrint, ScrollText } from "lucide-react";
+import { Backpack, Coins, FlaskConical, Map as MapIcon, Pause, Play, Store, Swords, X, Sparkles, Trophy, Users, Volume2, VolumeX, Repeat, Repeat1, Hammer, Music, Box, PawPrint, ScrollText, Megaphone } from "lucide-react";
 import { sfx, isMuted, setMuted, onMuteChange, unlockAudio, isMusicOn, setMusic, setMusicMood } from "@/game/sfx";
 import type { LissPose } from "@/components/LissCharacter";
 import { useLissCtx, useUtaBrain } from "@/components/MascotAssistant";
 import { LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel";
+import { SOURCE_LABEL, shiftFeedQueue, useFeed, type FeedRow } from "@/game/feed";
 import {
   HEROES, HERO_IDS, KILLS_PER_STAGE, RARITIES, fmt, pointsLeft, recPower, heroStats, monsterFor, scenarioFor, scenarioIndex, useAdvStore, xpReq,
   type HeroId, type Monster, type Stats,
@@ -1017,6 +1018,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
     { t: "shop", label: "Loja", icon: Store },
     { t: "cube", label: "Cubo", icon: Box },
     { t: "upgrades", label: "Forja", icon: Hammer },
+    { t: "feed", label: "Mural", icon: Megaphone },
   ];
   return (
     <div className="adv-big-page">
@@ -1041,6 +1043,8 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
               </span>
             </span>
           </button>
+
+          <FeedTicker />
 
           <div className="mhud-res">
             <span className="mhud-lv" title={`XP ${fmt(s.xp)} / ${fmt(xpReq(s.lvl))}`}>
@@ -1145,5 +1149,35 @@ export function CowArt() {
       <circle cx="47" cy="12" r="1.5" fill="#222" /><circle cx="55" cy="12" r="1.5" fill="#222" />
       <circle cx="50" cy="28" r="2.4" fill="#ffd34d" stroke="#8a6408" strokeWidth=".6" />
     </svg>
+  );
+}
+
+/** Anúncio que passa na tela quando alguém da guilda pega algo raro (estilo MIR4) */
+function FeedTicker() {
+  const { queue } = useFeed();
+  const row = queue[0];
+  useEffect(() => {
+    if (!row) return;
+    sfx(row.rarity >= 5 ? "legend" : "item");
+    const t = setTimeout(shiftFeedQueue, 11000);
+    return () => clearTimeout(t);
+  }, [row?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!row) return null;
+  return <TickerLine key={row.id} row={row} />;
+}
+
+function TickerLine({ row }: { row: FeedRow }) {
+  const rar = row.kind === "pet" ? PET_RARITIES[row.rarity] : RARITIES[row.rarity];
+  const color = rar?.color ?? "#fb923c";
+  return (
+    <div className={`mfeed ${row.rarity >= 5 ? "is-epic" : ""}`} style={{ ["--rc" as string]: color }}>
+      <span className="mfeed-tag">📢</span>
+      <div className="mfeed-track">
+        <span className="mfeed-text" onAnimationEnd={shiftFeedQueue}>
+          <b className="text-white">{row.nome ?? "Membro"}</b> obteve {row.kind === "pet" ? "o pet " : ""}
+          <b style={{ color }}>[{row.name}]</b> <span style={{ color }}>({rar?.name})</span> {SOURCE_LABEL[row.source]}!
+        </span>
+      </div>
+    </div>
   );
 }
