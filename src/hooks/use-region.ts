@@ -115,8 +115,14 @@ export function useRegion() {
       .channel(`regions-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "region_settings" }, load)
       .subscribe();
+    // garantia extra: ao voltar para a aba, relê os fusos (caso o realtime tenha caído)
+    const onVis = () => { if (document.visibilityState === "visible") load(); };
+    document.addEventListener("visibilitychange", onVis);
+    const every = setInterval(load, 5 * 60_000);
     return () => {
       alive = false;
+      document.removeEventListener("visibilitychange", onVis);
+      clearInterval(every);
       supabase.removeChannel(ch);
     };
   }, []);
