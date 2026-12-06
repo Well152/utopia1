@@ -101,13 +101,13 @@ function PainelPage() {
 
   const [clock, setClock] = useState(0);
   // "server" = horário do jogo (igual ao site de referência); "local" = convertido pro fuso do seu aparelho
-  const [timeMode, setTimeMode] = useState<"server" | "local">("server");
+  const [timeMode, setTimeMode] = useState<"server" | "local">("local");
   useEffect(() => {
-    try { if (localStorage.getItem("bt-time-mode") === "local") setTimeMode("local"); } catch { /* */ }
+    try { if (localStorage.getItem("bt-time-mode2") === "server") setTimeMode("server"); } catch { /* */ }
   }, []);
   const changeTimeMode = (m: "server" | "local") => {
     setTimeMode(m);
-    try { localStorage.setItem("bt-time-mode", m); } catch { /* */ }
+    try { localStorage.setItem("bt-time-mode2", m); } catch { /* */ }
   };
   const myOffsetMin = -new Date().getTimezoneOffset();
   const dispShift = timeMode === "local" ? myOffsetMin - regionOffset(region) * 60 : 0;
@@ -606,7 +606,13 @@ function PainelPage() {
 
               {boss.spawns.length > 0 ? (
                 <div className="grid grid-cols-4 gap-1.5">
-                  {boss.spawns.map((s) => {
+                  {boss.spawns
+                    .slice()
+                    .sort((a, b) => {
+                      const ma = parseSpawn(a), mb = parseSpawn(b);
+                      return (((ma + dispShift) % 1440) + 1440) % 1440 - (((mb + dispShift) % 1440) + 1440) % 1440;
+                    })
+                    .map((s) => {
                     const done = myDoneSpawns.has(s);
                     const isNext = s === nextSpawn && !done;
                     return (
