@@ -18,6 +18,7 @@ import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
 import { Route as AppRankingRouteImport } from './routes/_app/ranking'
 import { Route as AppArenaRouteImport } from './routes/_app/arena'
 import { Route as AppAventuraRouteImport } from './routes/_app/aventura'
+import { Route as AppExploracaoRouteImport } from './routes/_app/exploracao'
 import { Route as AppMembrosRouteImport } from './routes/_app/membros'
 import { Route as AppEstatisticasRouteImport } from './routes/_app/estatisticas'
 import { Route as AppPainelRouteImport } from './routes/_app/painel'
@@ -59,6 +60,11 @@ const AppPerfilRoute = AppPerfilRouteImport.update({
 const AppAventuraRoute = AppAventuraRouteImport.update({
   id: '/aventura',
   path: '/aventura',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExploracaoRoute = AppExploracaoRouteImport.update({
+  id: '/exploracao',
+  path: '/exploracao',
   getParentRoute: () => AppRoute,
 } as any)
 const AppArenaRoute = AppArenaRouteImport.update({
@@ -126,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/ranking': typeof AppRankingRoute
   '/arena': typeof AppArenaRoute
   '/aventura': typeof AppAventuraRoute
+  '/exploracao': typeof AppExploracaoRoute
   '/membros': typeof AppMembrosRoute
   '/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
@@ -144,6 +151,7 @@ export interface FileRoutesByTo {
   '/ranking': typeof AppRankingRoute
   '/arena': typeof AppArenaRoute
   '/aventura': typeof AppAventuraRoute
+  '/exploracao': typeof AppExploracaoRoute
   '/membros': typeof AppMembrosRoute
   '/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
@@ -164,6 +172,7 @@ export interface FileRoutesById {
   '/_app/ranking': typeof AppRankingRoute
   '/_app/arena': typeof AppArenaRoute
   '/_app/aventura': typeof AppAventuraRoute
+  '/_app/exploracao': typeof AppExploracaoRoute
   '/_app/membros': typeof AppMembrosRoute
   '/_app/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/ranking'
     | '/arena'
     | '/aventura'
+    | '/exploracao'
     | '/membros'
     | '/estatisticas'
     | '/api/public/img'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/ranking'
     | '/arena'
     | '/aventura'
+    | '/exploracao'
     | '/membros'
     | '/estatisticas'
     | '/api/public/img'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/_app/ranking'
     | '/_app/arena'
     | '/_app/aventura'
+    | '/_app/exploracao'
     | '/_app/membros'
     | '/_app/estatisticas'
     | '/api/public/img'
@@ -284,6 +296,13 @@ declare module '@tanstack/react-router' {
       path: '/aventura'
       fullPath: '/aventura'
       preLoaderRoute: typeof AppAventuraRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/exploracao': {
+      id: '/_app/exploracao'
+      path: '/exploracao'
+      fullPath: '/exploracao'
+      preLoaderRoute: typeof AppExploracaoRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/arena': {
@@ -369,6 +388,7 @@ interface AppRouteChildren {
   AppRankingRoute: typeof AppRankingRoute
   AppArenaRoute: typeof AppArenaRoute
   AppAventuraRoute: typeof AppAventuraRoute
+  AppExploracaoRoute: typeof AppExploracaoRoute
   AppMembrosRoute: typeof AppMembrosRoute
   AppEstatisticasRoute: typeof AppEstatisticasRoute
 }
@@ -383,6 +403,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppRankingRoute: AppRankingRoute,
   AppArenaRoute: AppArenaRoute,
   AppAventuraRoute: AppAventuraRoute,
+  AppExploracaoRoute: AppExploracaoRoute,
   AppMembrosRoute: AppMembrosRoute,
   AppEstatisticasRoute: AppEstatisticasRoute,
 }

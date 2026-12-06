@@ -8,7 +8,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   BAG_SIZE, CHESTS, COSMETICS, DAILY, ACHIEVEMENTS, PETS, PET_RARITIES, PET_MAX_STARS, PITY_LEGEND, petById, petPower, summonCost, type PetDef, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, cubeCost, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
-  chestOdds, chestPrice, setInfo, RARITY_SET, PLUS_SET, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
+  chestOdds, chestPrice, setInfo, NORMAL_MAX_R, RARITY_SET, PLUS_SET, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
 import { SLOT_ICON } from "@/game/sprites";
@@ -871,7 +871,7 @@ function CubeTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =
   const picked = sel.map((id) => s.inv.find((x) => x.id === id)).filter(Boolean) as Item[];
   const r = picked[0]?.r;
   const list = useMemo(
-    () => [...s.inv].filter((x) => !x.lock && (r === undefined || x.r === r) && x.r < RARITIES.length - 1).sort((a, b) => a.r - b.r || a.slot.localeCompare(b.slot) || b.lvl - a.lvl),
+    () => [...s.inv].filter((x) => !x.lock && (r === undefined || x.r === r) && x.r < NORMAL_MAX_R).sort((a, b) => a.r - b.r || a.slot.localeCompare(b.slot) || b.lvl - a.lvl),
     [s.inv, r, store.ver], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const cost = r !== undefined ? cubeCost(r, s.best) : 0;
@@ -903,7 +903,7 @@ function CubeTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =
           ))}
         </div>
         <div className={`adv-cube-center ${picked.length === 3 ? "ready" : ""}`}>
-          <CubeArt size={96} color={r !== undefined ? RARITIES[Math.min(r + 1, RARITIES.length - 1)].color : "#a855f7"} spinning={picked.length === 3} />
+          <CubeArt size={96} color={r !== undefined ? RARITIES[Math.min(r + 1, NORMAL_MAX_R)].color : "#a855f7"} spinning={picked.length === 3} />
         </div>
         <div className="adv-cube-info">
           {r === undefined ? (
@@ -1201,7 +1201,7 @@ function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =>
 function Odds({ k }: { k: ChestKind }) {
   const o = chestOdds(k);
   return (
-    <span className="adv-odds" title={o.map((v, i) => `${RARITIES[i].name}: ${v.toFixed(v < 1 ? 2 : 1)}%`).join("\n")}>
+    <span className="adv-odds" title={o.map((v, i) => (v > 0 ? `${RARITIES[i].name}: ${v.toFixed(v < 1 ? 2 : 1)}%` : "")).filter(Boolean).join("\n")}>
       {o.map((v, i) => (v > 0 ? <i key={i} style={{ flexGrow: Math.max(v, 1.5), background: RARITIES[i].color }} /> : null))}
     </span>
   );

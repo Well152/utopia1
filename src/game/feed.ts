@@ -8,7 +8,7 @@ export type FeedRow = {
   kind: "item" | "pet";
   rarity: number;
   name: string;
-  source: "drop" | "bau" | "cubo" | "invocacao" | "loja" | "chefe";
+  source: "drop" | "bau" | "cubo" | "invocacao" | "loja" | "chefe" | "exploracao" | "mundial";
   slot: string | null;
   created_at: string;
   nome?: string;
@@ -22,6 +22,8 @@ export const SOURCE_LABEL: Record<FeedRow["source"], string> = {
   cubo: "no Cubo de Fusão",
   invocacao: "na Invocação",
   loja: "na Loja",
+  exploracao: "na Exploração",
+  mundial: "derrotando o Chefe Mundial",
 };
 
 type State = { list: FeedRow[]; queue: FeedRow[]; loaded: boolean };

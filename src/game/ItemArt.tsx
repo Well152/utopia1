@@ -10,6 +10,9 @@ const hash = (s: string) => {
 };
 
 export function metalOf(r: number) {
+  if (r >= 10) return { m1: "#f4ffd6", m2: "#6bd16b", dk: "#123a24" };
+  if (r === 9) return { m1: "#ffffff", m2: "#ffd98a", dk: "#6b5320" };
+  if (r === 8) return { m1: "#ffb3b3", m2: "#b3121f", dk: "#2a0306" };
   if (r >= 7) return { m1: "#d6f6ff", m2: "#4c5fd7", dk: "#1a1446" };
   if (r === 6) return { m1: "#fffbe6", m2: "#f5c518", dk: "#7a5a00" };
   return r >= 4 ? { m1: "#ffe6a0", m2: "#c9962a", dk: "#7a5410" } : r >= 2 ? { m1: "#e8eef8", m2: "#9aa8bd", dk: "#4a5468" } : { m1: "#c9ccd2", m2: "#7d838d", dk: "#3e434b" };
@@ -21,7 +24,7 @@ export function ItemIcon({ it, size = 34 }: { it: Item; size?: number }) {
   const v = hash(it.id) % 3;
   const gid = `ig-${it.id}`;
   return (
-    <svg viewBox="0 0 40 40" width={size} height={size} className={`item-art ${it.r >= 4 ? "is-legend" : ""} ${it.r === 6 ? "is-divine" : ""} ${it.r >= 7 ? "is-cosmic" : ""}`} aria-hidden>
+    <svg viewBox="0 0 40 40" width={size} height={size} className={`item-art ${it.r >= 4 ? "is-legend" : ""} ${it.r === 6 ? "is-divine" : ""} ${it.r === 7 ? "is-cosmic" : ""} ${it.r >= 8 ? `is-ex is-ex${it.r}` : ""}`} aria-hidden>
       <defs>
         <linearGradient id={`${gid}-m`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={m1} />
@@ -35,7 +38,7 @@ export function ItemIcon({ it, size = 34 }: { it: Item; size?: number }) {
       </defs>
       {it.r >= 6 && (
         <g className="item-halo">
-          <circle cx="20" cy="20" r="18" fill={it.r >= 7 ? "#1a1446" : "#fff7cc"} opacity={it.r >= 7 ? 0.55 : 0.25} />
+          <circle cx="20" cy="20" r="18" fill={it.r >= 10 ? "#0f2a18" : it.r === 9 ? "#fff6d8" : it.r === 8 ? "#2a0306" : it.r >= 7 ? "#1a1446" : "#fff7cc"} opacity={it.r === 9 ? 0.35 : it.r >= 7 ? 0.6 : 0.25} />
           {it.r >= 7 && [[8, 9], [31, 12], [12, 31], [33, 30], [22, 5]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r=".9" fill="#fff" />)}
         </g>
       )}

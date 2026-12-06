@@ -7,7 +7,7 @@ import type { CSSProperties, ReactNode, SVGProps } from "react";
 export type ProIconName =
   | "dashboard" | "trophy" | "gamepad" | "swords" | "users" | "chart" | "sparkles"
   | "search" | "gem" | "shield" | "bell" | "bellOff" | "logout" | "eraser"
-  | "skull" | "check" | "alert" | "activity" | "clock" | "pin" | "user" | "chat" | "crown";
+  | "compass" | "skull" | "check" | "alert" | "activity" | "clock" | "pin" | "user" | "chat" | "crown";
 
 const F = { fill: "currentColor", fillOpacity: 0.22, stroke: "none" } as const;
 
@@ -94,6 +94,12 @@ const P: Record<ProIconName, ReactNode> = {
   eraser: (<>
     <path d="m14.5 4.5 5 5-7.5 7.5-5-5 7.5-7.5Z" {...F} />
     <path d="M8.5 20.5 3.9 15.9a1.8 1.8 0 0 1 0-2.5l9.3-9.3a1.8 1.8 0 0 1 2.5 0l4.2 4.2a1.8 1.8 0 0 1 0 2.5l-9.9 9.7M7 12l5 5M8.5 20.5H21" />
+  </>),
+  compass: (<>
+    <circle cx="12" cy="12" r="9" {...F} />
+    <circle cx="12" cy="12" r="9" />
+    <path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4 5.4-2.2Z" fill="currentColor" fillOpacity={0.35} />
+    <path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4 5.4-2.2Z" />
   </>),
   skull: (<>
     <path d="M12 3a8 8 0 0 0-5 14.2V20a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-2.8A8 8 0 0 0 12 3Z" {...F} />
