@@ -24,6 +24,7 @@ import {
   formatClock,
   nowSecondsInRegion,
   nowMinutesInRegion,
+  regionOffset,
 } from "@/hooks/use-region";
 
 
@@ -99,6 +100,18 @@ function PainelPage() {
   const date = todayBR();
 
   const [clock, setClock] = useState(0);
+  // "server" = horário do jogo (igual ao site de referência); "local" = convertido pro fuso do seu aparelho
+  const [timeMode, setTimeMode] = useState<"server" | "local">("server");
+  useEffect(() => {
+    try { if (localStorage.getItem("bt-time-mode") === "local") setTimeMode("local"); } catch { /* */ }
+  }, []);
+  const changeTimeMode = (m: "server" | "local") => {
+    setTimeMode(m);
+    try { localStorage.setItem("bt-time-mode", m); } catch { /* */ }
+  };
+  const myOffsetMin = -new Date().getTimezoneOffset();
+  const dispShift = timeMode === "local" ? myOffsetMin - regionOffset(region) * 60 : 0;
+  const myTz = (() => { const h = myOffsetMin / 60; return `UTC${h >= 0 ? "+" : ""}${h}`; })();
 
   useEffect(() => {
     setClock(nowSecondsInRegion(region));
@@ -325,6 +338,17 @@ function PainelPage() {
               </button>
             ))}
           </div>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-muted-foreground">Horários dos bosses em</span>
+            <div className="seg">
+              <button onClick={() => changeTimeMode("server")} className={timeMode === "server" ? "seg-item seg-item-active" : "seg-item"} title="Horário do jogo no servidor escolhido">
+                Servidor {region}
+              </button>
+              <button onClick={() => changeTimeMode("local")} className={timeMode === "local" ? "seg-item seg-item-active" : "seg-item"} title="Convertido para o fuso do seu aparelho">
+                Meu horário ({myTz})
+              </button>
+            </div>
+          </div>
           {upcomingSpawns[0] && (
             <p className="mt-4 flex items-center gap-2 border-t border-border/50 pt-3 text-xs text-muted-foreground">
               <Globe2 className="h-3.5 w-3.5 text-[var(--neon-2)]" />
@@ -409,7 +433,7 @@ function PainelPage() {
                   </div>
                   <p className="mt-3 truncate text-sm font-semibold text-foreground">{u.boss.nome}</p>
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                    <Clock3 className="h-3 w-3" /> nasceu às {formatMinutes24(u.minutes, 0)}
+                    <Clock3 className="h-3 w-3" /> nasceu às {formatMinutes24(u.minutes, dispShift)}
                   </p>
                   <p className={`mt-3 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${u.who > 0 ? "bg-success/15 text-success" : "bg-[#ff7ac6]/15 text-[#ff9fd3]"}`}>
                     <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -451,7 +475,7 @@ function PainelPage() {
                   </div>
                   <p className="mt-3 truncate text-sm font-semibold text-foreground">{u.boss.nome}</p>
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                    <Clock3 className="h-3 w-3" /> {formatMinutes24(u.minutes, 0)}
+                    <Clock3 className="h-3 w-3" /> {formatMinutes24(u.minutes, dispShift)}
                     {i === 0 && <span className="ml-auto rounded-full bg-primary/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">Próximo</span>}
                   </p>
                   <span className="mt-3 block h-1 overflow-hidden rounded-full bg-secondary">
@@ -597,7 +621,7 @@ function PainelPage() {
                         {isNext && <span className="spawn-next-dot" />}
                         {(() => {
                           const m = parseSpawn(s);
-                          return m < 0 ? s : formatMinutes24(m, 0);
+                          return m < 0 ? s : formatMinutes24(m, dispShift);
                         })()}
                       </button>
                     );
@@ -662,7 +686,7 @@ function PainelPage() {
                               <p className="text-[11px] font-semibold tabular-nums text-foreground">
                                 {(() => {
                                   const m = parseSpawn(k.spawn_time);
-                                  return m < 0 ? "Boss" : formatMinutes24(m, 0);
+                                  return m < 0 ? "Boss" : formatMinutes24(m, dispShift);
                                 })()}
                               </p>
                               <p className="text-[10px] tabular-nums text-muted-foreground">marcou {time}</p>
