@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Backpack, Coins, FlaskConical, Map as MapIcon, Pause, Play, Store, Swords, X, Sparkles, Trophy, Users } from "lucide-react";
+import { Backpack, Coins, FlaskConical, Map as MapIcon, Pause, Play, Store, Swords, X, Sparkles, Trophy, Users, Volume2, VolumeX, Repeat, Repeat1, Hammer } from "lucide-react";
+import { sfx, isMuted, setMuted, onMuteChange, unlockAudio } from "@/game/sfx";
 import type { LissPose } from "@/components/LissCharacter";
 import { useLissCtx, useUtaBrain } from "@/components/MascotAssistant";
 import { LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel";
@@ -72,6 +73,8 @@ function AdventureInner({ className }: { className: string }) {
     curseMult: 1.25,
     cheer: 0,
     nineUsed: false,
+    rage: false,
+    bossIn: 0,
     mHits: 0,
     lunge: 0,
     hero: {} as Partial<Record<HeroId, HeroRt>>,
@@ -89,6 +92,8 @@ function AdventureInner({ className }: { className: string }) {
   const [pickups, setPickups] = useState<Pickup[]>([]);
   const [fx, setFx] = useState<Fx[]>([]);
   const [shake, setShake] = useState(false);
+  const [muted, setMutedS] = useState(isMuted());
+  useEffect(() => onMuteChange(() => setMutedS(isMuted())), []);
   const [banner, setBanner] = useState<{ text: string; sub?: string; boss?: boolean } | null>(null);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
@@ -226,10 +231,16 @@ function AdventureInner({ className }: { className: string }) {
       cc.mHits = 0;
       cc.curse = 0;
       cc.nineUsed = false;
+      cc.rage = false;
       cc.mx = Math.min(g.w + 30, g.meet + 340);
       cc.phase = "walk";
       cc.mAcc = 0;
       cc.stun = 0;
+      if (boss) {
+        cc.bossIn = performance.now() + (cc.m.mapBoss ? 1800 : 1200);
+        sfx("boss");
+        if (cc.m.mapBoss) setTimeout(() => sfx("roar"), 500);
+      }
       if (cc.m.mapBoss) showBanner(`👹 Chefe do Mapa: ${cc.m.name}`, `Fim de ${scenarioFor(store.s.stage).name}`, true);
       else if (boss) showBanner(`⚔️ Chefe: ${cc.m.name}`, `Fase ${store.s.stage}`, true);
       else if (elite) float(g.meet + 200, 30, "⭐ Elite!", "adv-f-crit");
@@ -273,7 +284,11 @@ function AdventureInner({ className }: { className: string }) {
               changed = true;
               for (const d of got) {
                 const pid = ++fid.current;
-                if (d.kind === "gold") float(g.front + 10, 30, `+${fmt(d.gold ?? 0)} 🪙`, "adv-f-gold");
+                if (d.kind === "gold") {
+                  float(g.front + 10, 30, `+${fmt(d.gold ?? 0)} 🪙`, "adv-f-gold");
+                  sfx("coin");
+                } else sfx(d.kind === "chest" ? "chest" : "item");
+                if (d.kind === "gold") continue;
                 else {
                   if (d.kind === "chest") effect("chestopen", g.front + 8, 40, 700);
                   const full = d.kind === "item" && store.s.inv.length >= BAG_SIZE;
@@ -336,6 +351,7 @@ function AdventureInner({ className }: { className: string }) {
                 if (isCrit) effect("slash", mxC - 6, 40, 300);
               }
               hit(m, dmg, mxC, 18, isCrit ? "adv-f-crit" : buffed ? "adv-f-poison" : "adv-f-dmg", multi ? `🌧️ ${fmt(dmg)}` : isCrit ? `${fmt(dmg)}!` : undefined, h);
+              sfx(isCrit ? "crit" : h === "kael" ? "arrow" : h === "nyra" || h === "grigri" ? "magic" : "hit");
             }
 
             const sk = HEROES[h].skills;
@@ -344,6 +360,7 @@ function AdventureInner({ className }: { className: string }) {
               r.cds[i] = 0;
               const atk = st[h].atk;
               if (h === "liss") {
+                sfx("heal");
                 pose(h, "cast", 700);
                 effect("petals", mxC - 30, 0, 1100);
                 hit(m, Math.round(atk * 2.5), mxC - 4, 4, "adv-f-skill", `🌸 ${fmt(atk * 2.5)}`, h);
@@ -358,16 +375,19 @@ function AdventureInner({ className }: { className: string }) {
                   float(xOf(o) + 10, 6, `+${fmt(heal)}`, "adv-f-heal");
                 }
               } else if (h === "kael" && i === 0) {
+                sfx("buff");
                 r.buff = now + 8000 + mods.buffTime * 1000;
                 pose(h, "eat", 700);
                 effect("herb", hx - 14, 6, 1200);
                 float(hx - 6, 0, "🌿 Erva Verde!", "adv-f-herb");
               } else if (h === "kael") {
+                sfx("arrow");
                 pose(h, "shoot", 400);
                 effect("pierce", hx + 30, 56, 450, cc.mx - hx + 10);
                 const pd = Math.round(atk * 4 * (1 + mods.skillPct / 100));
                 hit(m, pd, mxC, 2, "adv-f-skill", `🏹 ${fmt(pd)}`, h);
               } else if (h === "nyra") {
+                sfx("meteor");
                 pose(h, "cast", 900);
                 effect("meteor", mxC - 30, -40, 900);
                 cc.stun = now + 1500 + mods.stun * 1000;
@@ -390,6 +410,7 @@ function AdventureInner({ className }: { className: string }) {
               } else if (h === "tome") {
                 // Mão de Vaca: a vaca atropela o inimigo
                 const herd = mods.flags.includes("herd");
+                sfx("moo");
                 pose(h, "cast", 700);
                 effect("cow", hx - 30, 52, 650, cc.mx - hx + 30);
                 if (herd) {
@@ -407,6 +428,7 @@ function AdventureInner({ className }: { className: string }) {
                   c.current.stun = Math.max(c.current.stun, performance.now() + 1000);
                 }, 520);
               } else if (h === "grigri") {
+                sfx("magic");
                 pose(h, "cast", 800);
                 effect("void", mxC - 26, 14, 1000);
                 cc.curse = now + 6000 + mods.buffTime * 1000;
@@ -415,6 +437,8 @@ function AdventureInner({ className }: { className: string }) {
                 hit(m, vd, mxC, 2, "adv-f-void", `🔮 ${fmt(vd)}`, h);
                 float(mxC - 14, 40, "Amaldiçoado!", "adv-f-void");
               } else if (h === "sweet") {
+                sfx("meow");
+                setTimeout(() => sfx("heal"), 250);
                 pose(h, "happy", 900);
                 effect("charm", mxC - 24, 10, 1200);
                 cc.stun = Math.max(cc.stun, now + 2000);
@@ -426,6 +450,7 @@ function AdventureInner({ className }: { className: string }) {
                   effect("heal", xOf(o) - 8, 20, 900);
                 }
               } else if (h === "tora") {
+                sfx("shield");
                 pose(h, "cast", 800);
                 cc.shield = st.tora.hp * (0.3 + mods.shieldPct / 100);
                 effect("shield", g.front - (team.length - 1) * GAP - 12, 4, 1400, (team.length - 1) * GAP + 70);
@@ -440,6 +465,13 @@ function AdventureInner({ className }: { className: string }) {
             cc.phase = "dying";
             cc.timer = now + 520;
             const r = store.kill(m);
+            sfx(m.boss ? "bossDie" : "die");
+            if (m.boss) {
+              effect("bossburst", mxC - 50, -10, 1100);
+              setShake(true);
+              setTimeout(() => setShake(false), 450);
+            }
+            if (r.up) setTimeout(() => sfx("level"), 250);
             effect("burst", mxC - 20, 16, 500);
             // o que o monstro deixou cai no chão; o grupo pega ao passar por cima
             const nd: Drop[] = [{ id: ++fid.current, kind: "gold", x: cc.mx + 10, gold: r.gold, dx: 26 }];
@@ -464,12 +496,22 @@ function AdventureInner({ className }: { className: string }) {
             }
             if (m.mapBoss) showBanner("🏆 Mapa concluído!", `+1 ponto de habilidade · Baú de Prata`, true);
             else if (m.boss) showBanner("🏆 Vitória!", r.advanced ? `Fase ${store.s.stage}` : "Fase dominada");
-          } else if (now > cc.stun) {
+          } else if (now > cc.stun && now > cc.bossIn) {
+            if (m.boss && !cc.rage && m.hp < m.max * 0.5) {
+              cc.rage = true;
+              m.spd *= 1.35;
+              m.atk *= 1.15;
+              sfx("roar");
+              float(cc.mx - 20, 0, "😡 ENFURECIDO!", "adv-f-hurt");
+              setShake(true);
+              setTimeout(() => setShake(false), 400);
+            }
             cc.mAcc += dt * m.spd;
             if (cc.mAcc >= 1) {
               cc.mAcc -= 1;
               cc.mHits++;
               cc.lunge = now + 260;
+              if (m.mapBoss && cc.mHits % 4 === 3) effect("warn", g.front - (team.length - 1) * GAP - 24, 50, 1300, (team.length - 1) * GAP + 100);
               // Chefe do Mapa: a cada 4 ataques, golpe em área no grupo todo
               if (m.mapBoss && cc.mHits % 4 === 0) {
                 effect("quake", g.front - (team.length - 1) * GAP - 20, 60, 700, (team.length - 1) * GAP + 90);
@@ -532,6 +574,7 @@ function AdventureInner({ className }: { className: string }) {
                     cc.phase = "dead";
                     cc.timer = now + 2600;
                     showBanner("💀 Grupo derrotado", m.boss ? "Melhore os heróis e tente de novo" : "Tentando de novo…");
+                  sfx("defeat");
                   }
                 }
               }
@@ -566,6 +609,8 @@ function AdventureInner({ className }: { className: string }) {
         monEl.current.classList.toggle("is-stun", now < cc.stun);
         monEl.current.classList.toggle("is-attack", now < cc.lunge);
         monEl.current.classList.toggle("is-cursed", now < cc.curse);
+        monEl.current.classList.toggle("is-moving", cc.phase === "walk");
+        monEl.current.classList.toggle("is-rage", cc.rage);
       }
       if (drops.current.length && stage.current) {
         for (const d of drops.current) {
@@ -573,6 +618,7 @@ function AdventureInner({ className }: { className: string }) {
           if (el) el.style.left = `${d.x}px`;
         }
       }
+      if (stage.current) stage.current.classList.toggle("is-bossin", now < cc.bossIn);
       if (far.current) far.current.style.backgroundPositionX = `${-cc.scroll * 0.35}px`;
       if (near.current) near.current.style.backgroundPositionX = `${-cc.scroll}px`;
       if (now - lastFrame > 100) {
@@ -616,6 +662,7 @@ function AdventureInner({ className }: { className: string }) {
   return (
     <div
       ref={stage}
+      onPointerDown={unlockAudio}
       className={`adv-stage ${shake ? "is-shake" : ""} ${className}`}
       style={{ ["--sky1" as string]: sc.sky[0], ["--sky2" as string]: sc.sky[1], ["--deco" as string]: sc.decoColor }}
     >
@@ -672,6 +719,19 @@ function AdventureInner({ className }: { className: string }) {
           </button>
           <button className="adv-btn hidden sm:grid" onClick={() => setPanel("map")} title="Mapa">
             <MapIcon className="h-3.5 w-3.5" />
+          </button>
+          <button
+            className={`adv-btn ${s.mode !== "advance" ? "is-on" : ""}`}
+            onClick={() => store.setMode(s.mode === "advance" ? "stage" : s.mode === "stage" ? "map" : "advance")}
+            title={s.mode === "advance" ? "Avançando fases (clique para repetir a fase)" : s.mode === "stage" ? "Repetindo esta fase (clique para repetir o mapa)" : "Repetindo o mapa (clique para avançar)"}
+          >
+            {s.mode === "stage" ? <Repeat1 className="h-3.5 w-3.5" /> : <Repeat className={`h-3.5 w-3.5 ${s.mode === "advance" ? "opacity-50" : ""}`} />}
+          </button>
+          <button className="adv-btn" onClick={() => setPanel("upgrades")} title="Mapa de melhorias">
+            <Hammer className="h-3.5 w-3.5" />
+          </button>
+          <button className="adv-btn" onClick={() => { setMuted(!muted); if (muted) setTimeout(() => sfx("click"), 50); }} title={muted ? "Ligar som" : "Silenciar"}>
+            {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
           </button>
           <button className="adv-btn" onClick={() => setPaused((p) => !p)} title={paused ? "Continuar" : "Pausar"}>
             {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}

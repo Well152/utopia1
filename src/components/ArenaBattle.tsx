@@ -3,6 +3,7 @@ import type { LissPose } from "@/components/LissCharacter";
 import { HEROES, fmt, heroStats, type HeroId, type Save } from "@/game/adventure";
 import { HeroSprite, lookOf } from "@/game/heroes";
 import { CowArt } from "@/components/LissAdventure";
+import { sfx, unlockAudio } from "@/game/sfx";
 
 type Unit = {
   side: 0 | 1;
@@ -104,7 +105,8 @@ export function ArenaBattle({ me, foe, meName, foeName, onEnd }: { me: Save; foe
 
     // abertura: VS → 3 → 2 → 1 → LUTEM!
     const seq: [string, number][] = [["VS", 0], ["3", 1300], ["2", 1900], ["1", 2500], ["LUTEM!", 3100]];
-    const timers = seq.map(([t, d]) => setTimeout(() => setIntro(t), d));
+    unlockAudio();
+    const timers = seq.map(([t, d]) => setTimeout(() => { setIntro(t); sfx(t === "LUTEM!" ? "boss" : "click"); }, d));
     timers.push(setTimeout(() => { setIntro(null); started.current = true; t0.current = performance.now(); }, 3700));
 
     let raf = 0;
@@ -171,12 +173,14 @@ export function ArenaBattle({ me, foe, meName, foeName, onEnd }: { me: Save; foe
               if (crit) effect("slash", tx + 4, 74, 300);
             }
             dealt(raw, target, crit ? "adv-f-crit" : buffed ? "adv-f-poison" : "adv-f-dmg");
+            sfx(crit ? "crit" : u.h === "kael" ? "arrow" : u.h === "nyra" || u.h === "grigri" ? "magic" : "hit");
           }
 
           const sk = HEROES[u.h].skills;
           for (let k = 0; k < sk.length && target.hp > 0; k++) {
             if (u.cds[k] < Math.max(4, sk[k].cd - u.mods.cdr)) continue;
             u.cds[k] = 0;
+            sfx(({ liss: "heal", kael: k === 0 ? "buff" : "arrow", nyra: "meteor", tora: "shield", tome: "moo", grigri: "magic", sweet: "meow" } as const)[u.h]);
             if (u.h === "liss") {
               pose(u, "cast", 700);
               effect("petals", tx - 30, 30, 1100);
@@ -247,6 +251,7 @@ export function ArenaBattle({ me, foe, meName, foeName, onEnd }: { me: Save; foe
           const won = b.length === 0 ? true : a.length === 0 ? false : pct(0) >= pct(1);
           for (const u of all) if (u.hp > 0) pose(u, (u.side === 0) === won ? "happy" : "idle", 99999);
           setResult(won);
+          sfx(won ? "victory" : "defeat");
           setTimeout(() => onEnd(won), 1400);
         }
       }

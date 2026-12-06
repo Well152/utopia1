@@ -91,7 +91,12 @@ export const RARITIES = [
   { name: "Épico", color: "#c084fc", mult: 3, w: 4 },
   { name: "Lendário", color: "#fb923c", mult: 4.5, w: 0.9 },
   { name: "Mítico", color: "#ff5fae", mult: 7, w: 0.1 },
+  { name: "Divino", color: "#fde047", mult: 10, w: 0.025 },
+  { name: "Cósmico", color: "#22d3ee", mult: 14, w: 0.006 },
 ];
+/** grau do item (I a VI) pelo nível: muda o visual e dá um bônus pequeno */
+export const gradeOf = (lvl: number) => Math.min(6, 1 + Math.floor((lvl - 1) / 12));
+export const ROMAN_GRADE = ["", "I", "II", "III", "IV", "V", "VI"];
 
 export type Item = {
   id: string;
@@ -133,6 +138,8 @@ const SUFFIX = [
   ["Sombrio", "do Dragão", "Arcano", "da Tempestade"],
   ["Celestial", "do Imperador", "Ancestral", "Flamejante"],
   ["de Sakura Eterna", "da Deusa", "do Vazio", "Divino"],
+  ["dos Deuses", "Solar", "Sagrado", "do Paraíso"],
+  ["das Estrelas", "Cósmico", "da Galáxia", "do Infinito"],
 ];
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -140,8 +147,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 export const ITEM_GROWTH = 1.125;
-export const MON_HP_GROWTH = 1.16;
-export const MON_ATK_GROWTH = 1.15;
+export const MON_HP_GROWTH = 1.17;
+export const MON_ATK_GROWTH = 1.155;
 
 export function rollRarity(minR = 0, luck = 1) {
   const pool = RARITIES.map((r, i) => (i < minR ? 0 : r.w * (i >= 2 ? luck : 1)));
@@ -157,7 +164,7 @@ export function rollRarity(minR = 0, luck = 1) {
 export function makeItem(lvl: number, opts: { slot?: Slot; cls?: HeroId; classes?: HeroId[]; minR?: number; luck?: number } = {}): Item {
   const slot = opts.slot ?? pick(SLOTS).id;
   const r = rollRarity(opts.minR ?? 0, opts.luck ?? 1);
-  const p = 1.6 * Math.pow(ITEM_GROWTH, Math.max(1, lvl) - 1) * RARITIES[r].mult * rnd(0.85, 1.15);
+  const p = 1.6 * Math.pow(ITEM_GROWTH, Math.max(1, lvl) - 1) * RARITIES[r].mult * rnd(0.85, 1.15) * (1 + (gradeOf(lvl) - 1) * 0.05);
   const it: Item = { id: uid(), slot, r, lvl: Math.max(1, lvl), name: "", atk: 0, hp: 0, def: 0, crit: 0, spd: 0, gold: 0, plus: 0 };
   switch (slot) {
     case "weapon": {
@@ -364,7 +371,7 @@ export const SCENARIOS: Scenario[] = [
 ];
 
 export const STAGES_PER_SCENARIO = 5;
-export const KILLS_PER_STAGE = 10;
+export const KILLS_PER_STAGE = 12;
 const ROMAN = ["", " II", " III", " IV", " V", " VI", " VII"];
 
 export function scenarioIndex(stage: number) {
@@ -385,7 +392,7 @@ export function monsterFor(stage: number, boss: boolean, elite = false): Monster
   const sc = scenarioFor(stage);
   const mapBoss = boss && isMapBossStage(stage);
   const def = boss ? (mapBoss ? sc.boss : { ...pick(sc.mons), name: `${pick(sc.mons).name.split(" ")[0]} Gigante` }) : pick(sc.mons);
-  const mult = mapBoss ? 12 : boss ? 6 : elite ? 2.6 : rnd(0.9, 1.15);
+  const mult = mapBoss ? 16 : boss ? 7.5 : elite ? 3 : rnd(0.9, 1.15);
   const hp = Math.round(45 * Math.pow(MON_HP_GROWTH, stage - 1) * mult);
   const atk = 6.5 * Math.pow(MON_ATK_GROWTH, stage - 1) * (mapBoss ? 2.2 : boss ? 1.5 : elite ? 1.4 : 1);
   const name = elite ? `${def.name} Elite` : def.name;
@@ -440,8 +447,30 @@ export const DAILY: { id: string; name: string; key: "kills" | "bosses" | "chest
   { id: "i10", name: "Pegue 10 itens", key: "items", goal: 10, reward: { potions: 5 }, label: "5 poções" },
   { id: "t30", name: "Jogue 30 minutos", key: "time", goal: 1800, reward: { chest: "e" }, label: "Baú de Ouro" },
 ];
+/* ---------- Mapa de melhorias (permanentes, para todos os heróis) ---------- */
+export type Upgrade = { id: string; name: string; icon: string; desc: string; per: number; max: number; base: number; row: number; key: "atk" | "hp" | "def" | "crit" | "spd" | "gold" | "xp" | "drop" };
+export const UPGRADES: Upgrade[] = [
+  { id: "atk", key: "atk", name: "Treino de Força", icon: "⚔️", desc: "+4% de ataque", per: 4, max: 50, base: 150, row: 0 },
+  { id: "hp", key: "hp", name: "Vigor", icon: "❤️", desc: "+5% de vida", per: 5, max: 50, base: 150, row: 0 },
+  { id: "def", key: "def", name: "Couraça", icon: "🛡️", desc: "+5% de defesa", per: 5, max: 40, base: 250, row: 1 },
+  { id: "gold", key: "gold", name: "Ganância", icon: "🪙", desc: "+5% de ouro", per: 5, max: 40, base: 300, row: 1 },
+  { id: "xp", key: "xp", name: "Sabedoria", icon: "📘", desc: "+5% de XP", per: 5, max: 40, base: 300, row: 1 },
+  { id: "crit", key: "crit", name: "Olho de Águia", icon: "🎯", desc: "+1% de crítico", per: 1, max: 25, base: 600, row: 2 },
+  { id: "spd", key: "spd", name: "Agilidade", icon: "⚡", desc: "+2% de velocidade de ataque", per: 2, max: 25, base: 600, row: 2 },
+  { id: "drop", key: "drop", name: "Sorte do Caçador", icon: "🍀", desc: "+6% de chance de item", per: 6, max: 25, base: 900, row: 3 },
+];
+export const UPGRADE_ROW_REQ = [0, 10, 30, 60];
+export const upgradeCost = (u: Upgrade, lv: number) => Math.round(u.base * Math.pow(1.22, lv));
+export const upTotal = (s: Save) => Object.values(s.up ?? {}).reduce((a, b) => a + b, 0);
+export const upgradeOpen = (s: Save, u: Upgrade) => upTotal(s) >= UPGRADE_ROW_REQ[u.row];
+export function upMods(s: Save) {
+  const o = { atk: 0, hp: 0, def: 0, crit: 0, spd: 0, gold: 0, xp: 0, drop: 0 };
+  for (const u of UPGRADES) o[u.key] += (s.up?.[u.id] ?? 0) * u.per;
+  return o;
+}
+
 /** poder sugerido para vencer o Chefe do Mapa daquela fase */
-export const recPower = (stage: number) => Math.round(55 * Math.pow(1.155, stage - 1));
+export const recPower = (stage: number) => Math.round(60 * Math.pow(1.165, stage - 1));
 export const MAX_PLUS = 15;
 export const BAG_SIZE = 150;
 export const SHOP_SIZE = 8;
@@ -472,6 +501,8 @@ export type Save = {
   potions: number;
   autoPot: boolean;
   auto: boolean;
+  mode: "advance" | "stage" | "map"; // avançar, repetir a fase ou repetir o mapa
+  up: Record<string, number>; // mapa de melhorias permanentes
   chests: Record<ChestKind, number>;
   shop: { items: Item[]; at: number };
   lastSeen: number;
@@ -505,7 +536,7 @@ function fresh(): Save {
       best: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0 },
       wipes: 0, mapBosses: 0, time: 0, elites: 0,
     },
-    inv: [], potions: 3, autoPot: true, auto: true,
+    inv: [], potions: 3, autoPot: true, auto: true, mode: "advance", up: {},
     chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
   };
 }
@@ -533,6 +564,8 @@ function migrate(raw: Record<string, unknown>): Save {
     }
     if (!s.daily || s.daily.day !== todayKey()) s.daily = { ...f.daily };
     if (s.autoSell === undefined) s.autoSell = -1;
+    if (!s.mode) s.mode = s.auto === false ? "stage" : "advance";
+    if (!s.up) s.up = {};
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
     s.chests = { ...f.chests, ...(s.chests ?? {}) };
     s.tree = { ...f.tree, ...(s.tree ?? {}) };
@@ -564,11 +597,12 @@ export function heroStats(s: Save, h: HeroId) {
     const e = eff(it);
     atk += e.atk; hp += e.hp; def += e.def; crit += e.crit; spd += e.spd; gold += e.gold;
   }
-  atk *= 1 + t.atkPct / 100;
-  hp *= 1 + t.hpPct / 100;
-  def *= 1 + t.defPct / 100;
-  crit += t.crit;
-  spd += t.aspdPct;
+  const U = upMods(s);
+  atk *= (1 + t.atkPct / 100) * (1 + U.atk / 100);
+  hp *= (1 + t.hpPct / 100) * (1 + U.hp / 100);
+  def *= (1 + t.defPct / 100) * (1 + U.def / 100);
+  crit += t.crit + U.crit;
+  spd += t.aspdPct + U.spd;
   const aspd = Math.min(4, b.aspd * (1 + spd / 100));
   const critC = Math.min(75, crit);
   return {
@@ -938,13 +972,13 @@ export class AdvStore {
   kill(m: Monster) {
     const s = this.s;
     this.wipeStreak = 0;
-    const gold = Math.round(3 * Math.pow(1.12, m.stage - 1) * (m.mapBoss ? 25 : m.boss ? 10 : m.elite ? 3 : rnd(0.8, 1.2)) * (1 + this.goldBonus / 100));
-    const xp = Math.round(5 * Math.pow(1.11, m.stage - 1) * (m.mapBoss ? 20 : m.boss ? 8 : m.elite ? 3 : 1));
+    const gold = Math.round(3 * Math.pow(1.12, m.stage - 1) * (m.mapBoss ? 25 : m.boss ? 10 : m.elite ? 3 : rnd(0.8, 1.2)) * (1 + (this.goldBonus + upMods(s).gold) / 100));
+    const xp = Math.round(5 * Math.pow(1.11, m.stage - 1) * (m.mapBoss ? 20 : m.boss ? 8 : m.elite ? 3 : 1) * (1 + upMods(s).xp / 100));
     s.gold += gold;
     s.total++;
     const up = this.gainXp(xp);
     let drop: Item | null = null;
-    if (m.boss || m.elite || Math.random() < 0.09) {
+    if (m.boss || m.elite || Math.random() < 0.09 * (1 + upMods(s).drop / 100)) {
       drop = makeItem(m.stage, { minR: m.mapBoss ? 2 : m.boss || m.elite ? 1 : 0, luck: m.mapBoss ? 5 : m.boss ? 3 : m.elite ? 2 : 1, classes: this.owned });
       this.addItem(drop);
     }
@@ -955,7 +989,9 @@ export class AdvStore {
       s.bosses++;
       if (m.mapBoss) s.rec.mapBosses++;
       s.kills = 0;
-      if (s.auto || s.stage < s.best) {
+      if (s.mode === "map" && m.mapBoss) {
+        s.stage = s.stage - STAGES_PER_SCENARIO + 1; // volta ao começo do mesmo mapa
+      } else if (s.mode !== "stage") {
         s.stage++;
         advanced = true;
       }
@@ -1301,7 +1337,27 @@ export class AdvStore {
   }
   setAuto(v: boolean) {
     this.s.auto = v;
+    this.s.mode = v ? "advance" : "stage";
     this.emit();
+  }
+  setMode(m: Save["mode"]) {
+    this.s.mode = m;
+    this.s.auto = m === "advance";
+    this.emit();
+  }
+  buyUpgrade(id: string) {
+    const u = UPGRADES.find((x) => x.id === id);
+    const s = this.s;
+    if (!u) return "no" as const;
+    const lv = s.up[id] ?? 0;
+    if (lv >= u.max) return "max" as const;
+    if (!upgradeOpen(s, u)) return "locked" as const;
+    const c = upgradeCost(u, lv);
+    if (s.gold < c) return "gold" as const;
+    s.gold -= c;
+    s.up = { ...s.up, [id]: lv + 1 };
+    this.emit();
+    return "ok" as const;
   }
   setAutoPot(v: boolean) {
     this.s.autoPot = v;

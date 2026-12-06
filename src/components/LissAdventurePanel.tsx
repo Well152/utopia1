@@ -7,7 +7,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  BAG_SIZE, CHESTS, COSMETICS, DAILY, HEROES, HERO_IDS, recPower, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
+  BAG_SIZE, CHESTS, COSMETICS, DAILY, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
   chestOdds, chestPrice, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
@@ -15,7 +15,7 @@ import { SLOT_ICON } from "@/game/sprites";
 import { ChestArt, ItemIcon } from "@/game/ItemArt";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 
-export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily";
+export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily" | "upgrades";
 
 type Reveal = { title: string; color: string; name: string; sub: string; it?: Item; cos?: Cosmetic; kind?: string };
 
@@ -43,8 +43,9 @@ export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab
         </DialogHeader>
 
         <Tabs value={tab ?? "gear"} onValueChange={(v) => onTab(v as AdvTab)}>
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-4 sm:grid-cols-7">
             <TabsTrigger value="gear">Heróis</TabsTrigger>
+            <TabsTrigger value="upgrades">Melhorias</TabsTrigger>
             <TabsTrigger value="daily">Missões</TabsTrigger>
             <TabsTrigger value="profile">Perfil</TabsTrigger>
             <TabsTrigger value="bag">Mochila</TabsTrigger>
@@ -54,6 +55,7 @@ export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab
           <TabsContent value="gear"><HeroesTab store={store} /></TabsContent>
           <TabsContent value="profile"><ProfileTab store={store} /></TabsContent>
           <TabsContent value="daily"><DailyTab store={store} /></TabsContent>
+          <TabsContent value="upgrades"><UpgradesTab store={store} /></TabsContent>
           <TabsContent value="bag"><BagTab store={store} onReveal={setReveal} /></TabsContent>
           <TabsContent value="shop"><ShopTab store={store} onReveal={setReveal} /></TabsContent>
           <TabsContent value="map"><MapTab store={store} onDone={() => onTab(null)} /></TabsContent>
@@ -106,6 +108,7 @@ export function ItemTile({ it, onClick, active, empty }: { it?: Item | null; onC
       <ItemIcon it={it} size={32} />
       {it.plus > 0 && <span className="adv-tile-plus">+{it.plus}</span>}
       <span className="adv-tile-lvl">{it.lvl}</span>
+      <span className="adv-tile-grade">{ROMAN_GRADE[gradeOf(it.lvl)]}</span>
     </button>
   );
 }
@@ -156,7 +159,7 @@ function ItemCard({ it, children, cmp, cmpLabel }: { it: Item; children?: React.
             {it.name} {it.plus > 0 && `+${it.plus}`}
           </p>
           <p className="text-[11px] text-muted-foreground">
-            {r.name} · {SLOTS.find((x) => x.id === it.slot)?.label}
+            {r.name} · Grau {ROMAN_GRADE[gradeOf(it.lvl)]} · {SLOTS.find((x) => x.id === it.slot)?.label}
             {it.cls ? ` de ${HEROES[it.cls].cls}` : ""} · nível {it.lvl}
           </p>
         </div>
@@ -473,6 +476,55 @@ function DailyTab({ store }: { store: AdvStore }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function UpgradesTab({ store }: { store: AdvStore }) {
+  const s = store.s;
+  const total = upTotal(s);
+  const um = upMods(s);
+  const rows = [0, 1, 2, 3];
+  return (
+    <div className="space-y-3 pt-2">
+      <p className="text-xs text-muted-foreground">
+        Melhorias permanentes para <b>todos os heróis</b>, compradas com moedas. Cada linha libera quando você tiver comprado níveis suficientes nas de cima.
+        Total: <b className="text-primary">{total}</b> níveis · Ataque +{um.atk}% · Vida +{um.hp}% · Defesa +{um.def}%
+      </p>
+      <div className="adv-upmap">
+        {rows.map((row) => {
+          const open = total >= UPGRADE_ROW_REQ[row];
+          return (
+            <div key={row} className={`adv-uprow ${open ? "" : "is-locked"}`}>
+              {!open && <span className="adv-uprow-lock"><Lock className="h-3 w-3" /> {UPGRADE_ROW_REQ[row]} níveis no total</span>}
+              {UPGRADES.filter((u) => u.row === row).map((u) => {
+                const lv = s.up[u.id] ?? 0;
+                const cost = upgradeCost(u, lv);
+                const can = upgradeOpen(s, u) && lv < u.max && s.gold >= cost;
+                return (
+                  <button
+                    key={u.id}
+                    className={`adv-upnode ${lv ? "has" : ""} ${lv >= u.max ? "max" : ""} ${can ? "can" : ""}`}
+                    disabled={!upgradeOpen(s, u) || lv >= u.max}
+                    onClick={() => {
+                      const r = store.buyUpgrade(u.id);
+                      if (r === "gold") toast.error("Moedas insuficientes");
+                    }}
+                    title={`${u.name}: ${u.desc} por nível`}
+                  >
+                    <span className="adv-upnode-ic">{u.icon}</span>
+                    <b>{u.name}</b>
+                    <small>{u.desc}</small>
+                    <span className="adv-upnode-lv">{lv}/{u.max}</span>
+                    <span className="adv-dmgbar"><span style={{ width: `${(lv / u.max) * 100}%`, background: "var(--color-primary)" }} /></span>
+                    <span className="adv-upnode-cost">{lv >= u.max ? "Máximo" : <><Coins className="inline h-3 w-3" /> {fmt(cost)}</>}</span>
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -798,12 +850,14 @@ function MapTab({ store, onDone }: { store: AdvStore; onDone: () => void }) {
 
   return (
     <div className="space-y-3 pt-2">
-      <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border p-2.5 text-xs">
-        <input type="checkbox" checked={s.auto} onChange={(e) => store.setAuto(e.target.checked)} />
-        <span>
-          <b>Avançar sozinho</b> — depois de vencer o chefe, o grupo vai para a próxima fase. Desligue para farmar numa fase.
-        </span>
-      </label>
+      <div className="adv-seg">
+        <button className={s.mode === "advance" ? "on" : ""} onClick={() => store.setMode("advance")}>➡️ Avançar</button>
+        <button className={s.mode === "stage" ? "on" : ""} onClick={() => store.setMode("stage")}>🔂 Repetir fase</button>
+        <button className={s.mode === "map" ? "on" : ""} onClick={() => store.setMode("map")}>🔁 Repetir mapa</button>
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        {s.mode === "advance" ? "Depois de vencer o chefe, o grupo vai para a próxima fase." : s.mode === "stage" ? "O grupo fica farmando esta fase sem parar." : "Depois do Chefe do Mapa, o grupo volta para a 1ª fase do mesmo mapa e repete tudo."}
+      </p>
       <p className="text-[11px] text-muted-foreground">
         {SCENARIOS.length} mapas × {STAGES_PER_SCENARIO} fases. A última fase de cada mapa tem o <b>Chefe do Mapa</b> 👹: muito mais forte, com golpe em área. Vencer dá Baú de Prata e 1 ponto de habilidade.
       </p>

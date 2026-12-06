@@ -1,4 +1,4 @@
-import { RARITIES, type Item } from "./adventure";
+import { RARITIES, gradeOf, type Item } from "./adventure";
 
 /* ------------------------------------------------------------------ */
 /* Ícones desenhados dos itens (cada parte tem 3 modelos, cor pela raridade) */
@@ -10,6 +10,8 @@ const hash = (s: string) => {
 };
 
 export function metalOf(r: number) {
+  if (r >= 7) return { m1: "#d6f6ff", m2: "#4c5fd7", dk: "#1a1446" };
+  if (r === 6) return { m1: "#fffbe6", m2: "#f5c518", dk: "#7a5a00" };
   return r >= 4 ? { m1: "#ffe6a0", m2: "#c9962a", dk: "#7a5410" } : r >= 2 ? { m1: "#e8eef8", m2: "#9aa8bd", dk: "#4a5468" } : { m1: "#c9ccd2", m2: "#7d838d", dk: "#3e434b" };
 }
 
@@ -19,7 +21,7 @@ export function ItemIcon({ it, size = 34 }: { it: Item; size?: number }) {
   const v = hash(it.id) % 3;
   const gid = `ig-${it.id}`;
   return (
-    <svg viewBox="0 0 40 40" width={size} height={size} className={`item-art ${it.r >= 4 ? "is-legend" : ""}`} aria-hidden>
+    <svg viewBox="0 0 40 40" width={size} height={size} className={`item-art ${it.r >= 4 ? "is-legend" : ""} ${it.r === 6 ? "is-divine" : ""} ${it.r >= 7 ? "is-cosmic" : ""}`} aria-hidden>
       <defs>
         <linearGradient id={`${gid}-m`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={m1} />
@@ -31,11 +33,39 @@ export function ItemIcon({ it, size = 34 }: { it: Item; size?: number }) {
           <stop offset="1" stopColor={dk} />
         </radialGradient>
       </defs>
+      {it.r >= 6 && (
+        <g className="item-halo">
+          <circle cx="20" cy="20" r="18" fill={it.r >= 7 ? "#1a1446" : "#fff7cc"} opacity={it.r >= 7 ? 0.55 : 0.25} />
+          {it.r >= 7 && [[8, 9], [31, 12], [12, 31], [33, 30], [22, 5]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r=".9" fill="#fff" />)}
+        </g>
+      )}
+      <Ornaments grade={gradeOf(it.lvl)} c={c} m={`url(#${gid}-m)`} back />
       <Art it={it} v={v} c={c} m={`url(#${gid}-m)`} g={`url(#${gid}-g)`} dk={dk} />
+      <Ornaments grade={gradeOf(it.lvl)} c={c} m={`url(#${gid}-m)`} />
       {it.r >= 4 && (
         <path className="item-spark" d="M32 5 l1.2 2.6 l2.6 1.2 l-2.6 1.2 l-1.2 2.6 l-1.2 -2.6 l-2.6 -1.2 l2.6 -1.2z" fill="#fff" />
       )}
     </svg>
+  );
+}
+
+/** enfeites pelo grau do item (I a VI): rebites, pedra, asinhas, auréola, estrelas */
+function Ornaments({ grade, c, m, back }: { grade: number; c: string; m: string; back?: boolean }) {
+  if (back) {
+    return grade >= 4 ? (
+      <g opacity=".9">
+        <path d="M5 20 Q-2 12 2 6 Q5 13 10 15 Z" fill={m} stroke="#0b0b10" strokeWidth=".6" />
+        <path d="M35 20 Q42 12 38 6 Q35 13 30 15 Z" fill={m} stroke="#0b0b10" strokeWidth=".6" />
+      </g>
+    ) : null;
+  }
+  return (
+    <g>
+      {grade >= 2 && <><circle cx="4" cy="36" r="1.3" fill={m} stroke="#0b0b10" strokeWidth=".4" /><circle cx="36" cy="36" r="1.3" fill={m} stroke="#0b0b10" strokeWidth=".4" /></>}
+      {grade >= 3 && <path d="M5 2 l2.5 3 l-2.5 3 l-2.5 -3z" fill={c} stroke="#0b0b10" strokeWidth=".5" />}
+      {grade >= 5 && <ellipse cx="20" cy="3" rx="7" ry="1.8" fill="none" stroke="#fff3a0" strokeWidth="1.2" className="item-ring" />}
+      {grade >= 6 && <path d="M35 2 l.9 1.9 l2 .3 l-1.5 1.4 l.4 2 l-1.8 -1 l-1.8 1 l.4 -2 l-1.5 -1.4 l2 -.3z" fill="#fff3a0" stroke="#0b0b10" strokeWidth=".3" />}
+    </g>
   );
 }
 

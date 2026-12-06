@@ -1340,3 +1340,100 @@ button.adv-chip:hover { border-color: rgb(255 255 255 / .3); }
 .adv-mission-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: .6rem; font-size: 18px; background: var(--color-muted); flex-shrink: 0; }
 .adv-rec { font-weight: 800; }
 .adv-rec.ok { color: #6ee7b7; } .adv-rec.low { color: #fca5a5; }
+
+/* =========================================================
+   Animações melhores (heróis, inimigos e chefes)
+   ========================================================= */
+/* heróis: andar com balanço, cabeça, poeira */
+.adv-hero .pose-walk .l-all { animation: h-walk .5s ease-in-out infinite; }
+.adv-hero .pose-walk .l-head { animation: h-head .5s ease-in-out infinite; }
+.adv-hero .pose-walk .l-leg-l { animation: h-step .5s ease-in-out infinite; }
+.adv-hero .pose-walk .l-leg-r { animation: h-step .5s ease-in-out infinite -.25s; }
+.adv-hero .pose-walk .l-arm-l { animation: h-arm .5s ease-in-out infinite -.25s; }
+.adv-hero .pose-walk .l-arm-r { animation: h-arm .5s ease-in-out infinite; }
+@keyframes h-walk { 0%, 50%, 100% { transform: translateY(0) scale(1, 1); } 25%, 75% { transform: translateY(-4%) scale(.98, 1.02); } }
+@keyframes h-head { 0%, 50%, 100% { transform: rotate(0); } 25% { transform: rotate(-3deg) translateY(1%); } 75% { transform: rotate(3deg) translateY(1%); } }
+@keyframes h-step { 0%, 100% { transform: rotate(22deg); } 50% { transform: rotate(-22deg) translateY(-3%); } }
+@keyframes h-arm { 0%, 100% { transform: rotate(-26deg); } 50% { transform: rotate(26deg); } }
+.adv-hero:has(.pose-walk)::after { content: ""; position: absolute; left: 4px; bottom: 0; width: 14px; height: 6px; border-radius: 50%; background: rgb(255 255 255 / .18);
+  animation: h-dust .5s ease-out infinite; pointer-events: none; }
+@keyframes h-dust { from { transform: translateX(0) scale(.4); opacity: .7; } to { transform: translateX(-16px) scale(1.4); opacity: 0; } }
+/* parado: respiração e leve balanço */
+.adv-hero .pose-idle .l-all { animation: h-idle 2.4s ease-in-out infinite; }
+@keyframes h-idle { 0%, 100% { transform: scale(1, 1) rotate(0); } 50% { transform: scale(1.02, .985) rotate(-1deg); } }
+/* ataque corpo a corpo: avança e volta */
+.adv-hero .pose-attack .l-all, .adv-hero .pose-attack2 .l-all, .arena-unit .pose-attack .l-all, .arena-unit .pose-attack2 .l-all { animation: h-lunge .26s cubic-bezier(.2,.9,.3,1); }
+@keyframes h-lunge { 0% { transform: translateX(0); } 35% { transform: translateX(16%) rotate(6deg); } 100% { transform: translateX(0); } }
+/* dano: recuo + piscar vermelho */
+.adv-hero .pose-hurt .l-all, .arena-unit .pose-hurt .l-all { animation: h-hurt .24s ease-out; }
+@keyframes h-hurt { 0% { transform: translateX(0); filter: brightness(1); } 30% { transform: translateX(-10%) rotate(-7deg); filter: brightness(1.8) saturate(2) hue-rotate(-30deg); } 100% { transform: translateX(0); } }
+/* magia: sobe e brilha */
+.adv-hero .pose-cast .l-all, .arena-unit .pose-cast .l-all { animation: h-cast .6s ease-out; }
+@keyframes h-cast { 0% { transform: translateY(0); } 40% { transform: translateY(-10%) scale(1.04); filter: drop-shadow(0 0 6px #fff); } 100% { transform: translateY(0); } }
+/* vitória: pulinhos */
+.adv-hero .pose-happy .l-all { animation: h-happy .45s ease-out 2; }
+@keyframes h-happy { 0%, 100% { transform: translateY(0) scale(1); } 30% { transform: translateY(0) scale(1.06, .92); } 60% { transform: translateY(-16%) scale(.96, 1.06); } }
+
+/* inimigos: cada tipo anda do seu jeito */
+.adv-mon.is-moving .mon-slime .mon-body, .adv-mon.is-moving .mon-mushroom .mon-body { animation: m-hop .42s ease-in-out infinite; }
+@keyframes m-hop { 0%, 100% { transform: translateY(0) scale(1.1, .88); } 50% { transform: translateY(-22%) scale(.92, 1.1); } }
+.adv-mon.is-moving .mon-golem .mon-body { animation: m-stomp .7s ease-in-out infinite; }
+@keyframes m-stomp { 0%, 100% { transform: rotate(-5deg) translateY(0); } 25% { transform: rotate(0) translateY(-6%); } 50% { transform: rotate(5deg) translateY(0); } 75% { transform: rotate(0) translateY(-6%); } }
+.adv-mon.is-moving .mon-spider .mon-body { animation: m-skitter .16s linear infinite alternate; }
+@keyframes m-skitter { from { transform: translate(-1px, 0); } to { transform: translate(1px, -2px); } }
+.adv-mon.is-moving .mon-snake .mon-body { animation: m-slither .5s ease-in-out infinite alternate; }
+@keyframes m-slither { from { transform: skewX(-10deg) scaleX(1.04); } to { transform: skewX(10deg) scaleX(.96); } }
+.adv-mon.is-moving .mon-skeleton .mon-body, .adv-mon.is-moving .mon-imp .mon-body, .adv-mon.is-moving .mon-plant .mon-body { animation: m-walk .36s ease-in-out infinite; }
+@keyframes m-walk { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-8%) rotate(4deg); } }
+.adv-mon.is-moving .mon-bat .mon-body, .adv-mon.is-moving .mon-eye .mon-body, .adv-mon.is-moving .mon-ghost .mon-body { animation: m-fly .6s ease-in-out infinite; }
+@keyframes m-fly { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-14%) rotate(6deg); } }
+.adv-mon.is-hit .mon { animation: m-knock .14s ease-out; }
+@keyframes m-knock { 50% { transform: translateX(6px) scale(.94, 1.04); } }
+.adv-mon.is-dying .mon { animation: m-die .5s ease-in forwards !important; }
+@keyframes m-die { 0% { filter: brightness(3); transform: scale(1.1); } 60% { opacity: 1; transform: scale(.8) translateY(-10%) rotate(10deg); } 100% { opacity: 0; transform: scale(.2) translateY(-30%) rotate(40deg); } }
+/* chefes */
+.adv-mon.is-boss .mon { transition: filter .3s; }
+.adv-mon.is-rage .mon { filter: drop-shadow(0 0 5px #ff2a2a) drop-shadow(0 0 12px #ff2a2a) saturate(1.4) !important; animation: m-rage .5s ease-in-out infinite; }
+@keyframes m-rage { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-1.5px); } 75% { transform: translateX(1.5px); } }
+.adv-mon.is-rage .adv-mon-name { color: #ff4a4a !important; }
+.adv-stage.is-bossin .adv-world::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse at 70% 60%, transparent 30%, rgb(160 0 20 / .55)); animation: boss-vig .6s ease-in-out infinite alternate; }
+@keyframes boss-vig { from { opacity: .5; } to { opacity: 1; } }
+.adv-stage.is-bossin .adv-mon.is-boss .mon { animation: boss-enter 1.2s cubic-bezier(.2,1.4,.4,1); }
+@keyframes boss-enter { 0% { transform: scale(.3) translateY(20%); filter: brightness(0); } 60% { transform: scale(1.25); filter: brightness(1.8); } 100% { transform: scale(1); } }
+.fx-warn { height: 22px; width: var(--w); border-radius: 50%; border: 2px dashed #ff3a3a; animation-name: fx-warn;
+  background: radial-gradient(closest-side, rgb(255 40 40 / .35), transparent); }
+@keyframes fx-warn { 0%, 100% { opacity: .3; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.05); } }
+.fx-warn { animation-iteration-count: 3; animation-duration: calc(var(--dur) / 3); }
+.fx-bossburst { width: 140px; height: 140px; border-radius: 50%; animation-name: fx-burst;
+  background: repeating-conic-gradient(from 0deg, rgb(255 230 150 / .7) 0 8deg, transparent 8deg 20deg), radial-gradient(circle, #fff 0 12%, rgb(255 200 80 / .8) 25%, transparent 60%);
+  mask: radial-gradient(closest-side, #000 40%, transparent); }
+
+/* raridades novas e graus */
+.adv-f-drop.r6 { color: #fde047; text-shadow: 0 0 8px #fde047; } .adv-f-drop.r7 { color: #22d3ee; text-shadow: 0 0 8px #22d3ee; }
+.l-weapon.wr6 { filter: drop-shadow(0 0 3px #fde047) drop-shadow(0 0 10px #fde047); animation: wr-pulse 1s ease-in-out infinite alternate; }
+.l-weapon.wr7 { filter: drop-shadow(0 0 3px #22d3ee) drop-shadow(0 0 10px #a855f7); animation: wr-cosmic 2s linear infinite; }
+@keyframes wr-cosmic { to { filter: drop-shadow(0 0 3px #22d3ee) drop-shadow(0 0 10px #a855f7) hue-rotate(360deg); } }
+.item-art.is-divine { filter: drop-shadow(0 0 4px #fde047) drop-shadow(0 1px 1px rgb(0 0 0 / .6)); }
+.item-art.is-cosmic { animation: wr-cosmic 3s linear infinite; }
+.item-ring { animation: adv-blink 1s ease-in-out infinite alternate; }
+.adv-tile-grade { position: absolute; bottom: 1px; right: 3px; font-size: 8.5px; font-weight: 900; color: rgb(255 255 255 / .55); font-family: serif; }
+.adv-btn.is-on { background: var(--color-primary); border-color: transparent; }
+
+/* mapa de melhorias */
+.adv-upmap { position: relative; display: flex; flex-direction: column; gap: 1.1rem; padding: .8rem; border-radius: 1rem; border: 1px solid var(--color-border);
+  background: radial-gradient(80% 60% at 50% 0%, color-mix(in oklab, var(--color-primary) 14%, transparent), transparent 70%); }
+.adv-uprow { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; }
+.adv-uprow + .adv-uprow::before { content: ""; position: absolute; left: 50%; top: -1.1rem; width: 2px; height: 1.1rem; background: linear-gradient(var(--color-primary), transparent); }
+.adv-uprow.is-locked { opacity: .45; }
+.adv-uprow-lock { position: absolute; top: -.95rem; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--color-muted-foreground); white-space: nowrap; }
+.adv-upnode { display: flex; flex-direction: column; align-items: center; gap: .15rem; width: 150px; padding: .6rem .5rem; border-radius: .9rem; text-align: center;
+  border: 1px solid var(--color-border); background: color-mix(in oklab, var(--color-card) 80%, transparent); transition: all .15s; }
+.adv-upnode b { font-size: 12px; } .adv-upnode small { font-size: 10.5px; color: var(--color-muted-foreground); }
+.adv-upnode.can { border-color: var(--color-primary); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-primary) 40%, transparent) inset; }
+.adv-upnode.can:hover { transform: translateY(-2px); }
+.adv-upnode.max { border-color: #ffcf3d; }
+.adv-upnode-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-size: 18px; background: color-mix(in oklab, var(--color-primary) 18%, transparent); }
+.adv-upnode-lv { font-size: 11px; font-weight: 800; color: var(--color-primary); }
+.adv-upnode .adv-dmgbar { width: 100%; flex: none; }
+.adv-upnode-cost { font-size: 11px; font-weight: 700; color: #ffd34d; }
