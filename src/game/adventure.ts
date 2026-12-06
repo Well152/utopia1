@@ -112,6 +112,7 @@ export type Item = {
   spd: number;
   gold: number;
   plus: number;
+  lock?: boolean; // protegido: não vende nem vai para o cubo
 };
 
 const WEAPON_NAMES: Record<HeroId, string[]> = {
@@ -471,6 +472,7 @@ export function upMods(s: Save) {
 
 /** poder sugerido para vencer o Chefe do Mapa daquela fase */
 export const recPower = (stage: number) => Math.round(60 * Math.pow(1.165, stage - 1));
+export const cubeCost = (r: number, best: number) => Math.round(unit(best) * 4 * Math.pow(2.2, r));
 export const MAX_PLUS = 15;
 export const BAG_SIZE = 150;
 export const SHOP_SIZE = 8;
@@ -1119,10 +1121,59 @@ export class AdvStore {
     }
     return worst;
   }
+  toggleLock(id: string) {
+    const it = this.s.inv.find((x) => x.id === id) ?? Object.values(this.s.heroes).flatMap((h) => Object.values(h.eq)).find((x) => x?.id === id);
+    if (!it) return;
+    it.lock = !it.lock;
+    this.emit();
+  }
+
+  /* ---------- Cubo de Fusão (estilo Taskbar Hero): 3 itens iguais em raridade viram 1 melhor ---------- */
+  combine(ids: string[]) {
+    const s = this.s;
+    const items = ids.map((id) => s.inv.find((x) => x.id === id)).filter(Boolean) as Item[];
+    if (items.length !== 3) return { err: "Coloque 3 itens no cubo" } as const;
+    const r = items[0].r;
+    if (items.some((x) => x.r !== r)) return { err: "Os 3 itens precisam ser da mesma raridade" } as const;
+    if (items.some((x) => x.lock)) return { err: "Tire o cadeado dos itens primeiro" } as const;
+    if (r >= RARITIES.length - 1) return { err: "Itens Cósmicos já são o máximo" } as const;
+    const cost = cubeCost(r, s.best);
+    if (s.gold < cost) return { err: "Moedas insuficientes" } as const;
+    s.gold -= cost;
+    const sameSlot = items.every((x) => x.slot === items[0].slot) ? items[0].slot : undefined;
+    const sameCls = sameSlot === "weapon" && items.every((x) => x.cls === items[0].cls) ? items[0].cls : undefined;
+    const lucky = Math.random() < 0.08 && r + 2 < RARITIES.length;
+    const nr = r + (lucky ? 2 : 1);
+    const lvl = Math.max(...items.map((x) => x.lvl));
+    let out = makeItem(lvl, { slot: sameSlot, cls: sameCls, classes: this.owned, minR: nr });
+    for (let i = 0; i < 20 && out.r !== nr; i++) out = makeItem(lvl, { slot: sameSlot, cls: sameCls, classes: this.owned, minR: nr });
+    out.r = nr;
+    // herda o melhor aprimoramento pela metade
+    out.plus = Math.floor(Math.max(...items.map((x) => x.plus)) / 2);
+    s.inv = s.inv.filter((x) => !ids.includes(x.id));
+    s.inv.unshift(out);
+    this.emit();
+    return { item: out, lucky } as const;
+  }
+  /** junta automaticamente os itens Comuns e Incomuns de 3 em 3 (não mexe nos protegidos) */
+  autoCombine(maxR = 1) {
+    let made = 0;
+    for (let r = 0; r <= maxR; r++) {
+      for (;;) {
+        const pool = this.s.inv.filter((x) => x.r === r && !x.lock && x.plus === 0 && itemScore(x) <= this.worstEquippedPublic(x));
+        if (pool.length < 3 || this.s.gold < cubeCost(r, this.s.best)) break;
+        const res = this.combine(pool.slice(0, 3).map((x) => x.id));
+        if (!("item" in res)) break;
+        made++;
+      }
+    }
+    return made;
+  }
+
   sell(id: string) {
     const s = this.s;
     const i = s.inv.findIndex((x) => x.id === id);
-    if (i < 0) return 0;
+    if (i < 0 || s.inv[i].lock) return 0;
     const g = sellPrice(s.inv[i]);
     s.gold += g;
     s.inv.splice(i, 1);
@@ -1134,7 +1185,7 @@ export class AdvStore {
     let g = 0, n = 0;
     s.inv = s.inv.filter((it) => {
       const useless = it.slot === "weapon" && it.cls && !s.heroes[it.cls].owned ? false : itemScore(it) <= this.worstEquipped(it);
-      if (it.r <= maxR && useless && it.plus === 0) {
+      if (it.r <= maxR && useless && it.plus === 0 && !it.lock) {
         g += sellPrice(it);
         n++;
         return false;

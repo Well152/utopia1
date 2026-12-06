@@ -320,3 +320,24 @@ export function ChestArt({ kind, size = 30, open = false }: { kind: string; size
     </svg>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Cubo de Fusão                                                       */
+/* ------------------------------------------------------------------ */
+export function CubeArt({ size = 90, color = "#a855f7", spinning = false }: { size?: number; color?: string; spinning?: boolean }) {
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} className={`cube-art ${spinning ? "is-spin" : ""}`} style={{ ["--cc" as string]: color }} aria-hidden>
+      <ellipse cx="50" cy="92" rx="30" ry="5" fill="#000" opacity=".35" />
+      <g className="cube-body">
+        <path d="M50 10 L86 28 L50 46 L14 28 Z" fill="#3a2a5a" stroke="#120a20" strokeWidth="1.5" />
+        <path d="M14 28 L50 46 L50 88 L14 70 Z" fill="#2a1d44" stroke="#120a20" strokeWidth="1.5" />
+        <path d="M86 28 L50 46 L50 88 L86 70 Z" fill="#20163a" stroke="#120a20" strokeWidth="1.5" />
+        <path d="M50 18 L74 29 L50 40 L26 29 Z" fill="none" stroke={color} strokeWidth="1.6" className="cube-rune" />
+        <path d="M22 40 L42 50 L42 74 L22 64 Z" fill="none" stroke={color} strokeWidth="1.4" className="cube-rune" />
+        <path d="M78 40 L58 50 L58 74 L78 64 Z" fill="none" stroke={color} strokeWidth="1.4" className="cube-rune" />
+        <circle cx="50" cy="29" r="4" fill={color} className="cube-core" />
+        <path d="M32 57 l0 -6 M28 54 l8 0 M68 57 l0 -6 M64 54 l8 0" stroke={color} strokeWidth="1.4" className="cube-rune" />
+      </g>
+    </svg>
+  );
+}

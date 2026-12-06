@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Backpack, Coins, FlaskConical, Map as MapIcon, Pause, Play, Store, Swords, X, Sparkles, Trophy, Users, Volume2, VolumeX, Repeat, Repeat1, Hammer } from "lucide-react";
-import { sfx, isMuted, setMuted, onMuteChange, unlockAudio } from "@/game/sfx";
+import { Backpack, Coins, FlaskConical, Map as MapIcon, Pause, Play, Store, Swords, X, Sparkles, Trophy, Users, Volume2, VolumeX, Repeat, Repeat1, Hammer, Music, Box } from "lucide-react";
+import { sfx, isMuted, setMuted, onMuteChange, unlockAudio, isMusicOn, setMusic, setMusicMood } from "@/game/sfx";
 import type { LissPose } from "@/components/LissCharacter";
 import { useLissCtx, useUtaBrain } from "@/components/MascotAssistant";
 import { LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel";
@@ -93,7 +93,8 @@ function AdventureInner({ className }: { className: string }) {
   const [fx, setFx] = useState<Fx[]>([]);
   const [shake, setShake] = useState(false);
   const [muted, setMutedS] = useState(isMuted());
-  useEffect(() => onMuteChange(() => setMutedS(isMuted())), []);
+  const [music, setMusicS] = useState(isMusicOn());
+  useEffect(() => onMuteChange(() => { setMutedS(isMuted()); setMusicS(isMusicOn()); }), []);
   const [banner, setBanner] = useState<{ text: string; sub?: string; boss?: boolean } | null>(null);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
@@ -202,6 +203,7 @@ function AdventureInner({ className }: { className: string }) {
     };
   }, [store, pose]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => setMusicMood(scIdx), [scIdx]);
   const lastSc = useRef(scIdx);
   useEffect(() => {
     if (lastSc.current !== scIdx) {
@@ -351,6 +353,8 @@ function AdventureInner({ className }: { className: string }) {
                 if (isCrit) effect("slash", mxC - 6, 40, 300);
               }
               hit(m, dmg, mxC, 18, isCrit ? "adv-f-crit" : buffed ? "adv-f-poison" : "adv-f-dmg", multi ? `🌧️ ${fmt(dmg)}` : isCrit ? `${fmt(dmg)}!` : undefined, h);
+              const melee = h !== "kael" && h !== "nyra" && h !== "grigri";
+              if (melee) sfx("swing");
               sfx(isCrit ? "crit" : h === "kael" ? "arrow" : h === "nyra" || h === "grigri" ? "magic" : "hit");
             }
 
@@ -721,14 +725,20 @@ function AdventureInner({ className }: { className: string }) {
             <MapIcon className="h-3.5 w-3.5" />
           </button>
           <button
-            className={`adv-btn ${s.mode !== "advance" ? "is-on" : ""}`}
+            className={`adv-btn hidden sm:grid ${s.mode !== "advance" ? "is-on" : ""}`}
             onClick={() => store.setMode(s.mode === "advance" ? "stage" : s.mode === "stage" ? "map" : "advance")}
             title={s.mode === "advance" ? "Avançando fases (clique para repetir a fase)" : s.mode === "stage" ? "Repetindo esta fase (clique para repetir o mapa)" : "Repetindo o mapa (clique para avançar)"}
           >
             {s.mode === "stage" ? <Repeat1 className="h-3.5 w-3.5" /> : <Repeat className={`h-3.5 w-3.5 ${s.mode === "advance" ? "opacity-50" : ""}`} />}
           </button>
-          <button className="adv-btn" onClick={() => setPanel("upgrades")} title="Mapa de melhorias">
+          <button className="adv-btn hidden sm:grid" onClick={() => setPanel("upgrades")} title="Mapa de melhorias">
             <Hammer className="h-3.5 w-3.5" />
+          </button>
+          <button className="adv-btn hidden sm:grid" onClick={() => setPanel("cube")} title="Cubo de Fusão: junte 3 itens em 1 melhor">
+            <Box className="h-3.5 w-3.5" />
+          </button>
+          <button className={`adv-btn hidden sm:grid ${music && !muted ? "is-on" : ""}`} onClick={() => { unlockAudio(); setMusic(!music); }} title={music ? "Desligar música" : "Ligar música de fundo"}>
+            <Music className="h-3.5 w-3.5" />
           </button>
           <button className="adv-btn" onClick={() => { setMuted(!muted); if (muted) setTimeout(() => sfx("click"), 50); }} title={muted ? "Ligar som" : "Silenciar"}>
             {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}

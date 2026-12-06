@@ -2,22 +2,23 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Coins, FlaskConical, Hammer, Lock, RefreshCw, Shield, Sparkles, Swords, Heart, Zap, Crosshair, Wand2, Trash2, MapPin, Check,
-  Flame, Timer, Skull, Crown, Star, RotateCcw, Shirt, X, ChevronLeft, ChevronRight, Unlock, Gift,
+  Flame, Timer, Skull, Crown, Star, RotateCcw, Shirt, X, ChevronLeft, ChevronRight, Unlock, Gift, Box, LockOpen,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  BAG_SIZE, CHESTS, COSMETICS, DAILY, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
+  BAG_SIZE, CHESTS, COSMETICS, DAILY, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, cubeCost, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
   chestOdds, chestPrice, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
 import { SLOT_ICON } from "@/game/sprites";
-import { ChestArt, ItemIcon } from "@/game/ItemArt";
+import { ChestArt, CubeArt, ItemIcon } from "@/game/ItemArt";
+import { sfx } from "@/game/sfx";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 
-export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily" | "upgrades";
+export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily" | "upgrades" | "cube";
 
-type Reveal = { title: string; color: string; name: string; sub: string; it?: Item; cos?: Cosmetic; kind?: string };
+type Reveal = { title: string; color: string; name: string; sub: string; it?: Item; cos?: Cosmetic; kind?: string; cube?: boolean };
 
 export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab: AdvTab | null; onTab: (t: AdvTab | null) => void }) {
   const s = store.s;
@@ -43,8 +44,9 @@ export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab
         </DialogHeader>
 
         <Tabs value={tab ?? "gear"} onValueChange={(v) => onTab(v as AdvTab)}>
-          <TabsList className="grid w-full grid-cols-4 sm:grid-cols-7">
+          <TabsList className="adv-tabs-scroll flex w-full justify-start overflow-x-auto">
             <TabsTrigger value="gear">Heróis</TabsTrigger>
+            <TabsTrigger value="cube">Cubo</TabsTrigger>
             <TabsTrigger value="upgrades">Melhorias</TabsTrigger>
             <TabsTrigger value="daily">Missões</TabsTrigger>
             <TabsTrigger value="profile">Perfil</TabsTrigger>
@@ -56,6 +58,7 @@ export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab
           <TabsContent value="profile"><ProfileTab store={store} /></TabsContent>
           <TabsContent value="daily"><DailyTab store={store} /></TabsContent>
           <TabsContent value="upgrades"><UpgradesTab store={store} /></TabsContent>
+          <TabsContent value="cube"><CubeTab store={store} onReveal={setReveal} /></TabsContent>
           <TabsContent value="bag"><BagTab store={store} onReveal={setReveal} /></TabsContent>
           <TabsContent value="shop"><ShopTab store={store} onReveal={setReveal} /></TabsContent>
           <TabsContent value="map"><MapTab store={store} onDone={() => onTab(null)} /></TabsContent>
@@ -70,13 +73,17 @@ export function LissAdventurePanel({ store, tab, onTab }: { store: AdvStore; tab
 function ChestReveal({ r, onClose }: { r: Reveal; onClose: () => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setOpen(true), 1100);
+    sfx(r.cube ? "cube" : "chestShake");
+    const t = setTimeout(() => {
+      setOpen(true);
+      sfx(r.it && r.it.r >= 4 ? "legend" : "chest");
+    }, r.cube ? 1500 : 1100);
     return () => clearTimeout(t);
   }, []);
   return (
     <div className="adv-reveal" onClick={() => open && onClose()} style={{ ["--rc" as string]: r.color }}>
       {!open ? (
-        <div className="adv-reveal-box"><ChestArt kind={r.kind ?? "c"} size={90} /></div>
+        <div className="adv-reveal-box">{r.cube ? <CubeArt size={110} color={r.color} spinning /> : <ChestArt kind={r.kind ?? "c"} size={90} />}</div>
       ) : (
         <div className="adv-reveal-item">
           <div className="adv-reveal-rays" />
@@ -107,6 +114,7 @@ export function ItemTile({ it, onClick, active, empty }: { it?: Item | null; onC
       {it.slot === "weapon" && it.cls ? <span className="adv-tile-cls"><HeroFace id={it.cls} size={16} /></span> : null}
       <ItemIcon it={it} size={32} />
       {it.plus > 0 && <span className="adv-tile-plus">+{it.plus}</span>}
+      {it.lock && <span className="adv-tile-lock">🔒</span>}
       <span className="adv-tile-lvl">{it.lvl}</span>
       <span className="adv-tile-grade">{ROMAN_GRADE[gradeOf(it.lvl)]}</span>
     </button>
@@ -480,6 +488,86 @@ function DailyTab({ store }: { store: AdvStore }) {
   );
 }
 
+function CubeTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) => void }) {
+  const s = store.s;
+  const [sel, setSel] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const picked = sel.map((id) => s.inv.find((x) => x.id === id)).filter(Boolean) as Item[];
+  const r = picked[0]?.r;
+  const list = useMemo(
+    () => [...s.inv].filter((x) => !x.lock && (r === undefined || x.r === r) && x.r < RARITIES.length - 1).sort((a, b) => a.r - b.r || a.slot.localeCompare(b.slot) || b.lvl - a.lvl),
+    [s.inv, r, store.ver], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const cost = r !== undefined ? cubeCost(r, s.best) : 0;
+  const sameSlot = picked.length === 3 && picked.every((x) => x.slot === picked[0].slot);
+  const toggle = (id: string) => {
+    sfx("click");
+    setSel((l) => (l.includes(id) ? l.filter((x) => x !== id) : l.length >= 3 ? l : [...l, id]));
+  };
+  const go = () => {
+    setBusy(true);
+    const res = store.combine(sel);
+    if (!("item" in res)) {
+      setBusy(false);
+      return toast.error(res.err);
+    }
+    const it = res.item;
+    onReveal({ cube: true, title: res.lucky ? "Fusão PERFEITA! (+2 raridades)" : "Cubo de Fusão", color: RARITIES[it.r].color, name: it.name, sub: `${RARITIES[it.r].name} · Grau ${ROMAN_GRADE[gradeOf(it.lvl)]} · nível ${it.lvl}`, it });
+    setSel([]);
+    setTimeout(() => setBusy(false), 1600);
+  };
+  return (
+    <div className="space-y-3 pt-2">
+      <div className="adv-cube">
+        <div className="adv-cube-slots">
+          {[0, 1, 2].map((i) => (
+            <button key={i} className={`adv-cube-slot ${picked[i] ? "has" : ""}`} style={{ ["--rc" as string]: picked[i] ? RARITIES[picked[i].r].color : "transparent" }} onClick={() => picked[i] && toggle(picked[i].id)}>
+              {picked[i] ? <ItemIcon it={picked[i]} size={40} /> : <span className="text-xl opacity-30">+</span>}
+            </button>
+          ))}
+        </div>
+        <div className={`adv-cube-center ${picked.length === 3 ? "ready" : ""}`}>
+          <CubeArt size={96} color={r !== undefined ? RARITIES[Math.min(r + 1, RARITIES.length - 1)].color : "#a855f7"} spinning={picked.length === 3} />
+        </div>
+        <div className="adv-cube-info">
+          {r === undefined ? (
+            <p>Escolha <b>3 itens da mesma raridade</b> para fundir em <b>1 item da raridade seguinte</b>.</p>
+          ) : (
+            <>
+              <p>
+                <span style={{ color: RARITIES[r].color }}>{RARITIES[r].name}</span> ×3 → <b style={{ color: RARITIES[r + 1].color }}>{RARITIES[r + 1].name}</b>
+              </p>
+              <small className="block text-muted-foreground">
+                {sameSlot ? `Mesma peça (${SLOTS.find((x) => x.id === picked[0].slot)?.label}): o resultado será dessa peça.` : "Peças diferentes: o resultado é uma peça aleatória."} Nível do resultado = o maior dos 3. 8% de chance de fusão perfeita (+2 raridades).
+              </small>
+            </>
+          )}
+          <button className={`${btnP} mt-2`} disabled={picked.length !== 3 || s.gold < cost || busy} onClick={go}>
+            <Box className="h-3.5 w-3.5" /> Fundir {picked.length === 3 && <>· <Coins className="h-3 w-3" /> {fmt(cost)}</>}
+          </button>
+          <button
+            className={`${btnS} mt-2`}
+            onClick={() => {
+              const n = store.autoCombine(1);
+              toast[n ? "success" : "error"](n ? `${n} fusões feitas com itens Comuns e Incomuns fracos` : "Sem trios de itens fracos (ou moedas) para fundir");
+              if (n) sfx("cube");
+            }}
+          >
+            Fundir fracos automaticamente
+          </button>
+        </div>
+      </div>
+      <p className="text-[11px] text-muted-foreground">Itens com 🔒 não aparecem aqui. {r !== undefined && "Mostrando só itens da mesma raridade."}</p>
+      <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-10">
+        {list.map((x) => (
+          <ItemTile key={x.id} it={x} active={sel.includes(x.id)} onClick={() => toggle(x.id)} />
+        ))}
+        {!list.length && <p className="col-span-full text-xs text-muted-foreground">Nenhum item disponível.</p>}
+      </div>
+    </div>
+  );
+}
+
 function UpgradesTab({ store }: { store: AdvStore }) {
   const s = store.s;
   const total = upTotal(s);
@@ -665,8 +753,11 @@ function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =>
                   Equipar em {HEROES[h].name}
                 </button>
               ))}
-              <button className={btnS} onClick={() => { const g = store.sell(it.id); setSel(null); toast(`Vendido por ${fmt(g)} de ouro`); }}>
+              <button className={btnS} disabled={it.lock} onClick={() => { const g = store.sell(it.id); setSel(null); toast(`Vendido por ${fmt(g)} de ouro`); }}>
                 Vender · {fmt(sellPrice(it))}
+              </button>
+              <button className={btnS} onClick={() => store.toggleLock(it.id)} title="Protegido não é vendido nem usado no cubo">
+                {it.lock ? <><LockOpen className="h-3.5 w-3.5" /> Destravar</> : <><Lock className="h-3.5 w-3.5" /> Proteger</>}
               </button>
             </ItemCard>
           ) : (

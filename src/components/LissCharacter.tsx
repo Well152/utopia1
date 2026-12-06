@@ -84,9 +84,9 @@ export function LissCharacter({ pose, talking, blush, weapon, wr = 0, look }: { 
         <g className="l-arm l-arm-r">
           <path d="M66 76 Q75 86 72 96" stroke="#2c2731" strokeWidth="8" strokeLinecap="round" fill="none" />
           <path d="M66 76 Q75 86 72 96" stroke="#120f14" strokeWidth="8.8" strokeLinecap="round" fill="none" opacity=".25" />
-          {weapon && <Sword color={weapon} r={wr} />}
-          <circle cx="72" cy="98" r="3.8" fill="#ffe3d6" stroke="#d9a593" strokeWidth=".6" />
-          <path d="M69.5 97 h5" stroke="#d9a593" strokeWidth=".6" />
+          {weapon && <Sword color={weapon} r={wr} pose={pose} />}
+          <circle cx="72" cy="98" r="4.1" fill="#ffe3d6" stroke="#d9a593" strokeWidth=".6" />
+          <path d="M69 96.6 h6 M69 98.6 h6 M69.5 100.6 h5" stroke="#d9a593" strokeWidth=".55" />
           <GearGlove r={look?.gear?.gloves} cx={72} cy={98} />
         </g>
 
@@ -158,10 +158,18 @@ export function LissCharacter({ pose, talking, blush, weapon, wr = 0, look }: { 
 }
 
 /* ---------- arma da Liss (empunhada: o punho fica dentro da mão) ---------- */
-function Sword({ color, r }: { color: string; r: number }) {
+/** ângulo da arma em cada ação: em guarda (parado), no ombro (andando), erguida (atacando) */
+export function weaponAngle(pose: LissPose, heavy = false) {
+  if (pose === "walk" || pose === "run") return heavy ? -42 : -28;
+  if (pose === "attack" || pose === "attack2" || pose === "cast" || pose === "point" || pose === "shoot" || pose === "shoot2") return heavy ? 30 : 38;
+  if (pose === "happy" || pose === "dance" || pose === "wave" || pose === "stretch") return -8;
+  return heavy ? 152 : 122; // parado / dano / caído: arma baixa, em guarda
+}
+
+function Sword({ color, r, pose }: { color: string; r: number; pose: LissPose }) {
   const len = 28 + r * 2.5;
   return (
-    <g className={`l-weapon wr${r}`} transform="translate(72 98) rotate(38)" style={{ ["--wc" as string]: color }}>
+    <g className={`l-weapon wr${r}`} transform={`translate(72 98) rotate(${weaponAngle(pose)})`} style={{ ["--wc" as string]: color }}>
       <rect x="-1.5" y="-2" width="3" height="9" rx="1" fill="#4a2a1a" />
       <circle cx="0" cy="7.5" r="1.8" fill={r >= 3 ? color : "#e8c26b"} />
       <path d={`M-7 -3 Q0 -6 7 -3 L6 -1.2 Q0 -3.5 -6 -1.2 Z`} fill="#e8c26b" stroke="#8a6a2a" strokeWidth=".5" />

@@ -1,4 +1,4 @@
-import { LissCharacter, HeadAcc, BackAcc, type LissPose, type Look } from "@/components/LissCharacter";
+import { LissCharacter, HeadAcc, BackAcc, weaponAngle, type LissPose, type Look } from "@/components/LissCharacter";
 import { RARITIES, cosById, type HeroId, type Save } from "./adventure";
 import { GearArmor, GearAmulet, GearBoot, GearGlove, GearHelm } from "./ItemArt";
 
@@ -30,7 +30,7 @@ export function HeroSprite({ id, pose, weapon, wr = 0, look, talking = false }: 
   return (
     <svg viewBox="0 0 100 150" className={`liss hero-${id} pose-${pose}`} aria-hidden>
       <ellipse className="l-shadow" cx="50" cy="146" rx="20" ry="3.5" fill="#000" opacity=".35" />
-      <Body w={weapon ?? "#a3acb9"} r={wr} look={look ?? {}} />
+      <Body w={weapon ?? "#a3acb9"} r={wr} look={look ?? {}} pose={pose} />
       <g className="l-fx l-hearts">
         <path d="M14 30 c-2.5 -3.5 -8 -1 -5 3.5 l5 5 l5 -5 c3 -4.5 -2.5 -7 -5 -3.5z" fill="#ffd34d" />
         <path d="M88 22 c-2 -3 -6 -1 -4 2.8 l4 4 l4 -4 c2 -3.8 -2 -5.8 -4 -2.8z" fill="#fff3a0" />
@@ -329,7 +329,7 @@ function Grigri({ w, r, look }: { w: string; r: number; look: Look }) {
 }
 
 /* ---------------- Tome — guerreiro de armadura negra (espadão roxo) ---------------- */
-function Tome({ w, r, look }: { w: string; r: number; look: Look }) {
+function Tome({ w, r, look, pose }: { w: string; r: number; look: Look; pose: LissPose }) {
   const plate = look.o1 ?? "#1c1a22", glow = look.o2 ?? "#a855f7";
   return (
     <g className="l-all">
@@ -382,7 +382,7 @@ function Tome({ w, r, look }: { w: string; r: number; look: Look }) {
       </g>
       <g className="l-arm l-arm-r">
         <path d="M67 76 Q76 86 73 96" stroke="#24222c" strokeWidth="10" strokeLinecap="round" fill="none" />
-        <g className={`l-weapon wr${r}`} style={{ ["--wc" as string]: w }} transform="translate(73 99) rotate(35)">
+        <g className={`l-weapon wr${r}`} style={{ ["--wc" as string]: w }} transform={`translate(73 99) rotate(${weaponAngle(pose, true)})`}>
           <rect x="-2" y="-2" width="4" height="12" rx="1" fill="#2a1a14" />
           <path d="M-9 -3 L9 -3 L7 -6 L-7 -6 Z" fill="#3a3640" stroke="#000" strokeWidth=".6" />
           <path d="M-4.5 -6 L-5 -40 L0 -48 L5 -40 L4.5 -6 Z" fill="#1c1a22" stroke="#000" strokeWidth=".8" />
