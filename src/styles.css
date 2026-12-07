@@ -2485,3 +2485,8 @@ button.mhud-cur:active { transform: scale(.95); }
 .mfeed.is-idle { animation: none; }
 .xp-feedwrap .mfeed.is-idle { opacity: .7; }
 .mfeed.is-idle .mfeed-track { mask-image: none; }
+
+/* Liss de volta no Painel de Bosses: palco próprio acima da faixa de drops */
+.hero-card > .painel-liss { height: 96px; margin-top: -.75rem; margin-bottom: -1rem; border-top: none; border-radius: 0; z-index: 5;
+  background: radial-gradient(60% 100% at 50% 100%, rgb(255 122 198 / .10), transparent 70%); }
+.hero-card > .painel-liss .liss-floor { bottom: 8px; }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { speak } from "@/game/voice";
-import { BellRing, ChevronDown, Lightbulb, Sparkles, Swords, Trophy, X } from "lucide-react";
+import { BellRing, ChevronDown, Heart, Laugh, Lightbulb, Music, Sparkles, Swords, Trophy, X } from "lucide-react";
 import type { Boss } from "@/data/bosses";
 import { formatMinutes24, nowMinutesInRegion } from "@/hooks/use-region";
 import { useGuildData } from "@/hooks/use-guild-data";
@@ -20,6 +20,21 @@ const TIPS = [
   "Dica: no celular, o sininho no topo liga o alerta de spawn.",
   "Dica: na página Membros você vê quem está online agora.",
 ];
+
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+const PETS_LINES = [
+  "Ehehe~ isso faz cócegas! Obrigada!",
+  "Uwaa, carinho! Agora eu caço boss com o dobro de energia!",
+  "Hmph… não é como se eu gostasse disso… tá, eu gosto sim!",
+  "Você é o melhor caçador da guilda, sabia?",
+];
+const JOKES = [
+  "Por que o boss nunca chega atrasado? Porque ele tem horário marcado no painel! Hehe!",
+  "Sabe o que o baú disse pro aventureiro? Me abre que eu te conto um segredo!",
+  "Eu tentei fazer dieta, mas toda vez que vejo uma poção de vida eu tomo duas!",
+  "Por que a Tora não joga esconde-esconde? Porque ela sempre fica de escudo levantado!",
+];
+const DANCE_LINES = ["Música, maestro!", "Dança da vitória! Lá lá lá~", "Olha esse passinho!"];
 
 function greeting() {
   const h = new Date().getHours();
@@ -339,6 +354,9 @@ function LissStageInner({ ctx, className, compact }: { ctx: BrainProps; classNam
     { icon: Trophy, label: "Quem mais caçou?", run: () => say(brain.answers.top()) },
     { icon: BellRing, label: "Alertas", run: () => say(brain.answers.alert()) },
     { icon: Lightbulb, label: "Dica", run: () => say(brain.answers.tip()) },
+    { icon: Heart, label: "Carinho", run: () => { setBlush(true); setTimeout(() => setBlush(false), 2200); say({ text: pick(PETS_LINES) }, "happy"); } },
+    { icon: Laugh, label: "Piada", run: () => say({ text: pick(JOKES) }, "happy") },
+    { icon: Music, label: "Dançar", run: () => { setLine({ text: pick(DANCE_LINES) }); act("dance", 3600); } },
   ];
 
   const clicks = useRef(0);

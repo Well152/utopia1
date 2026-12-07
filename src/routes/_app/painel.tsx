@@ -13,7 +13,7 @@ import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import { useI18n } from "@/lib/i18n";
 import { ThemedIcon } from "@/components/ThemedIcon";
 import { ProIcon, IconTile } from "@/components/ProIcon";
-import { lissSay as utaSay, lissCheer } from "@/components/MascotAssistant";
+import { lissSay as utaSay, lissCheer, LissStage } from "@/components/MascotAssistant";
 import { FeedTicker, LissAdventure } from "@/components/LissAdventure";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 
@@ -381,6 +381,7 @@ function PainelPage() {
             </p>
           )}
         </div>
+        <LissStage className="painel-liss lg:col-span-2" />
         <div className="guild-news lg:col-span-2">
           <span className="guild-news-label">
             <span className="relative flex h-1.5 w-1.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#fbbf24]/70 motion-reduce:animate-none" /><span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#fbbf24]" /></span>
