@@ -245,8 +245,9 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   });
   useEffect(() => { try { localStorage.setItem("xp-gm", JSON.stringify(gm)); } catch { /* */ } }, [gm]);
   const gmOn = isDev && gm.on;
-  const gmRef = useRef({ on: gmOn, god: isDev && gm.god });
-  gmRef.current = { on: gmOn, god: isDev && gm.god };
+  // GM ligado = imortal sempre
+  const gmRef = useRef({ on: gmOn, god: gmOn || (isDev && gm.god) });
+  gmRef.current = { on: gmOn, god: gmOn || (isDev && gm.god) };
   const st = useMemo(() => {
     const b = heroStats(s, hero);
     if (!gmOn) return b;
@@ -350,7 +351,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   };
   const damageMe = (d: number) => {
     const m = me.current;
-    if (gmRef.current.god) { m.hurtAt = performance.now(); return 0; }
+    if (gmRef.current.god) { m.hurtAt = performance.now(); m.hp = stRef.current.hp; if (Math.random() < 0.2) float(m.x + rnd(-10, 10), m.y - 95, "IMORTAL", "#22d3ee"); return 0; }
     if (m.shield > 0) {
       const a = Math.min(m.shield, d);
       m.shield -= a; d -= a;
@@ -913,6 +914,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
         else if (now - m.hurtAt > 4000) m.hp = Math.min(stt.hp, m.hp + stt.hp * 0.03 * dt);
         if (e.regen) m.hp = Math.min(stt.hp, m.hp + stt.hp * e.regen * dt);
         if (store.s.autoPot && !safe && m.hp < stt.hp * 0.3) actRef.current.potion(m.hp < stt.hp * 0.15 && store.s.explore.bigPots > 0 ? "big" : "pot");
+        if (gmRef.current.god) m.hp = stt.hp;
         if (m.hp <= 0) {
           const pd2 = petDefRef.current;
           if (pd2?.special === "revive" && now - petRef.current.revived > 300000) {
@@ -1650,9 +1652,9 @@ function DevModal({ store, hero, gm, setGm, onClose }: {
                 {[5, 10, 20, 50, 100].map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
             </label>
-            <label className="xdev-lbl"><input type="checkbox" checked={gm.god} onChange={(e) => setGm({ ...gm, god: e.target.checked })} /> Invencível (não toma dano)</label>
+            <span className="xdev-lbl text-[#22d3ee]">♾️ Imortal sempre que o GM estiver ligado</span>
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">Ataque, vida e defesa multiplicados, anda 50% mais rápido e aparece com a tag <b className="xp-gm-tag">GM</b> para todos. O dano no Chefe Mundial continua limitado pelo servidor (0,25% da vida por golpe), então dá para tankar sem matar ele sozinho.</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Imortal (não toma dano nem morre), ataque, vida e defesa multiplicados, anda 50% mais rápido e aparece com a tag <b className="xp-gm-tag">GM</b> para todos. O dano no Chefe Mundial continua limitado pelo servidor (0,25% da vida por golpe), então dá para tankar sem matar ele sozinho.</p>
         </div>
 
         <div className="xdev-box mt-3">
