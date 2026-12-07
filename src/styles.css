@@ -2614,3 +2614,5 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 .hero-rubi .rubi-blade-glow { animation: rubi-glow 1.2s ease-in-out infinite; }
 @keyframes rubi-glow { 50% { opacity: .55; } }
 .hero-rubi .rubi-led { animation: rubi-glow 1.6s ease-in-out infinite; }
+.sup-status { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-top: .6rem; font-size: .8rem; color: rgb(255 255 255 / .6); }
+.sup-status .ok { color: #86efac; font-weight: 700; }

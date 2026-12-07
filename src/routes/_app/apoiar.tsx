@@ -97,10 +97,13 @@ function ApoiarPage() {
 }
 
 function OwnerPanel({ onSaved }: { onSaved: (i: { min_cents: number; livepix_user: string }) => void }) {
-  const [cfg, setCfg] = useState<{ hook_key: string; min_cents: number; livepix_user: string } | null>(null);
+  const [, setCfg] = useState<{ hook_key: string; min_cents: number; livepix_user: string } | null>(null);
   const [min, setMin] = useState("10");
   const [lp, setLp] = useState("");
-  const [showKey, setShowKey] = useState(false);
+  const [cid, setCid] = useState("");
+  const [csec, setCsec] = useState("");
+  const [check, setCheck] = useState<{ usuario_livepix: boolean; credenciais: boolean; livepix_aceitou: boolean } | null>(null);
+  const runCheck = () => { void supabase.rpc("support_check" as never).then(({ data }) => setCheck(data as never)); };
   const [profiles, setProfiles] = useState<{ id: string; nome: string | null }[]>([]);
   const [q, setQ] = useState("");
   const [grants, setGrants] = useState<{ user_id: string; source: string; amount: number | null; created_at: string; note: string | null }[]>([]);
@@ -114,6 +117,7 @@ function OwnerPanel({ onSaved }: { onSaved: (i: { min_cents: number; livepix_use
   };
   useEffect(() => {
     load();
+    runCheck();
     void supabase.from("profiles").select("id,nome").then(({ data }) => setProfiles((data ?? []) as never));
   }, []);
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.nome ?? id.slice(0, 8);
@@ -134,36 +138,38 @@ function OwnerPanel({ onSaved }: { onSaved: (i: { min_cents: number; livepix_use
           toast.success("Salvo!");
           onSaved({ min_cents: Math.max(100, cents), livepix_user: lp });
           load();
+          runCheck();
         }}>Salvar</button>
       </div>
 
-      <details className="sup-setup">
-        <summary>Configurar o recebimento automático (uma vez só)</summary>
+      <div className="sup-setup">
+        <b>Recebimento automático pelo LivePix</b>
         <ol className="sup-steps">
-          <li>No LivePix, abra <a className="text-primary underline" href="https://dashboard.livepix.gg/settings/api" target="_blank" rel="noreferrer">Configurações → API</a> e crie um aplicativo com as permissões <b>messages:read</b> e <b>webhooks</b>. Anote o <b>Client ID</b> e o <b>Client Secret</b>.</li>
-          <li>No Cloudflare: <b>Workers &amp; Pages → utopia → Settings → Variables and Secrets</b>, adicione 3 <b>Secrets</b>:
-            <ul className="sup-secrets">
-              <li><code>LIVEPIX_CLIENT_ID</code> = o Client ID</li>
-              <li><code>LIVEPIX_CLIENT_SECRET</code> = o Client Secret</li>
-              <li><code>SUPPORT_HOOK_KEY</code> = <button className="sup-link" onClick={() => setShowKey((v) => !v)}>{showKey ? "esconder" : "mostrar a chave"}</button>
-                {showKey && cfg && (
-                  <span className="sup-key"><code>{cfg.hook_key}</code><button onClick={() => { void navigator.clipboard.writeText(cfg.hook_key); toast.success("Chave copiada"); }}><Copy className="h-3 w-3" /></button></span>
-                )}
-              </li>
-            </ul>
-            Depois clique em <b>Deploy</b> no Cloudflare para valer.
+          <li>No LivePix, em <a className="text-primary underline" href="https://dashboard.livepix.gg/settings/api" target="_blank" rel="noreferrer">Configurações → API</a>, no seu aplicativo, coloque em <b>URL de notificações</b>:
+            <span className="sup-key"><code>{hookUrl}</code><button onClick={() => { void navigator.clipboard.writeText(hookUrl); toast.success("Endereço copiado"); }}><Copy className="h-3 w-3" /></button></span>
           </li>
-          <li>
-            Registre o aviso de doações no LivePix:
-            <button className="sup-btn" disabled={!cfg} onClick={async () => {
-              const r = await fetch(`/api/public/livepix?setup=1&key=${encodeURIComponent(cfg?.hook_key ?? "")}`).then((x) => x.json()).catch(() => null) as { ok?: boolean; error?: string; info?: string } | null;
-              if (r?.ok) toast.success(r.info ?? "Webhook registrado no LivePix!");
-              else toast.error(r?.error ?? "Não deu certo. Confira os 3 Secrets no Cloudflare.");
-            }}>Registrar webhook</button>
-            <small className="block text-muted-foreground">Endereço: <code>{hookUrl}</code></small>
+          <li>Cole aqui o <b>ID do cliente</b> e o <b>Segredo do cliente</b> do aplicativo (o segredo fica guardado só no banco e ninguém consegue ver depois):
+            <div className="sup-row mt-1">
+              <label>ID do cliente<input value={cid} onChange={(e) => setCid(e.target.value)} placeholder="xxxxxxxx-xxxx-…" autoComplete="off" /></label>
+              <label>Segredo do cliente<input type="password" value={csec} onChange={(e) => setCsec(e.target.value)} placeholder={check?.credenciais ? "•••••• (já salvo)" : "cole aqui"} autoComplete="new-password" /></label>
+              <button className="sup-btn" onClick={async () => {
+                const { error } = await supabase.rpc("support_set_creds" as never, { p_client_id: cid, p_client_secret: csec } as never);
+                if (error) return toast.error("Não salvou: " + error.message);
+                setCsec("");
+                toast.success("Credenciais salvas! Conferindo com o LivePix…");
+                runCheck();
+              }}>Salvar credenciais</button>
+            </div>
           </li>
         </ol>
-      </details>
+        <div className="sup-status">
+          <span className={check?.usuario_livepix ? "ok" : ""}>{check?.usuario_livepix ? "✅" : "⬜"} Usuário do LivePix</span>
+          <span className={check?.credenciais ? "ok" : ""}>{check?.credenciais ? "✅" : "⬜"} Credenciais salvas</span>
+          <span className={check?.livepix_aceitou ? "ok" : ""}>{check?.livepix_aceitou ? "✅" : check?.credenciais ? "❌" : "⬜"} LivePix aceitou as credenciais</span>
+          <button className="sup-link" onClick={runCheck}>conferir de novo</button>
+        </div>
+        {check?.credenciais && !check.livepix_aceitou && <p className="sup-warn">O LivePix recusou: confira se o ID e o segredo são do mesmo aplicativo e se ele tem a permissão <b>messages:read</b>.</p>}
+      </div>
 
       <div className="mt-4">
         <h4 className="sup-h4"><Gift className="h-4 w-4" /> Enviar a Samy de presente</h4>
