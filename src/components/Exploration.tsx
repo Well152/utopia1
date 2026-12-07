@@ -18,6 +18,7 @@ import { CowArt } from "@/components/LissAdventure";
 import { AbyssEmperor, ExploreDeco, ExploreGround, MERCHANT, MerchantArt } from "@/game/exploreArt";
 import { PetSprite } from "@/game/pets";
 import { MountList, MountSprite } from "@/game/mounts";
+import { ItemTile, LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel";
 import { useRoles } from "@/hooks/use-roles";
 import { FriendRowView, InspectModal, MarketModal, loadProfiles, profileName, useFriends } from "@/components/GameSocial";
 
@@ -256,6 +257,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   const mountRef = useRef(mount);
   mountRef.current = mount;
   const [dev, setDev] = useState(false);
+  const [charTab, setCharTab] = useState<AdvTab | null>(null);
   const [mountPick, setMountPick] = useState(false);
   const stRef = useRef(st);
   stRef.current = st;
@@ -1040,7 +1042,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     if (dist({ x: wx, y: wy }, { x: MERCHANT.x, y: MERCHANT.y - 40 }) < 50) { setShop(true); return; }
     const pl = [...others.current.values()].find((o) => dist({ x: o.rx, y: o.ry - 40 }, { x: wx, y: wy }) < 40);
     if (pl) { setInspect(pl.id); return; }
-    if (dist({ x: m.x, y: m.y - 40 }, { x: wx, y: wy }) < 34) { setInspect(uid); return; }
+    if (dist({ x: m.x, y: m.y - 40 }, { x: wx, y: wy }) < 34) { setCharTab("gear"); return; }
     const mo = mons.current.find((x) => !x.dead && dist(x, { x: wx, y: wy - 20 }) < 40);
     if (mo) { m.target = mo.id; m.tx = null; return; }
     if (bossRef.current?.alive && dist({ x: wx, y: wy }, { x: EXPLORE_BOSS_AREA.x, y: EXPLORE_BOSS_AREA.y - 60 }) < 120) { m.target = "boss"; m.tx = null; return; }
@@ -1172,7 +1174,9 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
 
           {/* menu do topo (estilo MIR4) */}
           <div className="xp-topmenu" onPointerDown={(ev) => ev.stopPropagation()}>
-            <button onClick={() => setInspect(uid)} title="Ver meu personagem"><UserRound className="h-4 w-4" /><span>Herói</span></button>
+            <button onClick={() => setCharTab("gear")} title="Arrumar o personagem: equipamentos, mochila, pets, montarias"><UserRound className="h-4 w-4" /><span>Herói</span></button>
+            <button onClick={() => setCharTab("bag")} title="Mochila"><span className="text-base leading-none">🎒</span><span>Mochila</span></button>
+            <button onClick={() => setCharTab("pets")} title="Trocar pet e montaria"><span className="text-base leading-none">🐾</span><span>Pets</span></button>
             <button className={mount ? "is-on" : ""} onClick={() => setMountPick(true)} title="Montarias"><span className="text-base leading-none">🐎</span><span>Montar</span></button>
             {isDev && <button className={gmOn ? "is-on is-dev" : "is-dev"} onClick={() => setDev(true)} title="Ferramentas do desenvolvedor (dono/GM)"><Code2 className="h-4 w-4" /><span>Dev</span></button>}
             <button className={s.explore.boxes.some((b2) => b2 > 0) ? "is-on" : ""} onClick={() => setBoxes(true)} title="Caixas do Líder"><span className="text-base leading-none">📦</span><span>Caixas {s.explore.boxes.reduce((a, b2) => a + b2, 0) || ""}</span></button>
@@ -1385,6 +1389,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       {shop && <ShopModal store={store} onClose={() => setShop(false)} />}
       {boxes && <BoxModal store={store} onClose={() => setBoxes(false)} />}
       {mountPick && <MountModal store={store} onClose={() => setMountPick(false)} />}
+      {charTab && <CharModal store={store} tab={charTab} onTab={setCharTab} />}
       {dev && isDev && <DevModal store={store} hero={hero} gm={gm} setGm={setGm} onClose={() => setDev(false)} />}
       {market && <MarketModal store={store} me={uid} sellTo={market.sellTo} onClose={() => setMarket(null)} />}
       {inspect && (() => {
@@ -1669,16 +1674,86 @@ function DevModal({ store, hero, gm, setGm, onClose }: {
           {last && <div className="mt-2 flex items-center gap-2 text-[12px]"><ItemIcon it={last} size={30} /><span style={{ color: RARITIES[last.r].color }}>{last.name} +{last.plus}</span></div>}
         </div>
 
+        <DevCatalog store={store} defHero={hero} />
+
         <div className="xdev-box mt-3">
           <p className="xp-eyebrow">Recursos</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button className="xp-btn xp-btn-dark" onClick={() => { store.gmGold(1_000_000); toast.success("+1M de ouro"); }}>+1M ouro</button>
             <button className="xp-btn xp-btn-dark" onClick={() => { store.gmPotions(100); toast.success("+100 poções"); }}>+100 poções</button>
             <button className="xp-btn xp-btn-dark" onClick={() => { store.gmAllMounts(); toast.success("Todas as montarias liberadas"); }}>Todas as montarias</button>
+            <button className="xp-btn xp-btn-dark" onClick={() => { store.gmAllPets(); toast.success("Todos os pets com estrelas máximas"); }}>Todos os pets</button>
+            <button className="xp-btn xp-btn-dark" onClick={() => { store.gmUnlockHeroes(); toast.success("Todos os heróis liberados"); }}>Liberar todos os heróis</button>
             <button className="xp-btn xp-btn-dark" onClick={() => { s.explore.boxes = s.explore.boxes.map((b) => b + 5); store.emit(); toast.success("+5 Caixas do Líder de cada spot"); }}>+5 Caixas do Líder</button>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** janela para arrumar o personagem (o mesmo menu da Aventura: heróis, mochila, pets, cubo…) */
+function CharModal({ store, tab, onTab }: { store: ReturnType<typeof useAdvStore>; tab: AdvTab; onTab: (t: AdvTab | null) => void }) {
+  return (
+    <div className="xp-reward" onClick={() => onTab(null)}>
+      <div className="xc-card" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-2 flex items-center justify-between">
+          <p className="xp-eyebrow">Arrumar personagem · equipamentos, mochila, pets e montarias</p>
+          <button className="xp-link" onClick={() => onTab(null)}>Fechar</button>
+        </div>
+        <LissAdventurePanel store={store} tab={tab} onTab={(t) => onTab(t ?? null)} inline />
+      </div>
+    </div>
+  );
+}
+
+/** catálogo do desenvolvedor: todos os tipos de item em todas as raridades, clique para equipar */
+function DevCatalog({ store, defHero }: { store: ReturnType<typeof useAdvStore>; defHero: HeroId }) {
+  const s = store.s;
+  const [h, setH] = useState<HeroId>(defHero);
+  const [lvl, setLvl] = useState(Math.max(10, s.best + 20));
+  const [plus, setPlus] = useState(15);
+  const [toBag, setToBag] = useState(false);
+  const [trade, setTrade] = useState(false);
+  const [seed, setSeed] = useState(0);
+  const grid = useMemo(() => SLOTS.map((sl) => RARITIES.map((_, r) => store.gmItem({ slot: sl.id, r, lvl, cls: sl.id === "weapon" ? h : undefined, plus, trade, ex: r > NORMAL_MAX_R }))), [h, lvl, plus, trade, seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const owned = HERO_IDS.filter((x) => s.heroes[x].owned);
+  const pick = (it: Item) => {
+    const copy: Item = { ...it, id: Math.random().toString(36).slice(2, 10) };
+    if (toBag) { if (store.gmAdd(copy)) toast.success(`Na mochila: ${copy.name}`); else toast.error("Mochila cheia"); }
+    else if (store.gmEquip(h, copy)) { sfx("item"); toast.success(`${HEROES[h].name} equipou ${copy.name}`); }
+  };
+  return (
+    <div className="xdev-box mt-3">
+      <p className="xp-eyebrow">Catálogo: todos os itens em todas as raridades</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <select className="xm-sel" value={h} onChange={(e) => setH(e.target.value as HeroId)}>{owned.map((x) => <option key={x} value={x}>{HEROES[x].name}</option>)}</select>
+        <label className="xdev-lbl">Nível <input className="xdev-num" type="number" min={1} max={999} value={lvl} onChange={(e) => setLvl(Math.max(1, Number(e.target.value) || 1))} /></label>
+        <label className="xdev-lbl">+ <input className="xdev-num" type="number" min={0} max={MAX_PLUS} value={plus} onChange={(e) => setPlus(Math.max(0, Math.min(MAX_PLUS, Number(e.target.value) || 0)))} /></label>
+        <label className="xdev-lbl"><input type="checkbox" checked={trade} onChange={(e) => setTrade(e.target.checked)} /> ⚖️</label>
+        <div className="adv-seg">
+          <button className={!toBag ? "on" : ""} onClick={() => setToBag(false)}>Clique = equipar</button>
+          <button className={toBag ? "on" : ""} onClick={() => setToBag(true)}>Clique = mochila</button>
+        </div>
+        <button className="xp-link" onClick={() => setSeed((x) => x + 1)}>🎲 outros modelos</button>
+      </div>
+      <div className="xdev-cat mt-2">
+        <div className="xdev-cat-row xdev-cat-head">
+          <span />
+          {RARITIES.map((r, i) => <b key={i} style={{ color: r.color }} title={r.name}>{r.name.slice(0, 4)}</b>)}
+        </div>
+        {grid.map((row, i) => (
+          <div key={SLOTS[i].id} className="xdev-cat-row">
+            <span className="text-[11px] font-bold">{SLOTS[i].label}</span>
+            {row.map((it) => (
+              <span key={it.r} title={`${it.name} — ${RARITIES[it.r].name}`}>
+                <ItemTile it={it} onClick={() => pick(it)} active={s.heroes[h].eq[it.slot]?.r === it.r && s.heroes[h].eq[it.slot]?.name === it.name} />
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <p className="mt-1 text-[10.5px] text-muted-foreground">Equipado em {HEROES[h].name}: Poder {fmt(heroStats(s, h).power)}. Para arrumar a mochila, pets e montarias use os botões Herói / Mochila / Pets do mapa.</p>
     </div>
   );
 }

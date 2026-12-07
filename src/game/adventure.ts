@@ -1816,6 +1816,8 @@ export class AdvStore {
     return true;
   }
   gmGold(n: number) { this.s.gold += n; this.emit(); }
+  gmUnlockHeroes() { for (const h of HERO_IDS) this.s.heroes[h].owned = true; this.emit(); }
+  gmAllPets() { for (const p of PETS) this.s.pets.owned[p.id] = PET_MAX_STARS; this.emit(); }
   gmPotions(n: number) { this.s.potions += n; this.s.explore.bigPots += n; this.s.explore.elixirs += Math.ceil(n / 5); this.emit(); }
   gmAllMounts() { for (const m of MOUNTS) if (!this.s.mounts.owned.includes(m.id)) this.s.mounts.owned.push(m.id); this.emit(); }
   addBossDmg(d: number) {
