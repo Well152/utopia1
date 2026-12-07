@@ -1788,7 +1788,6 @@ function DevCatalog({ store, defHero }: { store: ReturnType<typeof useAdvStore>;
           </div>
         ))}
       </div>
-      </div>
       <DevPreview store={store} h={h} />
       </div>
       <p className="mt-1 text-[10.5px] text-muted-foreground">Para arrumar a mochila use os botões Herói / Mochila / Pets do mapa.</p>
