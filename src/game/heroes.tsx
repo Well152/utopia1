@@ -41,7 +41,7 @@ export function HeroSprite(props: { id: HeroId; pose: LissPose; weapon?: string 
 
 function HeroSpriteInner({ id, pose, weapon, wr = 0, look, talking = false }: { id: HeroId; pose: LissPose; weapon?: string | null; wr?: number; look?: Look; talking?: boolean }) {
   if (id === "liss") return <LissCharacter pose={pose} talking={talking} weapon={weapon} wr={wr} look={look} />;
-  const Body = { kael: Kael, nyra: Nyra, tora: Tora, grigri: Grigri, tome: Tome, sweet: Sweet }[id];
+  const Body = { kael: Kael, nyra: Nyra, tora: Tora, grigri: Grigri, tome: Tome, sweet: Sweet, rubi: Rubi }[id as Exclude<HeroId, "liss">];
   return (
     <svg viewBox="0 0 100 150" className={`liss hero-${id} pose-${pose}`} aria-hidden>
       <ellipse className="l-shadow" cx="50" cy="146" rx="20" ry="3.5" fill="#000" opacity=".35" />
@@ -336,6 +336,110 @@ function Grigri({ w, r, look }: { w: string; r: number; look: Look }) {
         <ellipse cx="36" cy="56" rx="3" ry="1.6" fill="#ff8fbd" opacity=".35" />
         <ellipse cx="64" cy="56" rx="3" ry="1.6" fill="#ff8fbd" opacity=".35" />
         <path d="M46.5 58.5 Q50 61 53.5 58.5 Q50 59.6 46.5 58.5 Z" fill="#9a2a4a" stroke="#7a1a3a" strokeWidth=".8" />
+        {!look.head && <GearHelm r={look.gear?.helm} y={27} />}
+        <HeadAcc look={look} y={4} />
+      </g>
+    </g>
+  );
+}
+
+/* ---------------- Rubi — pistoleira (personagem original: maria-chiquinha preta com pontas rubras, jaqueta curta, cachecol e duas pistolas) ---------------- */
+function Pistol({ x, y, w, flip = false }: { x: number; y: number; w: string; flip?: boolean }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${flip ? -1 : 1} 1)`}>
+      <path d="M0 -3 h15 q2 0 2 2 v2.6 h-17z" fill="#1c1c24" stroke="#000" strokeWidth=".6" />
+      <path d="M2 -2.2 h12" stroke={w} strokeWidth="1.1" />
+      <path d="M1 1.6 l-1.5 6.5 h4 l1.8 -6.5z" fill="#3a1d14" stroke="#000" strokeWidth=".5" />
+      <path d="M5 1.6 q1 3 3 1.8" stroke="#000" strokeWidth=".6" fill="none" />
+      <circle className="l-muzzle" cx="18.5" cy="-.5" r="3" fill="#fff3a0" />
+    </g>
+  );
+}
+function Rubi({ w, r, look }: { w: string; r: number; look: Look }) {
+  const jacket = look.o1 ?? "#16121c", accent = look.o2 ?? "#f43f5e";
+  return (
+    <g className="l-all">
+      <BackAcc look={look} />
+      {/* maria-chiquinha (atrás) */}
+      <g className="l-hair-back">
+        <path d="M30 34 Q14 44 18 70 Q20 80 14 88 Q26 86 28 72 Q30 56 34 44 Z" fill="#17141b" stroke="#000" strokeWidth=".7" />
+        <path d="M18 70 Q20 80 14 88 Q22 87 25 80 Q22 76 18 70 Z" fill={accent} />
+        <path d="M70 34 Q86 44 82 70 Q80 80 86 88 Q74 86 72 72 Q70 56 66 44 Z" fill="#17141b" stroke="#000" strokeWidth=".7" />
+        <path d="M82 70 Q80 80 86 88 Q78 87 75 80 Q78 76 82 70 Z" fill={accent} />
+      </g>
+      <g className="l-leg l-leg-l">
+        <path d="M39 104 L48 104 L47 130 L38 130 Z" fill="#f1d3c2" />
+        <path d="M38 116 L47 116 L47 130 L38 130 Z" fill="#1b1820" />
+        <path d="M38 116 h9" stroke={accent} strokeWidth="1.2" />
+        {shoe(37)}
+        <GearBoot r={look.gear?.boots} x={33} />
+      </g>
+      <g className="l-leg l-leg-r">
+        <path d="M52 104 L61 104 L62 130 L53 130 Z" fill="#f1d3c2" />
+        <path d="M53 116 L62 116 L62 130 L53 130 Z" fill="#1b1820" />
+        <path d="M53 116 h9" stroke={accent} strokeWidth="1.2" />
+        {shoe(51)}
+        <GearBoot r={look.gear?.boots} x={47} />
+      </g>
+      <g className="l-torso">
+        {/* shorts e cinto com coldres */}
+        <path d="M36 96 L64 96 L65 108 L53 108 L50 103 L47 108 L35 108 Z" fill="#221c26" stroke="#000" strokeWidth=".9" />
+        <rect x="35" y="95" width="30" height="3.4" rx="1" fill="#3a2418" />
+        <rect x="47.5" y="95.2" width="5" height="3" rx=".6" fill="none" stroke="#e9c46a" strokeWidth=".9" />
+        <path d="M33 98 l-3 9 h6 l1 -8z M67 98 l3 9 h-6 l-1 -8z" fill="#3a2418" stroke="#000" strokeWidth=".5" />
+        {/* blusa branca */}
+        <path d="M37 74 Q50 70 63 74 L62 96 Q50 98 38 96 Z" fill="#f4f1f6" stroke="#b8b0c0" strokeWidth=".9" />
+        {/* jaqueta curta aberta */}
+        <path d="M33 74 Q38 71 44 71 L43 90 Q38 91 34 89 Z" fill={jacket} stroke="#000" strokeWidth="1" />
+        <path d="M67 74 Q62 71 56 71 L57 90 Q62 91 66 89 Z" fill={jacket} stroke="#000" strokeWidth="1" />
+        <path d="M34 89 Q38 91 43 90 M66 89 Q62 91 57 90" stroke={accent} strokeWidth="1.4" fill="none" />
+        <path d="M44 71 L43 90 M56 71 L57 90" stroke={accent} strokeWidth=".9" />
+        {/* cachecol */}
+        <path d="M38 70 Q50 76 62 70 Q61 74 50 77 Q39 74 38 70 Z" fill={accent} stroke="#7f1d1d" strokeWidth=".7" />
+        <path className="l-scarf" d="M58 73 Q66 78 70 86 L64 84 Q62 78 56 75 Z" fill={accent} stroke="#7f1d1d" strokeWidth=".6" />
+        <GearArmor r={look.gear?.armor} />
+        <GearAmulet r={look.gear?.amulet} />
+      </g>
+      {/* braço esquerdo: segunda pistola */}
+      <g className="l-arm l-arm-l">
+        <path d="M35 76 Q26 85 28 95" stroke={jacket} strokeWidth="8.5" strokeLinecap="round" fill="none" />
+        <path d="M25 91 h6" stroke={accent} strokeWidth="1.8" strokeLinecap="round" />
+        <g className={`l-weapon l-weapon-2 wr${r}`} style={{ ["--wc" as string]: w }}>
+          <Pistol x={22} y={98} w={w} flip />
+        </g>
+        <circle cx="28" cy="98" r="3.8" fill="#f1d3c2" stroke="#c99a80" strokeWidth=".6" />
+        <GearGlove r={look.gear?.gloves} cx={28} cy={98} />
+      </g>
+      <g className="l-arm l-arm-r">
+        <path d="M65 76 Q74 85 72 95" stroke={jacket} strokeWidth="8.5" strokeLinecap="round" fill="none" />
+        <path d="M69 91 h6" stroke={accent} strokeWidth="1.8" strokeLinecap="round" />
+        <g className={`l-weapon wr${r}`} style={{ ["--wc" as string]: w }}>
+          <Pistol x={74} y={98} w={w} />
+          {r >= 3 && <circle className="l-spark" cx="84" cy="96" r="2" fill={w} />}
+        </g>
+        <circle cx="72" cy="98" r="3.8" fill="#f1d3c2" stroke="#c99a80" strokeWidth=".6" />
+        <GearGlove r={look.gear?.gloves} cx={72} cy={98} />
+      </g>
+      <g className="l-head">
+        <ellipse cx="50" cy="45" rx="20" ry="21" fill="#f6dccd" />
+        {/* franja reta com mecha rubra */}
+        <path d="M29 42 Q27 18 50 16 Q73 18 71 42 Q68 32 62 30 L60 38 L56 31 L52 38 L48 31 L44 38 L40 31 L36 36 Q32 36 29 42 Z" fill="#17141b" stroke="#000" strokeWidth=".7" />
+        <path d="M56 31 L52 38 L54 31 Z M60 38 L62 30 Q64 31 63 34 Z" fill={accent} />
+        <path d="M36 20 Q50 14 64 20" stroke="#3a3440" strokeWidth="1.2" fill="none" />
+        {/* presilha de estrela */}
+        <path d="M66 24 l1.4 3 l3.2 .3 l-2.4 2.1 l.8 3.1 l-3 -1.7 l-3 1.7 l.8 -3.1 l-2.4 -2.1 l3.2 -.3z" fill="#ffd34d" stroke="#8a6408" strokeWidth=".6" />
+        {/* olhos vermelhos determinados */}
+        <path d="M36.5 43.5 Q41.5 41 46 43.5" stroke="#1a1014" strokeWidth="1.4" fill="none" />
+        <path d="M54 43.5 Q58.5 41 63.5 43.5" stroke="#1a1014" strokeWidth="1.4" fill="none" />
+        <ellipse cx="42" cy="49" rx="3" ry="3.6" fill="#be123c" />
+        <ellipse cx="58" cy="49" rx="3" ry="3.6" fill="#be123c" />
+        <ellipse cx="42" cy="50" rx="1.4" ry="1.8" fill="#4c0519" />
+        <ellipse cx="58" cy="50" rx="1.4" ry="1.8" fill="#4c0519" />
+        <circle cx="43" cy="47.6" r="1.1" fill="#fff" /><circle cx="59" cy="47.6" r="1.1" fill="#fff" />
+        <ellipse cx="36" cy="56" rx="3" ry="1.5" fill="#ff8fa8" opacity=".35" />
+        <ellipse cx="64" cy="56" rx="3" ry="1.5" fill="#ff8fa8" opacity=".35" />
+        {/* sorriso confiante */}
+        <path d="M46 58 Q51 61.5 55 57.5" stroke="#8a2236" strokeWidth="1.3" fill="none" strokeLinecap="round" />
         {!look.head && <GearHelm r={look.gear?.helm} y={27} />}
         <HeadAcc look={look} y={4} />
       </g>

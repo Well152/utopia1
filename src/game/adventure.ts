@@ -10,7 +10,7 @@ import { pushFeedRow, type FeedRow } from "@/game/feed";
 /* ------------------------------------------------------------------ */
 /* Heróis                                                              */
 /* ------------------------------------------------------------------ */
-export type HeroId = "liss" | "kael" | "nyra" | "tora" | "grigri" | "tome" | "sweet";
+export type HeroId = "liss" | "kael" | "nyra" | "tora" | "grigri" | "tome" | "sweet" | "rubi";
 
 export type HeroDef = {
   id: HeroId;
@@ -21,6 +21,8 @@ export type HeroDef = {
   order: number; // quem fica na frente (menor = frente)
   base: { atk: number; atkL: number; hp: number; hpL: number; defL: number; crit: number; aspd: number };
   ranged: boolean;
+  /** heroína especial: não libera com ouro (apoio ao site, Sala Secreta do GM ou presente do dono) */
+  special?: boolean;
   unlock: number; // (antigo) fase sugerida
   req: { power: number; gold: number }; // para liberar: poder do grupo + moedas
   price: number; // em "unidades" de ouro
@@ -65,6 +67,11 @@ export const HEROES: Record<HeroId, HeroDef> = {
     id: "grigri", name: "Grigri", cls: "Feiticeira", role: "Magia sombria · maldição", color: "#c084fc", order: 3.5,
     base: { atk: 8.5, atkL: 3.1, hp: 34, hpL: 6.5, defL: 0.3, crit: 7, aspd: 0.75 }, ranged: true, unlock: 41, price: 0, req: { power: 10000, gold: 250000 },
     skills: [{ name: "Chamas do Vazio", cd: 13, icon: "🔮", desc: "Chamas roxas causam 3,5× o ataque e amaldiçoam: o inimigo recebe +25% de dano por 6s." }],
+  },
+  rubi: {
+    id: "rubi", name: "Rubi", cls: "Pistoleira", role: "Dano à distância · rajada", color: "#f43f5e", order: 2.8, special: true,
+    base: { atk: 7.2, atkL: 2.8, hp: 44, hpL: 8.5, defL: 0.45, crit: 14, aspd: 1.45 }, ranged: true, unlock: 99, price: 0, req: { power: 0, gold: 0 },
+    skills: [{ name: "Chuva de Balas", cd: 11, icon: "🔫", desc: "Gira e dispara as duas pistolas: 6 tiros de 1,1× o ataque cada, e o último sempre é crítico." }],
   },
 };
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
@@ -132,6 +139,7 @@ const WEAPON_NAMES: Record<HeroId, string[]> = {
   sweet: ["Sininho", "Coleira", "Novelo", "Pingente de Patinha"],
   tome: ["Espadão", "Lâmina Serrilhada", "Montante", "Foice"],
   grigri: ["Orbe Sombrio", "Chama do Vazio", "Cetro", "Tomo Proibido"],
+  rubi: ["Pistolas Gêmeas", "Revólveres Rubros", "Blasters", "Pistolas Estelares"],
 };
 const BASE_NAMES: Record<Exclude<Slot, "weapon">, string[]> = {
   helm: ["Elmo", "Capuz", "Tiara", "Coroa", "Máscara"],
@@ -187,6 +195,7 @@ export function makeItem(lvl: number, opts: { slot?: Slot; cls?: HeroId; classes
       if (cls === "sweet") { it.spd = 3 + r * 2; it.crit = 2 + r; }
       if (cls === "tome") it.hp = 2 * p;
       if (cls === "grigri") it.crit = 1 + r;
+      if (cls === "rubi") { it.atk *= 1.05; it.crit = 2 + r * 1.5; it.spd = 2 + r; }
       if (cls === "tora") { it.def = 0.8 * p; it.hp = 4 * p; }
       if (cls === "kael") it.crit = 2 + r * 1.5;
       if (cls === "liss") it.hp = 2 * p;
@@ -563,6 +572,7 @@ export type HeroSave = { owned: boolean; eq: Partial<Record<Slot, Item>>; hp: nu
 export type Daily = { day: string; kills: number; bosses: number; chests: number; items: number; time: number; claimed: string[] };
 export type Save = {
   v: 3;
+  grantsDone?: number[]; // concessões do servidor já aplicadas (apoio, Sala Secreta, presente)
   autoSell: number; // -1 desligado; 0 vende Comum; 1 vende até Incomum (só os piores que o equipado)
   daily: Daily;
   lvl: number;
@@ -617,14 +627,16 @@ function fresh(): Save {
       sweet: { owned: false, eq: {}, hp: 9999 },
       tome: { owned: false, eq: {}, hp: 9999 },
       grigri: { owned: false, eq: {}, hp: 9999 },
+      rubi: { owned: false, eq: {}, hp: 9999 },
     },
     party: ["liss"],
-    tree: { liss: {}, kael: {}, nyra: {}, tora: {}, sweet: {}, tome: {}, grigri: {} },
-    cos: { owned: [], eq: { liss: {}, kael: {}, nyra: {}, tora: {}, sweet: {}, tome: {}, grigri: {} } },
+    tree: { liss: {}, kael: {}, nyra: {}, tora: {}, sweet: {}, tome: {}, grigri: {}, rubi: {} },
+    cos: { owned: [], eq: { liss: {}, kael: {}, nyra: {}, tora: {}, sweet: {}, tome: {}, grigri: {}, rubi: {} } },
+    grantsDone: [],
     bagExtra: 0, protect: 2, useProtect: true,
     rec: {
-      dmg: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0 },
-      best: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0 },
+      dmg: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0, rubi: 0 },
+      best: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0, rubi: 0 },
       wipes: 0, mapBosses: 0, time: 0, elites: 0,
     },
     inv: [], potions: 3, autoPot: true, auto: true, mode: "advance", up: {}, autoEq: false, ach: [],
@@ -679,6 +691,7 @@ function migrate(raw: Record<string, unknown>): Save {
     s.cos = { owned: s.cos?.owned ?? [], eq: { ...f.cos.eq, ...(s.cos?.eq ?? {}) } };
     s.rec = { ...f.rec, ...(s.rec ?? {}), dmg: { ...f.rec.dmg, ...(s.rec?.dmg ?? {}) }, best: { ...f.rec.best, ...(s.rec?.best ?? {}) } };
     if (!s.party?.length) s.party = ["liss"];
+    if (!Array.isArray(s.grantsDone)) s.grantsDone = [];
     return s;
   }
   const old = raw as Record<string, unknown> & { eq?: Partial<Record<Slot, Item>> };
@@ -966,6 +979,13 @@ export const TREE: Record<HeroId, TreeNode[]> = {
     { id: "long", name: "Maldição Longa", icon: "⏳", tier: 2, max: 3, desc: "Maldição dura +1,5s por nível", mod: { buffTime: 1.5 } },
     { id: "pact", name: "Pacto do Vazio", icon: "🕳️", tier: 3, max: 1, desc: "A maldição faz o inimigo receber +50% de dano (em vez de 25%)", mod: {}, flag: "pact" },
   ],
+  rubi: [
+    { id: "aim", name: "Mira Certeira", icon: "🎯", tier: 1, max: 5, desc: "+5% de crítico por nível", mod: { crit: 5 } },
+    { id: "trigger", name: "Gatilho Leve", icon: "⚡", tier: 1, max: 5, desc: "+6% de velocidade de ataque por nível", mod: { aspdPct: 6 } },
+    { id: "hollow", name: "Bala Rubra", icon: "💥", tier: 2, max: 3, desc: "Chuva de Balas +30% de dano por nível", mod: { skillPct: 30 } },
+    { id: "reload", name: "Recarga Rápida", icon: "🔁", tier: 2, max: 3, desc: "-1s na recarga da Chuva de Balas por nível", mod: { cdr: 1 } },
+    { id: "storm", name: "Tempestade de Chumbo", icon: "🌪️", tier: 3, max: 1, desc: "A Chuva de Balas dispara 10 tiros em vez de 6", mod: {}, flag: "storm" },
+  ],
 };
 
 export function treeMods(s: Save, h: HeroId) {
@@ -1011,7 +1031,7 @@ export const COSMETICS: Cosmetic[] = [
 export const cosById = (id?: string) => COSMETICS.find((c) => c.id === id);
 
 /* ---------- skins exclusivas de cada herói (visual completo) ---------- */
-export type HeroSkin = { id: string; hero: HeroId; name: string; r: number; price: number; o1: string; o2: string; head?: string; hc1?: string; hc2?: string; back?: string; bc1?: string; bc2?: string; aura?: string };
+export type HeroSkin = { id: string; hero: HeroId; name: string; r: number; price: number; exclusive?: boolean; o1: string; o2: string; head?: string; hc1?: string; hc2?: string; back?: string; bc1?: string; bc2?: string; aura?: string };
 const SK = (hero: HeroId, id: string, name: string, r: number, price: number, o1: string, o2: string, head?: string, hc: [string, string] = ["#ffcf3d", "#ffffff"], back?: string, bc: [string, string] = ["#c4302a", "#7a1a10"], aura?: string): HeroSkin =>
   ({ id: `sk-${hero}-${id}`, hero, name, r, price, o1, o2, head, hc1: hc[0], hc2: hc[1], back, bc1: bc[0], bc2: bc[1], aura });
 export const HERO_SKINS: HeroSkin[] = [
@@ -1036,6 +1056,10 @@ export const HERO_SKINS: HeroSkin[] = [
   SK("grigri", "vazio", "Rainha do Vazio", 5, 500, "#1a0a2a", "#b04aff", "h-coroa", ["#c084fc", "#1a0a2a"], "b-morcego", ["#1a0a2a", "#b04aff"], "#a855f7"),
   SK("grigri", "escarlate", "Bruxa Escarlate", 3, 180, "#450a0a", "#f43f5e", "h-chifre", ["#fecdd3", "#9f1239"], "b-capa", ["#9f1239", "#450a0a"]),
   SK("grigri", "oraculo", "Oráculo Celestial", 6, 900, "#f0f9ff", "#38bdf8", "h-aureola", ["#e0f2fe", "#ffffff"], "b-anjo", ["#ffffff", "#7dd3fc"], "#7dd3fc"),
+  SK("rubi", "noite", "Pistoleira da Noite", 4, 300, "#0f172a", "#f43f5e", "h-faixa", ["#f43f5e", "#0f172a"], "b-capa", ["#1e293b", "#0f172a"], "#f43f5e"),
+  SK("rubi", "gelo", "Atiradora de Gelo", 3, 180, "#e0f2fe", "#38bdf8", "h-tiara", ["#bae6fd", "#ffffff"], "b-capa", ["#7dd3fc", "#0c4a6e"]),
+  SK("rubi", "estrela", "Estrela Cadente", 6, 900, "#fff7ed", "#fb7185", "h-aureola", ["#fff3a0", "#ffffff"], "b-anjo", ["#ffffff", "#fecdd3"], "#fb7185"),
+  { ...SK("rubi", "apoiadora", "Rubi Apoiadora 💖", 7, 0, "#1a0610", "#ff2d6f", "h-coroa", ["#ffd34d", "#ff2d6f"], "b-anjo", ["#ffe4ef", "#ff2d6f"], "#ff2d6f"), exclusive: true },
 ];
 export const skinById = (id?: string) => HERO_SKINS.find((k) => k.id === id);
 export const skinPrice = (k: HeroSkin) => k.price * 60;
@@ -1105,10 +1129,21 @@ export class AdvStore {
       this.cloudOk = true;
       this.emit(false);
       this.pushCloud(true);
+      this.watchGrants();
     } catch {
       /* sem conexão: segue só no navegador e tenta de novo depois */
       setTimeout(() => this.pullCloud(), 30000);
     }
+  }
+  private grantT: ReturnType<typeof setInterval> | null = null;
+  /** confere as concessões (apoio, Sala Secreta, presente) agora e a cada minuto */
+  watchGrants() {
+    const run = () =>
+      void this.syncGrants()
+        .then((f) => { if (f.length && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("hero-granted", { detail: f })); })
+        .catch(() => undefined);
+    run();
+    if (!this.grantT) this.grantT = setInterval(run, 60000);
   }
   /** assume o jogo nesta aba (quando ele estava aberto em outro lugar) */
   async takeOver() {
@@ -1212,7 +1247,7 @@ export class AdvStore {
   buySkin(id: string) {
     const k = skinById(id);
     const s = this.s;
-    if (!k || s.cos.owned.includes(id)) return false;
+    if (!k || k.exclusive || s.cos.owned.includes(id)) return false;
     const p = skinPrice(k);
     if (s.gold < p) return false;
     s.gold -= p;
@@ -1276,6 +1311,7 @@ export class AdvStore {
   }
   /** pode liberar? (poder do grupo + moedas) */
   canRecruit(h: HeroId) {
+    if (HEROES[h].special) return false;
     const r = HEROES[h].req;
     return !this.s.heroes[h].owned && this.power >= r.power && this.s.gold >= r.gold;
   }
@@ -1545,6 +1581,7 @@ export class AdvStore {
     const s = this.s;
     const req = HEROES[h].req;
     if (s.heroes[h].owned) return "owned" as const;
+    if (HEROES[h].special) return "special" as const;
     if (this.power < req.power) return "power" as const;
     if (s.gold < req.gold) return "gold" as const;
     s.gold -= req.gold;
@@ -1553,6 +1590,44 @@ export class AdvStore {
     if (s.party.length < partySize(s.best)) s.party.push(h);
     this.emit();
     return "ok" as const;
+  }
+  /** libera uma heroína especial (apoio / Sala Secreta / presente) com a arma inicial */
+  grantHero(h: HeroId) {
+    const s = this.s;
+    if (s.heroes[h].owned) return false;
+    const kept = s.heroes[h].eq ?? {};
+    s.heroes[h] = { owned: true, eq: kept.weapon ? kept : { ...kept, weapon: starter(h, `${WEAPON_NAMES[h][0]} de Treino`) }, hp: 9999 };
+    if (s.party.length < partySize(s.best)) s.party.push(h);
+    this.emit();
+    return true;
+  }
+  /** busca no servidor o que foi concedido (apoio, Sala Secreta, presente) e aplica uma vez só */
+  async syncGrants() {
+    const { data } = await supabase.from("hero_grants" as never).select("id,hero,source,extras").order("id", { ascending: true });
+    const rows = (data ?? []) as unknown as { id: number; hero: HeroId; source: string; extras: Record<string, unknown> }[];
+    const done = new Set(this.s.grantsDone ?? []);
+    const fresh: typeof rows = [];
+    for (const g of rows) {
+      if (!HEROES[g.hero]) continue;
+      // a heroína fica liberada sempre que existe a concessão (mesmo se o save foi resetado)
+      if (!this.s.heroes[g.hero].owned) this.grantHero(g.hero);
+      if (done.has(g.id)) continue;
+      const x = g.extras ?? {};
+      if (typeof x.tickets === "number") this.s.pets.tickets += x.tickets;
+      if (typeof x.protect === "number") this.s.protect = (this.s.protect ?? 0) + x.protect;
+      if (typeof x.bag === "number") this.s.bagExtra = Math.min(BAG_MAX_EXTRA, (this.s.bagExtra ?? 0) + x.bag);
+      if (typeof x.skin === "string") {
+        const id = `sk-${g.hero}-${x.skin.replace(/^rubi-/, "")}`;
+        if (skinById(id) && !this.s.cos.owned.includes(id)) {
+          this.s.cos.owned.push(id);
+          this.s.cos.eq[g.hero] = { ...this.s.cos.eq[g.hero], skin: id };
+        }
+      }
+      this.s.grantsDone = [...(this.s.grantsDone ?? []), g.id].slice(-200);
+      fresh.push(g);
+    }
+    if (fresh.length) this.emit();
+    return fresh;
   }
   toggleParty(h: HeroId) {
     const s = this.s;

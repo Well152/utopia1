@@ -10,6 +10,7 @@ import { useSpawnAlerts } from "@/hooks/use-spawn-alerts";
 import { LissProvider, LissStage } from "@/components/MascotAssistant";
 import { SiteEffects } from "@/components/SiteEffects";
 import { VoicePicker } from "@/components/VoicePicker";
+import { GrantCelebration } from "@/components/GrantCelebration";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Avatar } from "@/components/Avatar";
@@ -148,6 +149,7 @@ function AppLayout() {
         { to: "/exploracao", label: "Exploração", short: "Explorar", icon: "compass" },
         { to: "/membros", label: "Membros", short: "Membros", icon: "users" },
         { to: "/estatisticas", label: "Estatísticas", short: "Stats", icon: "chart" },
+        { to: "/apoiar", label: "Apoiar o site", short: "Apoiar", icon: "heart" },
       ],
     },
     {
@@ -316,6 +318,7 @@ function AppLayout() {
 
       <SiteEffects petals={settings.show_petals} intensity={settings.effect_strength} animations={settings.animations_on} />
       <VoicePicker />
+      <GrantCelebration />
       {settings.show_chat && <ChatPanel />}
     </div>
     </LissProvider>

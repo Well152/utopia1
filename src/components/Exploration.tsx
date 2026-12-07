@@ -35,6 +35,7 @@ const XS = () => spotsFor(CUR_MAP);
 /** arena do chefe invocado pelo GM (meio do mapa) */
 const GM_AREA = { x: 1150, y: 820, r: 170 };
 const GM_BOSS_NAME = ["", "Avatar do Caos", "Avatar do Gelo Primordial", "Avatar do Fim dos Tempos"];
+const SECRET_BOSS_NAME = ["", "Guardião da Sala Secreta", "Guardião Congelado", "Guardião Infernal"];
 const INV_PERIOD = 360000, INV_LEN = 90000;
 /** invasão: a cada 6 min um spot (o mesmo para todos) fica com XP ×2 por 1min30 */
 const invasionNow = (t = Date.now()) => ({ spot: Math.floor(t / INV_PERIOD) % XS().length, active: t % INV_PERIOD < INV_LEN, left: INV_LEN - (t % INV_PERIOD), next: INV_PERIOD - (t % INV_PERIOD) });
@@ -55,7 +56,7 @@ function canHit(att: PvpMode, vic: PvpMode) {
   if (att === "massacre") return true;
   return vic !== "paz";
 }
-type Boss = { kill_no: number; lvl: number; hp: number; max_hp: number; alive: boolean; spawn_at: string; killed_at: string | null };
+type Boss = { id?: number; kill_no: number; lvl: number; hp: number; max_hp: number; alive: boolean; spawn_at: string; killed_at: string | null };
 type Team = { id: string; name: string; leader: string };
 type Member = { user_id: string; team_id: string };
 
@@ -64,7 +65,7 @@ const MON_COLORS: Record<MonsterKind, [string, string]> = {
   eye: ["#9b3ad9", "#ffd1ff"], golem: ["#6b6b7a", "#ffb34d"], skeleton: ["#e8e2d0", "#7a6f5a"], imp: ["#c43a2a", "#ffe0a0"],
   spider: ["#3a2a4a", "#ff5fae"], plant: ["#3f9e5a", "#ff8fc4"], snake: ["#7fbf4a", "#ffe27a"],
 };
-const RANGED: HeroId[] = ["kael", "nyra", "grigri"];
+const RANGED: HeroId[] = ["kael", "nyra", "grigri", "rubi"];
 const SPEED = 230;
 const BOSS_NAME = "Imperador do Abismo";
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -264,6 +265,12 @@ const KIT: Record<HeroId, XSkill[]> = {
     { name: "Drenar Vida", icon: "🩸", cd: 9, kind: "drain", mult: 2.6, heal: 0.18, fx: "drain", color: "#f43f5e", desc: "2,6× o ataque e rouba 18% da sua vida." },
     { name: "Pacto Sombrio", icon: "🌑", cd: 24, kind: "buff", buff: { atk: 0.55, dur: 10 }, selfCost: 0.1, fx: "buff", color: "#7c3aed", desc: "Gasta 10% da vida: +55% de ataque por 10s." },
   ],
+  rubi: [
+    { name: "Tiro Duplo", icon: "🔫", cd: 3, kind: "strike", mult: 2.8, fx: "beam", color: "#fb7185", desc: "Dispara as duas pistolas: 2,8× o ataque." },
+    { name: "Chuva de Balas", icon: "💥", cd: 10, kind: "aoe", mult: 3.4, radius: 210, fx: "rain", color: "#f43f5e", desc: "Gira atirando para todo lado: 3,4× em área." },
+    { name: "Adrenalina", icon: "⚡", cd: 20, kind: "buff", buff: { aspd: 0.8, crit: 20, dur: 8 }, fx: "buff", color: "#fda4af", desc: "Por 8s: +80% de velocidade de tiro e +20% de crítico." },
+    { name: "Tiro Rubro", icon: "❤️‍🔥", cd: 14, kind: "drain", mult: 4.2, heal: 0.15, fx: "beam", color: "#be123c", desc: "Bala carregada: 4,2× o ataque e recupera 15% da vida." },
+  ],
 };
 
 type Fx = { id: number; kind: string; x: number; y: number; x2?: number; y2?: number; r?: number; color: string; at: number; dur: number };
@@ -430,44 +437,86 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
     const out = store.exploreBossReward(key, r.rank, r.players, r.total ? Number(r.dmg) / Number(r.total) : 0, mapId, gm, gm ? GM_AREA : EXPLORE_BOSS_AREA);
     if (out) { sfx("victory"); setReward(out); }
   }, [store]);
-  // chefe do GM
+  // chefe do GM (id 10+mapa) e Sala Secreta (id 20+mapa): os dois usam a mesma arena no meio do mapa
   const gmBossRef = useRef<Boss | null>(null);
   const [gmBoss, setGmBoss] = useState<Boss | null>(null);
+  const gmIdRef = useRef(10 + mapId);
   const pendingGm = useRef(0);
   const gmAi = useRef({ claw: 2, anim: "idle" as "idle" | "atk" | "hit", until: 0 });
+  const isSecret = gmBoss ? (gmBoss.id ?? gmIdRef.current) > 20 : false;
+  const gmName = isSecret ? SECRET_BOSS_NAME[mapId] : GM_BOSS_NAME[mapId];
+  const rollSecret = useCallback(async (id: number, kill: number) => {
+    const { data, error } = await supabase.rpc("secret_box_roll" as never, { p_map: id, p_kill: kill } as never);
+    if (error) return;
+    if (data === true) {
+      sfx("legend");
+      toast.success("💖 CAIXA DA RUBI! Você tirou os 5%! Abrindo…", { duration: 8000 });
+      const f = await store.syncGrants();
+      if (f.length) window.dispatchEvent(new CustomEvent("hero-granted", { detail: f }));
+    } else toast("🔮 A Caixa da Rubi não veio desta vez (5% de chance por abate).");
+  }, [store]);
+  const onGmDead = useCallback((b: Boss) => {
+    const id = b.id ?? gmIdRef.current;
+    setTimeout(() => void claimIfAny(b.kill_no, id), 1500);
+    if (id > 20) setTimeout(() => void rollSecret(id, b.kill_no), 2200);
+  }, [claimIfAny, rollSecret]);
   useEffect(() => {
-    const load = async () => {
-      const { data } = await supabase.rpc("explore_boss_state" as never, { p_map: 10 + mapId } as never);
-      if (data) { gmBossRef.current = data as Boss; setGmBoss(data as Boss); }
+    const ids = [10 + mapId, 20 + mapId];
+    const pick = (list: Boss[]) => {
+      const alive = list.find((b) => b.alive && (b.id ?? 0) > 20) ?? list.find((b) => b.alive);
+      return alive ?? list.find((b) => b.id === gmIdRef.current) ?? list[0];
     };
-    void load().then(() => { const b = gmBossRef.current; if (b && !b.alive && b.kill_no > 0) void claimIfAny(b.kill_no, 10 + mapId); });
-    const t = setInterval(load, 15000);
+    const load = async (first = false) => {
+      const res = await Promise.all(ids.map((id) => supabase.rpc("explore_boss_state" as never, { p_map: id } as never)));
+      const list = res.map((r, i) => (r.data ? { ...(r.data as Boss), id: ids[i] } : null)).filter(Boolean) as Boss[];
+      if (!list.length) return;
+      const b = pick(list);
+      gmIdRef.current = b.id ?? 10 + mapId;
+      gmBossRef.current = b;
+      setGmBoss(b);
+      if (first) for (const x of list) if (!x.alive && x.kill_no > 0) { void claimIfAny(x.kill_no, x.id); if ((x.id ?? 0) > 20) void rollSecret(x.id!, x.kill_no); }
+    };
+    void load(true);
+    const t = setInterval(() => void load(), 15000);
     const ch = supabase
       .channel(`xg-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "explore_boss", filter: `id=eq.${10 + mapId}` }, (p) => {
-        const prev = gmBossRef.current;
-        const b = p.new as Boss;
-        gmBossRef.current = b;
-        setGmBoss(b);
-        if (!prev?.alive && b.alive) { sfx("roar"); toast(`✨ O GM invocou o ${GM_BOSS_NAME[mapId]}! Vá para o meio do mapa — muitos itens de grau alto e negociáveis!`, { duration: 10000 }); }
-        if (prev?.alive && !b.alive) { sfx("bossDie"); toast(`👑 ${GM_BOSS_NAME[mapId]} derrotado! Baús caíram no chão.`); setTimeout(() => void claimIfAny(b.kill_no, 10 + mapId), 1500); }
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "explore_boss", filter: `id=in.(${ids.join(",")})` }, (p) => {
+        const b = { ...(p.new as Boss), id: (p.new as { id: number }).id };
+        const cur = gmBossRef.current;
+        const secret = (b.id ?? 0) > 20;
+        const name = secret ? SECRET_BOSS_NAME[mapId] : GM_BOSS_NAME[mapId];
+        // a arena mostra o chefe vivo; a Sala Secreta tem prioridade
+        if (b.alive || !cur || cur.id === b.id || !cur.alive) {
+          const prev = cur?.id === b.id ? cur : null;
+          gmIdRef.current = b.id ?? gmIdRef.current;
+          gmBossRef.current = b;
+          setGmBoss(b);
+          if (!prev?.alive && b.alive) {
+            sfx("roar");
+            if (secret) toast(`🔮 O GM abriu a SALA SECRETA! Entre pelo portal no acampamento — o ${name} pode dar a Caixa da Rubi (5%)!`, { duration: 12000 });
+            else toast(`✨ O GM invocou o ${name}! Vá para o meio do mapa — muitos itens de grau alto e negociáveis!`, { duration: 10000 });
+          }
+          if (prev?.alive && !b.alive) { sfx("bossDie"); toast(`👑 ${name} derrotado! Baús caíram no chão.`); onGmDead(b); }
+        }
       })
       .subscribe();
     const t2 = setInterval(async () => {
       const d = Math.round(pendingGm.current);
       if (d <= 0) return;
       pendingGm.current = 0;
-      const { data } = await supabase.rpc("explore_boss_hit" as never, { p_dmg: d, p_map: 10 + mapId } as never);
+      const id = gmIdRef.current;
+      const { data } = await supabase.rpc("explore_boss_hit" as never, { p_dmg: d, p_map: id } as never);
       if (data) {
         const prev = gmBossRef.current;
-        const b = data as Boss;
+        const b = { ...(data as Boss), id };
+        if (prev && prev.id !== id) return;
         gmBossRef.current = b;
         setGmBoss(b);
-        if (prev?.alive && !b.alive) setTimeout(() => void claimIfAny(b.kill_no, 10 + mapId), 1500);
+        if (prev?.alive && !b.alive) onGmDead(b);
       }
     }, 650);
     return () => { clearInterval(t); clearInterval(t2); void supabase.removeChannel(ch); };
-  }, [mapId, claimIfAny]);
+  }, [mapId, claimIfAny, rollSecret, onGmDead]);
   const pendingLoot = useRef<string | null>(null);
 
   useEffect(() => {
@@ -1328,11 +1377,19 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
 
             {gmBoss?.alive && (
               <>
-                <div className="xp-gm-arena" style={{ left: GM_AREA.x - GM_AREA.r, top: GM_AREA.y - GM_AREA.r, width: GM_AREA.r * 2, height: GM_AREA.r * 2 }} />
+                {isSecret && <div className="xp-secret-room" style={{ left: GM_AREA.x - 330, top: GM_AREA.y - 300, width: 660, height: 520 }} />}
+                <div className={`xp-gm-arena ${isSecret ? "is-secret" : ""}`} style={{ left: GM_AREA.x - GM_AREA.r, top: GM_AREA.y - GM_AREA.r, width: GM_AREA.r * 2, height: GM_AREA.r * 2 }} />
                 <div className="xp-boss xp-boss-gmsummon" style={{ left: GM_AREA.x - 110, top: GM_AREA.y - 200, width: 220, height: 220 }}>
-                  <span className="xp-name xp-name-boss" style={{ color: "#fde047" }}>✨ {GM_BOSS_NAME[mapId]} · invocado pelo GM</span>
-                  <span className="xp-boss-skin xp-boss-gm"><AbyssEmperor state={gmAi.current.anim === "idle" ? "idle" : gmAi.current.anim} /></span>
+                  <span className="xp-name xp-name-boss" style={{ color: isSecret ? "#e879f9" : "#fde047" }}>{isSecret ? `🔮 ${gmName} · Sala Secreta` : `✨ ${gmName} · invocado pelo GM`}</span>
+                  <span className={`xp-boss-skin ${isSecret ? "xp-boss-secret" : "xp-boss-gm"}`}><AbyssEmperor state={gmAi.current.anim === "idle" ? "idle" : gmAi.current.anim} /></span>
                 </div>
+                {isSecret && (
+                  <button className="xp-portal" style={{ left: EXPLORE_CAMP.x + 120, top: EXPLORE_CAMP.y - 150 }} title="Portal da Sala Secreta — clique para entrar"
+                    onPointerDown={(ev) => ev.stopPropagation()}
+                    onClick={() => { const mm = me.current; mm.x = GM_AREA.x; mm.y = GM_AREA.y + 150; mm.tx = null; mm.target = null; sfx("magic"); toast("🔮 Você entrou na Sala Secreta!"); }}>
+                    <i /><span>🔮 Sala Secreta</span>
+                  </button>
+                )}
               </>
             )}
             {s.explore.loot.filter((x) => x.map === mapId).map((lc) => (
@@ -1410,7 +1467,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
           {gmBoss?.alive && dist(m, GM_AREA) < 650 && (
             <div className="xp-bossbar xp-bossbar-gm">
               <div className="flex items-center justify-between text-[11px] font-bold">
-                <span>✨ {GM_BOSS_NAME[mapId]} (GM)</span>
+                <span>{isSecret ? `🔮 ${gmName} · 5% Caixa da Rubi` : `✨ ${gmName} (GM)`}</span>
                 <span>{fmt(gmBoss.hp)} / {fmt(gmBoss.max_hp)}</span>
               </div>
               <span className="xp-bossbar-hp"><i style={{ width: `${(gmBoss.hp / gmBoss.max_hp) * 100}%`, background: "linear-gradient(90deg,#a16207,#fde047,#fff7cc)" }} /></span>
@@ -1963,6 +2020,17 @@ function DevModal({ store, hero, gm, setGm, onClose, mapId }: {
             const b = data as unknown as Boss | null;
             if (b?.alive) { toast.success(`${GM_BOSS_NAME[mapId]} invocado! (${fmt(b.max_hp)} de vida)`); onClose(); }
           }}>✨ Invocar {GM_BOSS_NAME[mapId]}</button>
+        </div>
+
+        <div className="xdev-box mt-3">
+          <p className="xp-eyebrow">Sala Secreta (só você e GMs podem abrir)</p>
+          <p className="mt-1 text-[12px]">Abre um <b>portal no acampamento</b> do mapa <b>{mapById(mapId).name}</b> que leva para a Sala Secreta. Lá dentro fica o <b>{SECRET_BOSS_NAME[mapId]}</b>: cada jogador que ajudar a derrotar tem <b>5% de chance</b> de ganhar a <b>Caixa da Rubi</b> (heroína especial), além dos baús.</p>
+          <button className="xp-btn xp-btn-gold mt-2" onClick={async () => {
+            const { data, error } = await supabase.rpc("gm_secret_open" as never, { p_map: mapId } as never);
+            if (error) return toast.error("Sem permissão para abrir a Sala Secreta");
+            const b = data as unknown as Boss | null;
+            if (b?.alive) { toast.success(`Sala Secreta aberta! ${SECRET_BOSS_NAME[mapId]} com ${fmt(b.max_hp)} de vida.`); onClose(); }
+          }}>🔮 Abrir Sala Secreta</button>
         </div>
 
         <div className="xdev-box mt-3">

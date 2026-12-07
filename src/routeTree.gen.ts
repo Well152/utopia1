@@ -18,6 +18,7 @@ import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
 import { Route as AppRankingRouteImport } from './routes/_app/ranking'
 import { Route as AppArenaRouteImport } from './routes/_app/arena'
 import { Route as AppAventuraRouteImport } from './routes/_app/aventura'
+import { Route as AppApoiarRouteImport } from './routes/_app/apoiar'
 import { Route as AppExploracaoRouteImport } from './routes/_app/exploracao'
 import { Route as AppMembrosRouteImport } from './routes/_app/membros'
 import { Route as AppEstatisticasRouteImport } from './routes/_app/estatisticas'
@@ -27,6 +28,7 @@ import { Route as AppNftRouteImport } from './routes/_app/nft'
 import { Route as AppInvocacaoRouteImport } from './routes/_app/invocacao'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
 import { Route as ApiPublicImgRouteImport } from './routes/api/public/img'
+import { Route as ApiPublicLivepixRouteImport } from './routes/api/public/livepix'
 
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
@@ -60,6 +62,11 @@ const AppPerfilRoute = AppPerfilRouteImport.update({
 const AppAventuraRoute = AppAventuraRouteImport.update({
   id: '/aventura',
   path: '/aventura',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApoiarRoute = AppApoiarRouteImport.update({
+  id: '/apoiar',
+  path: '/apoiar',
   getParentRoute: () => AppRoute,
 } as any)
 const AppExploracaoRoute = AppExploracaoRouteImport.update({
@@ -117,6 +124,11 @@ const ApiPublicImgRoute = ApiPublicImgRouteImport.update({
   path: '/api/public/img',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicLivepixRoute = ApiPublicLivepixRouteImport.update({
+  id: '/api/public/livepix',
+  path: '/api/public/livepix',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -132,10 +144,12 @@ export interface FileRoutesByFullPath {
   '/ranking': typeof AppRankingRoute
   '/arena': typeof AppArenaRoute
   '/aventura': typeof AppAventuraRoute
+  '/apoiar': typeof AppApoiarRoute
   '/exploracao': typeof AppExploracaoRoute
   '/membros': typeof AppMembrosRoute
   '/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
+  '/api/public/livepix': typeof ApiPublicLivepixRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -151,10 +165,12 @@ export interface FileRoutesByTo {
   '/ranking': typeof AppRankingRoute
   '/arena': typeof AppArenaRoute
   '/aventura': typeof AppAventuraRoute
+  '/apoiar': typeof AppApoiarRoute
   '/exploracao': typeof AppExploracaoRoute
   '/membros': typeof AppMembrosRoute
   '/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
+  '/api/public/livepix': typeof ApiPublicLivepixRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -172,10 +188,12 @@ export interface FileRoutesById {
   '/_app/ranking': typeof AppRankingRoute
   '/_app/arena': typeof AppArenaRoute
   '/_app/aventura': typeof AppAventuraRoute
+  '/_app/apoiar': typeof AppApoiarRoute
   '/_app/exploracao': typeof AppExploracaoRoute
   '/_app/membros': typeof AppMembrosRoute
   '/_app/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
+  '/api/public/livepix': typeof ApiPublicLivepixRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -193,10 +211,12 @@ export interface FileRouteTypes {
     | '/ranking'
     | '/arena'
     | '/aventura'
+    | '/apoiar'
     | '/exploracao'
     | '/membros'
     | '/estatisticas'
     | '/api/public/img'
+    | '/api/public/livepix'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -212,10 +232,12 @@ export interface FileRouteTypes {
     | '/ranking'
     | '/arena'
     | '/aventura'
+    | '/apoiar'
     | '/exploracao'
     | '/membros'
     | '/estatisticas'
     | '/api/public/img'
+    | '/api/public/livepix'
   id:
     | '__root__'
     | '/'
@@ -232,10 +254,12 @@ export interface FileRouteTypes {
     | '/_app/ranking'
     | '/_app/arena'
     | '/_app/aventura'
+    | '/_app/apoiar'
     | '/_app/exploracao'
     | '/_app/membros'
     | '/_app/estatisticas'
     | '/api/public/img'
+    | '/api/public/livepix'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -245,6 +269,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   ApiPublicImgRoute: typeof ApiPublicImgRoute
+  ApiPublicLivepixRoute: typeof ApiPublicLivepixRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -296,6 +321,13 @@ declare module '@tanstack/react-router' {
       path: '/aventura'
       fullPath: '/aventura'
       preLoaderRoute: typeof AppAventuraRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/apoiar': {
+      id: '/_app/apoiar'
+      path: '/apoiar'
+      fullPath: '/apoiar'
+      preLoaderRoute: typeof AppApoiarRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/exploracao': {
@@ -375,6 +407,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicImgRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/livepix': {
+      id: '/api/public/livepix'
+      path: '/api/public/livepix'
+      fullPath: '/api/public/livepix'
+      preLoaderRoute: typeof ApiPublicLivepixRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -388,6 +427,7 @@ interface AppRouteChildren {
   AppRankingRoute: typeof AppRankingRoute
   AppArenaRoute: typeof AppArenaRoute
   AppAventuraRoute: typeof AppAventuraRoute
+  AppApoiarRoute: typeof AppApoiarRoute
   AppExploracaoRoute: typeof AppExploracaoRoute
   AppMembrosRoute: typeof AppMembrosRoute
   AppEstatisticasRoute: typeof AppEstatisticasRoute
@@ -403,6 +443,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppRankingRoute: AppRankingRoute,
   AppArenaRoute: AppArenaRoute,
   AppAventuraRoute: AppAventuraRoute,
+  AppApoiarRoute: AppApoiarRoute,
   AppExploracaoRoute: AppExploracaoRoute,
   AppMembrosRoute: AppMembrosRoute,
   AppEstatisticasRoute: AppEstatisticasRoute,
@@ -417,6 +458,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   ApiPublicImgRoute: ApiPublicImgRoute,
+  ApiPublicLivepixRoute: ApiPublicLivepixRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

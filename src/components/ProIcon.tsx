@@ -7,7 +7,7 @@ import type { CSSProperties, ReactNode, SVGProps } from "react";
 export type ProIconName =
   | "dashboard" | "trophy" | "gamepad" | "swords" | "users" | "chart" | "sparkles"
   | "search" | "gem" | "shield" | "bell" | "bellOff" | "logout" | "eraser"
-  | "compass" | "skull" | "check" | "alert" | "activity" | "clock" | "pin" | "user" | "chat" | "crown";
+  | "compass" | "skull" | "check" | "alert" | "activity" | "clock" | "pin" | "user" | "chat" | "crown" | "heart";
 
 const F = { fill: "currentColor", fillOpacity: 0.22, stroke: "none" } as const;
 
@@ -148,6 +148,10 @@ const P: Record<ProIconName, ReactNode> = {
     <path d="M3.5 7.5 8 11l4-6 4 6 4.5-3.5-1.8 10H5.3l-1.8-10Z" {...F} />
     <path d="M3.5 7.5 8 11l4-6 4 6 4.5-3.5-1.8 10H5.3l-1.8-10Z" />
     <path d="M5.5 20.5h13" />
+  </>),
+  heart: (<>
+    <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z" {...F} />
+    <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z" />
   </>),
 };
 

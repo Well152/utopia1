@@ -4,7 +4,7 @@
  */
 type Snd =
   | "hit" | "crit" | "swing" | "arrow" | "magic" | "heal" | "coin" | "item" | "chest" | "chestShake" | "legend" | "cube"
-  | "level" | "boss" | "bossDie" | "die" | "moo" | "meow" | "meteor" | "shield" | "buff" | "click" | "victory" | "defeat" | "roar";
+  | "level" | "boss" | "bossDie" | "die" | "moo" | "meow" | "meteor" | "shield" | "buff" | "click" | "victory" | "defeat" | "roar" | "shot";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -171,7 +171,7 @@ function bell(f: number, delay = 0, vol = 0.22) {
 export function sfx(name: Snd) {
   if (muted || typeof window === "undefined") return;
   const now = performance.now();
-  const gap = name === "hit" || name === "swing" ? 70 : name === "coin" ? 55 : 40;
+  const gap = name === "shot" ? 60 : name === "hit" || name === "swing" ? 70 : name === "coin" ? 55 : 40;
   if (now - (last[name] ?? 0) < gap) return;
   last[name] = now;
   const p = 0.94 + Math.random() * 0.12; // varia um pouco o tom
@@ -191,6 +191,10 @@ export function sfx(name: Snd) {
     case "arrow":
       noise(0.22, { vol: 0.2, f: 2400 * p, f2: 600, type: "bandpass", q: 3, rev: 0.2 });
       tone(1200 * p, 0.05, { type: "triangle", vol: 0.1, slide: 700 });
+      break;
+    case "shot":
+      noise(0.09, { vol: 0.32, f: 1800 * p, f2: 400, type: "bandpass", q: 1.2, rev: 0.25 });
+      tone(140 * p, 0.08, { type: "square", vol: 0.12, slide: 60 });
       break;
     case "magic":
       tone(440 * p, 0.45, { type: "sine", vol: 0.2, slide: 1320, rev: 0.9 });

@@ -162,6 +162,9 @@ export function ArenaBattle({ me, foe, meName, foeName, onEnd }: { me: Save; foe
             if (u.h === "kael") {
               pose(u, u.pose === "shoot" ? "shoot2" : "shoot", 260);
               effect(buffed ? "arrow arrow-green" : "arrow", ux + (dir > 0 ? 30 : 4), 92, 220, Math.abs(tx - ux) - 20, dir < 0);
+            } else if (u.h === "rubi") {
+              pose(u, u.pose === "shoot" ? "shoot2" : "shoot", 200);
+              effect("arrow arrow-bullet", ux + (dir > 0 ? 30 : 4), 92, 160, Math.abs(tx - ux) - 20, dir < 0);
             } else if (u.h === "nyra" || u.h === "grigri") {
               pose(u, "cast", 320);
               effect(u.h === "grigri" ? "orb orb-void" : "orb", ux + (dir > 0 ? 30 : 4), 86, 260, Math.abs(tx - ux) - 20, dir < 0);
@@ -173,14 +176,14 @@ export function ArenaBattle({ me, foe, meName, foeName, onEnd }: { me: Save; foe
               if (crit) effect("slash", tx + 4, 74, 300);
             }
             dealt(raw, target, crit ? "adv-f-crit" : buffed ? "adv-f-poison" : "adv-f-dmg");
-            sfx(crit ? "crit" : u.h === "kael" ? "arrow" : u.h === "nyra" || u.h === "grigri" ? "magic" : "hit");
+            sfx(crit ? "crit" : u.h === "kael" ? "arrow" : u.h === "rubi" ? "shot" : u.h === "nyra" || u.h === "grigri" ? "magic" : "hit");
           }
 
           const sk = HEROES[u.h].skills;
           for (let k = 0; k < sk.length && target.hp > 0; k++) {
             if (u.cds[k] < Math.max(4, sk[k].cd - u.mods.cdr)) continue;
             u.cds[k] = 0;
-            sfx(({ liss: "heal", kael: k === 0 ? "buff" : "arrow", nyra: "meteor", tora: "shield", tome: "moo", grigri: "magic", sweet: "meow" } as const)[u.h]);
+            sfx(({ liss: "heal", kael: k === 0 ? "buff" : "arrow", nyra: "meteor", tora: "shield", tome: "moo", grigri: "magic", sweet: "meow", rubi: "shot" } as const)[u.h]);
             if (u.h === "liss") {
               pose(u, "cast", 700);
               effect("petals", tx - 30, 30, 1100);
@@ -216,6 +219,19 @@ export function ArenaBattle({ me, foe, meName, foeName, onEnd }: { me: Save; foe
                 dealt(u.atk * 4.5 * (1 + u.mods.skillPct / 100) * (herd ? 2 : 1), tgt, "adv-f-skill", "🐄");
                 tgt.stun = performance.now() + 1000;
               }, 520);
+            } else if (u.h === "rubi") {
+              const shots = u.flags.includes("storm") ? 10 : 6;
+              pose(u, "cast", 140 * shots);
+              float(ux, 36, "Chuva de Balas! 🔫", "adv-f-skill");
+              const tgt = target;
+              for (let q = 0; q < shots; q++) {
+                setTimeout(() => {
+                  if (tgt.hp <= 0 || ended.current) return;
+                  sfx("shot");
+                  effect("arrow arrow-bullet", ux + (dir > 0 ? 30 : 4), 84 + (q % 3) * 6, 150, Math.abs(tx - ux) - 20, dir < 0);
+                  dealt(u.atk * 1.1 * (1 + u.mods.skillPct / 100) * (q === shots - 1 ? 2 : 1), tgt, q === shots - 1 ? "adv-f-crit" : "adv-f-skill", "🔫");
+                }, 100 + q * 120);
+              }
             } else if (u.h === "grigri") {
               pose(u, "cast", 800);
               effect("void", tx - 20, 50, 1000);

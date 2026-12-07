@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { Link } from "@tanstack/react-router";
 import {
   Coins, FlaskConical, Hammer, Lock, RefreshCw, Shield, Sparkles, Swords, Heart, Zap, Crosshair, Wand2, Trash2, MapPin, Check,
   Flame, Timer, Skull, Crown, Star, RotateCcw, Shirt, X, ChevronLeft, ChevronRight, Unlock, Gift, Box, LockOpen,
@@ -391,7 +392,7 @@ function HeroPicker({ store, hero, onPick }: { store: AdvStore; hero: HeroId; on
             <HeroFace id={h} size={30} look={o ? lookOf(s, h).look : undefined} />
             <span className="text-left leading-tight">
               <b className="block text-xs">{d.name}</b>
-              <small className="text-[10px] text-muted-foreground">{o ? d.cls : store.canRecruit(h) ? "pode liberar!" : `⚡${fmt(d.req.power)}`}</small>
+              <small className="text-[10px] text-muted-foreground">{o ? d.cls : d.special ? "💖 especial" : store.canRecruit(h) ? "pode liberar!" : `⚡${fmt(d.req.power)}`}</small>
             </span>
             {s.party.includes(h) && <Check className="h-3.5 w-3.5 text-emerald-400" />}
             {!o && (store.canRecruit(h) ? <Unlock className="h-3 w-3 text-emerald-400" /> : <Lock className="h-3 w-3 opacity-60" />)}
@@ -514,7 +515,7 @@ function CharSheet({ store, hero, sel, onSel }: { store: AdvStore; hero: HeroId;
             const have = s.cos.owned.includes(k.id);
             return (
               <button key={k.id} className={`mir-skin ${s.cos.eq[hero]?.skin === k.id ? "is-on" : ""} ${have ? "" : "is-locked"}`} style={{ ["--rc" as string]: RARITIES[k.r].color }}
-                onClick={() => (have ? store.wearCos(hero, k.id, "skin") : toast(`${k.name}: compre na Loja → Skins`))} title={have ? k.name : `${k.name} (Loja → Skins)`}>
+                onClick={() => (have ? store.wearCos(hero, k.id, "skin") : toast(k.exclusive ? `${k.name}: vem no pacote de apoio ao site 💖` : `${k.name}: compre na Loja → Skins`))} title={have ? k.name : k.exclusive ? `${k.name} (apoio ao site)` : `${k.name} (Loja → Skins)`}>
                 <i style={{ background: `linear-gradient(135deg, ${k.o1}, ${k.o2})` }} />{have ? "" : "🔒"}
               </button>
             );
@@ -568,6 +569,16 @@ function CharSheet({ store, hero, sel, onSel }: { store: AdvStore; hero: HeroId;
           </div>
         </>
       ) : (
+        def.special ? (
+        <div className="w-full space-y-2 text-xs">
+          <p className="text-center font-bold text-[#fb7185]">💖 Heroína especial — não se libera com ouro</p>
+          <div className="special-ways">
+            <Link to="/apoiar" className="special-way"><b>1. Apoie o site</b><span>Doe pelo LivePix e ganhe a {def.name} + skin exclusiva + pacote de bônus.</span></Link>
+            <span className="special-way"><b>2. Sala Secreta</b><span>Quando o GM abrir a Sala Secreta na Exploração, o chefe lá dentro tem 5% de chance de dar a Caixa da {def.name}.</span></span>
+            <span className="special-way"><b>3. Presente</b><span>O dono da guilda pode enviar a {def.name} de presente.</span></span>
+          </div>
+        </div>
+        ) : (
         <div className="w-full space-y-2 text-xs">
           <p className="text-center text-muted-foreground"><Lock className="mr-1 inline h-3 w-3" /> Herói bloqueado. Requisitos:</p>
           <Req label="Poder do grupo" icon="⚡" have={store.power} need={def.req.power} />
@@ -584,6 +595,7 @@ function CharSheet({ store, hero, sel, onSel }: { store: AdvStore; hero: HeroId;
             <Unlock className="h-3.5 w-3.5" /> Liberar por {fmt(def.req.gold)} moedas
           </button>
         </div>
+        )
       )}
     </div>
   );
@@ -1320,9 +1332,13 @@ function ShopTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =
                       {on ? "Tirar skin" : "Vestir"}
                     </button>
                   ) : (
+                    k.exclusive ? (
+                      <span className="shop-skin-excl">💖 Só para quem apoia o site</span>
+                    ) : (
                     <button className={btnP} disabled={s.gold < price || !s.heroes[k.hero].owned} onClick={() => { if (store.buySkin(k.id)) { sfx("legend"); toast.success(`${k.name} comprada e vestida!`); } else toast.error("Ouro insuficiente"); }}>
                       <Coins className="h-3 w-3" /> {fmt(price)}
                     </button>
+                    )
                   )}
                 </div>
               );
