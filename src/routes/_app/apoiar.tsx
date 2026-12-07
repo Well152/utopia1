@@ -49,7 +49,7 @@ function ApoiarPage() {
         <div className="min-w-0">
           <span className="sup-tag">Heroína especial</span>
           <h2 className="sup-title">Samy, a Pistoleira Cyber</h2>
-          <p className="sup-sub">Atira com <b>duas pistolas</b> de brilho rosa. Habilidade <b>Chuva de Balas</b>: 6 tiros seguidos (10 com a árvore), e o último sempre é crítico. Joga na Aventura, na Exploração e na Arena.</p>
+          <p className="sup-sub">Atira com <b>duas pistolas</b>. Habilidade <b>Chuva de Balas</b>: 6 tiros seguidos (10 com a árvore), e o último sempre é crítico. Joga na Aventura, na Exploração e na Arena.</p>
           <ul className="sup-pack">
             <li>💖 <b>Samy</b> liberada para sempre</li>
             <li>✨ Skin exclusiva <b>Samy Apoiadora</b> (com aura)</li>
