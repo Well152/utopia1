@@ -587,7 +587,7 @@ export type Save = {
   chests: Record<ChestKind, number>;
   shop: { items: Item[]; at: number };
   lastSeen: number;
-  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number };
+  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number };
 };
 
 function starter(cls: HeroId, name: string): Item {
@@ -622,7 +622,7 @@ function fresh(): Save {
     pets: { owned: {}, active: null, pity: 0, tickets: 3, pulls: 0 },
     stats2: { chests: 0, fusions: 0, bestR: 0, maxPlus: 0 },
     chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
-    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0 },
+    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1 },
   };
 }
 
@@ -1605,6 +1605,21 @@ export class AdvStore {
     s.chests.d += rank <= 10 ? 2 : 1;
     this.emit();
     return { items, gold, tickets: rank <= 3 ? 5 : 2, chests: rank <= 10 ? 2 : 1, rank, players };
+  }
+  /** loja do mercador da Exploração */
+  exploreShopPrice(k: "pot" | "big" | "elixir") {
+    const p = potionPrice(this.s.best);
+    return k === "pot" ? p : k === "big" ? p * 3 : p * 6;
+  }
+  buyExplore(k: "pot" | "big" | "elixir", n: number) {
+    const c = this.exploreShopPrice(k) * n;
+    if (this.s.gold < c) return false;
+    this.s.gold -= c;
+    if (k === "pot") this.s.potions += n;
+    else if (k === "big") this.s.explore.bigPots += n;
+    else this.s.explore.elixirs += n;
+    this.emit();
+    return true;
   }
   addBossDmg(d: number) {
     this.s.explore.bossDmg += d;

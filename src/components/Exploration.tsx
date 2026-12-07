@@ -1,8 +1,8 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import {
-  Crown, Crosshair, FlaskConical, Home, LogOut, Mail, Map as MapIcon, Shield, Skull, Swords, UserPlus, Users, Zap,
+  Crown, Crosshair, Home, LogOut, Mail, Map as MapIcon, Shield, Skull, Store, Swords, UserPlus, Users, Zap,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -14,11 +14,13 @@ import { MonsterSprite } from "@/game/sprites";
 import { ItemIcon } from "@/game/ItemArt";
 import { sfx, unlockAudio } from "@/game/sfx";
 import { Avatar } from "@/components/Avatar";
+import { CowArt } from "@/components/LissAdventure";
+import { AbyssEmperor, ExploreDeco, ExploreGround, MERCHANT, MerchantArt } from "@/game/exploreArt";
 
 /* ------------------------------------------------------------------ */
 type Mon = {
   id: number; spot: number; x: number; y: number; hp: number; max: number; atk: number; lvl: number; elite: boolean;
-  kind: MonsterKind; c1: string; c2: string; dead: number; cd: number; aggro: boolean; hitAt: number; face: 1 | -1;
+  kind: MonsterKind; c1: string; c2: string; dead: number; cd: number; aggro: boolean; hitAt: number; face: 1 | -1; stun: number; curse: number; atkAt: number;
 };
 type Float = { id: number; x: number; y: number; t: string; c: string; at: number; big?: boolean };
 type Other = { id: string; name: string; hero: HeroId; x: number; y: number; rx: number; ry: number; hp: number; mhp: number; dead: boolean; team: string | null; act: number; face: 1 | -1; at: number };
@@ -127,6 +129,61 @@ function HeroPick({ store, hero, onEnter }: { store: ReturnType<typeof useAdvSto
   );
 }
 
+/* ------------------------------ habilidades (estilo MIR4) ------------------------------ */
+type SkillKind = "strike" | "aoe" | "heal" | "buff" | "shield" | "summon" | "drain";
+type XSkill = {
+  name: string; icon: string; cd: number; kind: SkillKind; mult?: number; radius?: number; heal?: number;
+  stun?: number; curse?: number; buff?: { atk?: number; aspd?: number; crit?: number; def?: number; regen?: number; dur: number }; shield?: number; selfCost?: number;
+  fx: string; color: string; desc: string;
+};
+const KIT: Record<HeroId, XSkill[]> = {
+  liss: [
+    { name: "Corte de Pétala", icon: "🗡️", cd: 4, kind: "strike", mult: 2.4, fx: "slash", color: "#ff8fc4", desc: "Golpe rápido: 2,4× o ataque." },
+    { name: "Pétalas Curativas", icon: "🌸", cd: 9, kind: "heal", heal: 0.3, mult: 1.4, radius: 160, fx: "heal", color: "#ff8fc4", desc: "Cura 30% da vida (sua e da equipe por perto) e fere em volta (1,4×)." },
+    { name: "Bênção da Sakura", icon: "💮", cd: 22, kind: "buff", buff: { regen: 0.04, def: 0.3, dur: 10 }, fx: "buff", color: "#ffd1e8", desc: "Por 10s: regenera 4% da vida por segundo e +30% de defesa." },
+    { name: "Tempestade de Pétalas", icon: "🌪️", cd: 14, kind: "aoe", mult: 3.6, radius: 230, fx: "storm", color: "#ff5fae", desc: "Redemoinho de pétalas: 3,6× o ataque em área." },
+  ],
+  kael: [
+    { name: "Flecha Perfurante", icon: "🏹", cd: 5, kind: "strike", mult: 4, fx: "beam", color: "#86efac", desc: "Disparo carregado: 4× o ataque." },
+    { name: "Chuva de Flechas", icon: "🌧️", cd: 11, kind: "aoe", mult: 2.8, radius: 200, fx: "rain", color: "#4ade80", desc: "Flechas caem em área: 2,8× o ataque." },
+    { name: "Erva Verde", icon: "🌿", cd: 20, kind: "buff", buff: { aspd: 0.7, crit: 25, dur: 8 }, fx: "buff", color: "#4ade80", desc: "Por 8s: +70% de velocidade e +25% de crítico." },
+    { name: "Erva Medicinal", icon: "🍃", cd: 16, kind: "heal", heal: 0.28, fx: "heal", color: "#86efac", desc: "Cura 28% da vida (sua e da equipe por perto)." },
+  ],
+  nyra: [
+    { name: "Bola de Fogo", icon: "🔥", cd: 4, kind: "strike", mult: 3, fx: "fire", color: "#fb923c", desc: "Bola de fogo: 3× o ataque." },
+    { name: "Meteoro", icon: "☄️", cd: 12, kind: "aoe", mult: 5, radius: 170, stun: 1.5, fx: "meteor", color: "#f97316", desc: "Meteoro em área: 5× o ataque e atordoa 1,5s." },
+    { name: "Escudo Arcano", icon: "🔷", cd: 20, kind: "shield", shield: 0.35, fx: "shield", color: "#60a5fa", desc: "Escudo que absorve 35% da sua vida." },
+    { name: "Nevasca", icon: "❄️", cd: 16, kind: "aoe", mult: 2.4, radius: 260, stun: 2, fx: "frost", color: "#7dd3fc", desc: "Nevasca enorme: 2,4× o ataque e congela 2s." },
+  ],
+  tora: [
+    { name: "Golpe de Escudo", icon: "🛡️", cd: 5, kind: "strike", mult: 2.2, stun: 1.2, fx: "slash", color: "#fbbf24", desc: "2,2× o ataque e atordoa 1,2s." },
+    { name: "Muralha Dourada", icon: "🏰", cd: 16, kind: "shield", shield: 0.45, fx: "shield", color: "#fbbf24", desc: "Escudo que absorve 45% da sua vida." },
+    { name: "Terremoto", icon: "🌋", cd: 12, kind: "aoe", mult: 2.4, radius: 200, stun: 1, fx: "quake", color: "#d97706", desc: "Abala o chão: 2,4× em área e atordoa." },
+    { name: "Segundo Fôlego", icon: "💛", cd: 24, kind: "heal", heal: 0.4, fx: "heal", color: "#fde68a", desc: "Recupera 40% da vida (e da equipe por perto)." },
+  ],
+  sweet: [
+    { name: "Arranhão Triplo", icon: "🐾", cd: 4, kind: "strike", mult: 3, fx: "slash", color: "#f0abfc", desc: "Três arranhões: 3× o ataque." },
+    { name: "Miado Fofo", icon: "😻", cd: 12, kind: "heal", heal: 0.2, radius: 180, stun: 2, fx: "heal", color: "#f0abfc", desc: "Cura 20% (você e equipe) e encanta os inimigos em volta por 2s." },
+    { name: "Ronronar", icon: "💤", cd: 18, kind: "buff", buff: { crit: 30, aspd: 0.3, dur: 8 }, fx: "buff", color: "#f5d0fe", desc: "Por 8s: +30% de crítico e +30% de velocidade." },
+    { name: "Bola de Pelo", icon: "🧶", cd: 10, kind: "aoe", mult: 2.6, radius: 190, fx: "storm", color: "#e879f9", desc: "Rola um novelo gigante: 2,6× em área." },
+  ],
+  tome: [
+    { name: "Golpe Brutal", icon: "🪓", cd: 5, kind: "strike", mult: 3.2, fx: "slash", color: "#a855f7", desc: "Golpe pesado: 3,2× o ataque." },
+    { name: "Mão de Vaca", icon: "🐄", cd: 12, kind: "summon", mult: 4.5, radius: 210, stun: 1, fx: "cow", color: "#fff", desc: "Uma vaca atropela tudo: 4,5× em área e atordoa. Muuu!" },
+    { name: "Grito de Guerra", icon: "📣", cd: 20, kind: "buff", buff: { atk: 0.4, dur: 9 }, fx: "buff", color: "#c084fc", desc: "Por 9s: +40% de ataque." },
+    { name: "Redemoinho", icon: "🌀", cd: 11, kind: "aoe", mult: 3, radius: 180, fx: "storm", color: "#a855f7", desc: "Gira o espadão: 3× em área." },
+  ],
+  grigri: [
+    { name: "Raio Sombrio", icon: "⚡", cd: 4, kind: "strike", mult: 3.4, fx: "beam", color: "#c084fc", desc: "Raio sombrio: 3,4× o ataque." },
+    { name: "Chamas do Vazio", icon: "🔮", cd: 11, kind: "aoe", mult: 3, radius: 200, curse: 6, fx: "void", color: "#a855f7", desc: "3× em área e amaldiçoa: inimigos recebem +25% de dano por 6s." },
+    { name: "Drenar Vida", icon: "🩸", cd: 9, kind: "drain", mult: 2.6, heal: 0.18, fx: "drain", color: "#f43f5e", desc: "2,6× o ataque e rouba 18% da sua vida." },
+    { name: "Pacto Sombrio", icon: "🌑", cd: 24, kind: "buff", buff: { atk: 0.55, dur: 10 }, selfCost: 0.1, fx: "buff", color: "#7c3aed", desc: "Gasta 10% da vida: +55% de ataque por 10s." },
+  ],
+};
+
+type Fx = { id: number; kind: string; x: number; y: number; x2?: number; y2?: number; r?: number; color: string; at: number; dur: number };
+type Tele = { id: number; kind: "circle" | "line"; x: number; y: number; x2?: number; y2?: number; r: number; at: number; start: number; dmg: number; name: string };
+
 /* ------------------------------ mundo ------------------------------ */
 function World({ uid, myName, hero, store, onExit }: { uid: string; myName: string; hero: HeroId; store: ReturnType<typeof useAdvStore>; onExit: () => void }) {
   const s = store.s;
@@ -134,7 +191,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   const stRef = useRef(st);
   stRef.current = st;
   const lk = lookOf(s, hero);
-  const skill = HEROES[hero].skills[0];
+  const kit = KIT[hero];
   const ranged = RANGED.includes(hero);
   const range = ranged ? 230 : 75;
 
@@ -148,24 +205,33 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   }, []);
 
   // ---- estado da simulação (refs) ----
-  const me = useRef({ x: EXPLORE_CAMP.x, y: EXPLORE_CAMP.y, tx: null as number | null, ty: null as number | null, hp: st.hp, dead: 0, cd: 0, skillAt: 0, face: 1 as 1 | -1, act: 0, hurtAt: 0, target: null as number | "boss" | null });
+  const me = useRef({
+    x: EXPLORE_CAMP.x, y: EXPLORE_CAMP.y, tx: null as number | null, ty: null as number | null, hp: st.hp, dead: 0, cd: 0, face: 1 as 1 | -1, act: 0, hurtAt: 0,
+    target: null as number | "boss" | null, cds: [0, 0, 0, 0], shield: 0,
+    buffs: [] as { until: number; atk?: number; aspd?: number; crit?: number; def?: number; regen?: number; icon: string; name: string }[],
+    potCd: 0, castAt: 0, castName: "",
+  });
   const mons = useRef<Mon[]>([]);
   const floats = useRef<Float[]>([]);
+  const fx = useRef<Fx[]>([]);
+  const tele = useRef<Tele[]>([]);
   const keys = useRef(new Set<string>());
   const fid = useRef(0);
   const [auto, setAuto] = useState(true);
   const autoRef = useRef(auto);
   autoRef.current = auto;
+  const [autoSkill, setAutoSkill] = useState(true);
+  const autoSkillRef = useRef(autoSkill);
+  autoSkillRef.current = autoSkill;
   const [, setFrame] = useState(0);
   const [loot, setLoot] = useState<Item[]>([]);
+  const [shop, setShop] = useState(false);
   const others = useRef<Map<string, Other>>(new Map());
   const [online, setOnline] = useState<{ id: string; name: string; hero: HeroId; team: string | null }[]>([]);
   const bossRef = useRef<Boss | null>(null);
   const [boss, setBoss] = useState<Boss | null>(null);
   const pendingBoss = useRef(0);
-  const myBossDmg = useRef<Record<number, number>>({});
-  const tele = useRef<{ x: number; y: number; at: number } | null>(null);
-  const bossCd = useRef({ hit: 0, slam: 0 });
+  const bossAi = useRef({ claw: 1.5, slam: 6, breath: 11, rain: 16, anim: "idle" as "idle" | "atk" | "cast" | "hit", animUntil: 0 });
   const [rank, setRank] = useState<{ user_id: string; dmg: number }[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
@@ -179,7 +245,30 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
 
   const float = (x: number, y: number, t: string, c: string, big = false) => {
     floats.current.push({ id: ++fid.current, x, y, t, c, at: performance.now(), big });
-    if (floats.current.length > 40) floats.current.shift();
+    if (floats.current.length > 50) floats.current.shift();
+  };
+  const addFx = (f: Omit<Fx, "id" | "at">) => {
+    fx.current.push({ ...f, id: ++fid.current, at: performance.now() });
+    if (fx.current.length > 30) fx.current.shift();
+  };
+  /** status com os buffs ativos */
+  const eff = () => {
+    const b = stRef.current;
+    const now = performance.now();
+    let atk = 1, aspd = 1, crit = 0, def = 1, regen = 0;
+    for (const x of me.current.buffs) if (x.until > now) { atk += x.atk ?? 0; aspd += x.aspd ?? 0; crit += x.crit ?? 0; def += x.def ?? 0; regen += x.regen ?? 0; }
+    return { atk: b.atk * atk, aspd: Math.min(5, b.aspd * aspd), crit: Math.min(90, b.crit + crit), def: b.def * def, hp: b.hp, regen };
+  };
+  const damageMe = (d: number) => {
+    const m = me.current;
+    if (m.shield > 0) {
+      const a = Math.min(m.shield, d);
+      m.shield -= a; d -= a;
+      if (a > 0) float(m.x + 14, m.y - 80, `🛡 ${fmt(Math.round(a))}`, "#93c5fd");
+    }
+    m.hp -= d;
+    m.hurtAt = performance.now();
+    return d;
   };
 
   // ---- monstros iniciais ----
@@ -229,12 +318,11 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     return () => { clearInterval(t); void supabase.removeChannel(ch); };
   }, [loadBoss, claimIfAny]);
 
-  // ranking ao vivo
   useEffect(() => {
     const load = async () => {
       const b = bossRef.current;
       if (!b) return;
-      const { data } = await supabase.from("explore_boss_dmg" as never).select("user_id,dmg").eq("kill_no", b.alive ? b.kill_no : b.kill_no).order("dmg", { ascending: false }).limit(8);
+      const { data } = await supabase.from("explore_boss_dmg" as never).select("user_id,dmg").eq("kill_no", b.kill_no).order("dmg", { ascending: false }).limit(8);
       const rows = ((data ?? []) as unknown) as { user_id: string; dmg: number }[];
       await loadNames(rows.map((r) => r.user_id));
       setRank(rows);
@@ -244,7 +332,6 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     return () => clearInterval(t);
   }, []);
 
-  // envia o dano no chefe a cada 1s
   useEffect(() => {
     const t = setInterval(async () => {
       const d = Math.round(pendingBoss.current);
@@ -253,7 +340,6 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       const { data } = await supabase.rpc("explore_boss_hit" as never, { p_dmg: d } as never);
       if (data) {
         const b = data as Boss;
-        myBossDmg.current[b.kill_no] = (myBossDmg.current[b.kill_no] ?? 0) + d;
         store.addBossDmg(d);
         const prev = bossRef.current;
         bossRef.current = b;
@@ -306,7 +392,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     toast.success(`Convite enviado para ${online.find((o) => o.id === to)?.name ?? "o jogador"}`);
   };
 
-  // ---- multiplayer (posição de todos no mapa) ----
+  // ---- multiplayer ----
   useEffect(() => {
     const ch = supabase.channel("explore-world", { config: { presence: { key: uid }, broadcast: { self: false } } });
     chan.current = ch;
@@ -315,23 +401,33 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       const o = others.current.get(p.id);
       others.current.set(p.id, { ...p, rx: o?.rx ?? p.x, ry: o?.ry ?? p.y, at: performance.now() });
     });
+    ch.on("broadcast", { event: "fx" }, ({ payload }) => {
+      const p = payload as Omit<Fx, "id" | "at">;
+      addFx(p);
+    });
+    ch.on("broadcast", { event: "heal" }, ({ payload }) => {
+      const p = payload as { to: string[]; pct: number; from: string; name: string };
+      if (!p.to.includes(uid)) return;
+      const m = me.current;
+      if (m.dead) return;
+      const h = stRef.current.hp * p.pct;
+      m.hp = Math.min(stRef.current.hp, m.hp + h);
+      float(m.x, m.y - 100, `+${fmt(Math.round(h))} (${p.from})`, "#5ef08a");
+      addFx({ kind: "heal", x: m.x, y: m.y, color: "#5ef08a", dur: 700 });
+    });
     ch.on("broadcast", { event: "invite" }, ({ payload }) => {
       const p = payload as { to: string; fromName: string; team: string; teamName: string };
       if (p.to !== uid) return;
       sfx("buff");
-      toast(`📨 ${p.fromName} te convidou para a equipe "${p.teamName}"`, {
-        duration: 20000,
-        action: { label: "Entrar", onClick: () => void joinTeam(p.team) },
-      });
+      toast(`📨 ${p.fromName} te convidou para a equipe "${p.teamName}"`, { duration: 20000, action: { label: "Entrar", onClick: () => void joinTeam(p.team) } });
     });
     ch.on("presence", { event: "sync" }, () => {
       const st0 = ch.presenceState() as Record<string, { name: string; hero: HeroId; team: string | null }[]>;
-      const list = Object.entries(st0).map(([id, arr]) => ({ id, ...arr[0] })).filter((x) => x.id !== uid);
-      setOnline(list);
+      setOnline(Object.entries(st0).map(([id, arr]) => ({ id, ...arr[0] })).filter((x) => x.id !== uid));
       for (const id of [...others.current.keys()]) if (!st0[id]) others.current.delete(id);
     });
     ch.subscribe((status) => {
-      if (status === "SUBSCRIBED") void ch.track({ name: myName, hero, team: myTeamRef.current });
+      if (status === "SUBSCRIBED") void ch.track({ name: nameRef.current, hero, team: myTeamRef.current });
     });
     return () => { chan.current = null; void supabase.removeChannel(ch); };
   }, [uid, hero]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -339,8 +435,118 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     void chan.current?.track({ name: myName, hero, team: myTeam });
   }, [myName, hero, myTeam]);
 
+  // ---- ações ----
+  const potion = (k: "pot" | "big" | "elixir") => {
+    const m = me.current;
+    const now = performance.now();
+    if (m.dead || now < m.potCd) return;
+    const ex = store.s.explore;
+    if (k === "pot") {
+      if (store.s.potions <= 0 || m.hp >= stRef.current.hp) return;
+      store.s.potions--;
+      m.hp = Math.min(stRef.current.hp, m.hp + stRef.current.hp * 0.45);
+      float(m.x, m.y - 100, "+45% ❤", "#5ef08a");
+    } else if (k === "big") {
+      if (ex.bigPots <= 0 || m.hp >= stRef.current.hp) return;
+      ex.bigPots--;
+      m.hp = stRef.current.hp;
+      float(m.x, m.y - 100, "VIDA CHEIA", "#5ef08a", true);
+    } else {
+      if (ex.elixirs <= 0) return;
+      ex.elixirs--;
+      m.buffs.push({ until: now + 60000, atk: 0.3, crit: 10, icon: "⚗️", name: "Elixir de Fúria" });
+      float(m.x, m.y - 110, "ELIXIR: +30% ATAQUE", "#fbbf24", true);
+    }
+    m.potCd = now + 1000;
+    addFx({ kind: "heal", x: m.x, y: m.y, color: k === "elixir" ? "#fbbf24" : "#5ef08a", dur: 700 });
+    sfx("heal");
+    store.emit();
+  };
+  const cast = (i: number) => {
+    const m = me.current;
+    const now = performance.now();
+    const sk = kit[i];
+    if (!sk || m.dead || now < m.cds[i]) return false;
+    const e = eff();
+    const b = bossRef.current;
+    const nearBoss = !!b?.alive && inCircle(m, EXPLORE_BOSS_AREA, 40);
+    // alvo para golpes únicos
+    let tgt: Mon | "boss" | null = null;
+    if (sk.kind === "strike" || sk.kind === "drain") {
+      if (m.target === "boss" && nearBoss) tgt = "boss";
+      else {
+        const mo = typeof m.target === "number" ? mons.current.find((x) => x.id === m.target && !x.dead) : null;
+        tgt = mo && dist(mo, m) < range + 120 ? mo : nearest(m, range + 120);
+        if (!tgt && nearBoss) tgt = "boss";
+      }
+      if (!tgt) return false;
+    }
+    m.cds[i] = now + sk.cd * 1000;
+    m.act = now; m.castAt = now; m.castName = sk.name;
+    float(m.x, m.y - 128, sk.name, sk.color, true);
+    const dmgOf = (mult: number) => e.atk * mult * rnd(0.92, 1.08);
+    const sendFx = (f: Omit<Fx, "id" | "at">) => { addFx(f); void chan.current?.send({ type: "broadcast", event: "fx", payload: f }); };
+    switch (sk.kind) {
+      case "strike":
+      case "drain": {
+        const tx = tgt === "boss" ? EXPLORE_BOSS_AREA.x : (tgt as Mon).x, ty = tgt === "boss" ? EXPLORE_BOSS_AREA.y - 60 : (tgt as Mon).y - 20;
+        m.face = tx >= m.x ? 1 : -1;
+        sendFx({ kind: sk.fx, x: m.x, y: m.y - 40, x2: tx, y2: ty, color: sk.color, dur: 450 });
+        const d = dmgOf(sk.mult ?? 2);
+        if (tgt === "boss") hitBoss(d, e.crit); else hitMon(tgt as Mon, d, e.crit, true, sk);
+        if (sk.kind === "drain") { const h = stRef.current.hp * (sk.heal ?? 0.15); m.hp = Math.min(stRef.current.hp, m.hp + h); float(m.x, m.y - 100, `+${fmt(Math.round(h))}`, "#5ef08a"); }
+        sfx(ranged ? "magic" : "crit");
+        break;
+      }
+      case "aoe":
+      case "summon": {
+        const c = sk.kind === "summon" || !ranged ? { x: m.x, y: m.y } : (() => { const t = nearest(m, 320); return t ? { x: t.x, y: t.y } : { x: m.x + m.face * 120, y: m.y }; })();
+        sendFx({ kind: sk.fx, x: c.x, y: c.y, r: sk.radius ?? 180, x2: m.x, y2: m.y, color: sk.color, dur: sk.fx === "cow" ? 900 : 700 });
+        for (const mo of mons.current) if (!mo.dead && dist(mo, c) < (sk.radius ?? 180)) hitMon(mo, dmgOf(sk.mult ?? 2), e.crit, true, sk);
+        if (nearBoss && dist(c, EXPLORE_BOSS_AREA) < (sk.radius ?? 180) + 160) hitBoss(dmgOf(sk.mult ?? 2), e.crit);
+        sfx(sk.fx === "cow" ? "moo" : sk.fx === "meteor" ? "meteor" : "magic");
+        break;
+      }
+      case "heal": {
+        const h = stRef.current.hp * (sk.heal ?? 0.25);
+        m.hp = Math.min(stRef.current.hp, m.hp + h);
+        float(m.x, m.y - 100, `+${fmt(Math.round(h))}`, "#5ef08a", true);
+        sendFx({ kind: "heal", x: m.x, y: m.y, r: 320, color: sk.color, dur: 900 });
+        if (sk.radius) {
+          for (const mo of mons.current) if (!mo.dead && dist(mo, m) < sk.radius) { if (sk.mult) hitMon(mo, dmgOf(sk.mult), e.crit, true, sk); else if (sk.stun) mo.stun = now + sk.stun * 1000; }
+        }
+        // cura a equipe por perto (estilo taoista)
+        const mates = [...others.current.values()].filter((o) => myTeamRef.current && o.team === myTeamRef.current && !o.dead && dist(o, m) < 320).map((o) => o.id);
+        if (mates.length) {
+          void chan.current?.send({ type: "broadcast", event: "heal", payload: { to: mates, pct: sk.heal ?? 0.25, from: nameRef.current } });
+          float(m.x, m.y - 145, `curou ${mates.length} da equipe`, "#86efac");
+        }
+        sfx("heal");
+        break;
+      }
+      case "buff": {
+        if (sk.selfCost) damageMe(stRef.current.hp * sk.selfCost);
+        const bf = sk.buff!;
+        m.buffs = m.buffs.filter((x) => x.name !== sk.name && x.until > now);
+        m.buffs.push({ until: now + bf.dur * 1000, atk: bf.atk, aspd: bf.aspd, crit: bf.crit, def: bf.def, regen: bf.regen, icon: sk.icon, name: sk.name });
+        sendFx({ kind: "buff", x: m.x, y: m.y, color: sk.color, dur: 900 });
+        sfx("buff");
+        break;
+      }
+      case "shield": {
+        m.shield = Math.max(m.shield, stRef.current.hp * (sk.shield ?? 0.3));
+        m.buffs.push({ until: now + 12000, icon: sk.icon, name: sk.name });
+        sendFx({ kind: "shield", x: m.x, y: m.y, color: sk.color, dur: 900 });
+        sfx("shield");
+        break;
+      }
+    }
+    return true;
+  };
+  const actRef = useRef({ cast, potion });
+  actRef.current = { cast, potion };
+
   // ---- teclado ----
-  const actRef = useRef<{ skill: () => void; drink: () => void }>({ skill: () => {}, drink: () => {} });
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -350,8 +556,12 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
         me.current.tx = null; me.current.target = null;
         e.preventDefault();
       }
-      if (k === "q" || k === "1") actRef.current.skill();
-      if (k === "e" || k === "2") actRef.current.drink();
+      const idx = ["1", "2", "3", "4"].indexOf(k);
+      if (idx >= 0) actRef.current.cast(idx);
+      if (k === "q") actRef.current.cast(0);
+      if (k === "e" || k === "5") actRef.current.potion("pot");
+      if (k === "6") actRef.current.potion("big");
+      if (k === "7") actRef.current.potion("elixir");
     };
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
     window.addEventListener("keydown", down);
@@ -359,51 +569,43 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, []);
 
-  const drink = () => {
-    const m = me.current;
-    if (m.dead || store.s.potions <= 0 || m.hp >= stRef.current.hp) return;
-    store.s.potions--;
-    m.hp = Math.min(stRef.current.hp, m.hp + stRef.current.hp * 0.45);
-    float(m.x, m.y - 90, "+45% ❤", "#5ef08a");
-    sfx("heal");
-    store.emit();
+  const nearest = (p: { x: number; y: number }, max: number) => {
+    let best: Mon | null = null, bd = max;
+    for (const mo of mons.current) {
+      if (mo.dead) continue;
+      const d = dist(mo, p);
+      if (d < bd) { bd = d; best = mo; }
+    }
+    return best;
   };
-  const useSkill = () => {
-    const m = me.current;
-    const now = performance.now();
-    if (m.dead || now < m.skillAt) return;
-    m.skillAt = now + skill.cd * 1000;
-    m.act = now;
-    sfx("magic");
-    float(m.x, m.y - 110, skill.name, HEROES[hero].color, true);
-    const dmg = stRef.current.atk * 4;
-    for (const mo of mons.current) if (!mo.dead && dist(mo, m) < 200) hitMon(mo, dmg * rnd(0.9, 1.1), true);
-    const b = bossRef.current;
-    if (b?.alive && inCircle(m, EXPLORE_BOSS_AREA)) hitBoss(dmg);
-  };
-
-  actRef.current = { skill: useSkill, drink };
   const teamInArena = () => {
     if (!myTeamRef.current) return 0;
     let n = 0;
     for (const o of others.current.values()) if (o.team === myTeamRef.current && !o.dead && inCircle(o, EXPLORE_BOSS_AREA, 40)) n++;
     return Math.min(4, n);
   };
-  const hitBoss = (dmg: number) => {
+  const hitBoss = (dmg: number, crit: number) => {
+    const c = Math.random() * 100 < crit;
     const mult = 1 + teamInArena() * 0.15;
-    const d = dmg * mult;
+    const d = dmg * mult * (c ? 2 : 1);
     pendingBoss.current += d;
     const b = bossRef.current;
-    if (b) { b.hp = Math.max(0, b.hp - d); }
-    float(EXPLORE_BOSS_AREA.x + rnd(-50, 50), EXPLORE_BOSS_AREA.y - 140 + rnd(-20, 10), fmt(Math.round(d)), mult > 1 ? "#7cf3ff" : "#ffd34d");
+    if (b) b.hp = Math.max(0, b.hp - d);
+    bossAi.current.anim = bossAi.current.anim === "idle" ? "hit" : bossAi.current.anim;
+    bossAi.current.animUntil = Math.max(bossAi.current.animUntil, performance.now() + 90);
+    float(EXPLORE_BOSS_AREA.x + rnd(-70, 70), EXPLORE_BOSS_AREA.y - 150 + rnd(-30, 10), c ? `${fmt(Math.round(d))}!` : fmt(Math.round(d)), c ? "#ff8a3d" : mult > 1 ? "#7cf3ff" : "#ffd34d", c);
   };
-  const hitMon = (mo: Mon, dmg: number, skillHit = false) => {
-    const crit = Math.random() * 100 < stRef.current.crit;
-    const d = Math.round(dmg * (crit ? 2 : 1));
+  const hitMon = (mo: Mon, dmg: number, crit: number, skillHit = false, sk?: XSkill) => {
+    const now = performance.now();
+    const c = Math.random() * 100 < crit;
+    const cursed = mo.curse > now ? 1.25 : 1;
+    const d = Math.round(dmg * (c ? 2 : 1) * cursed);
     mo.hp -= d;
     mo.aggro = true;
-    mo.hitAt = performance.now();
-    float(mo.x + rnd(-10, 10), mo.y - 60, crit ? `${fmt(d)}!` : fmt(d), crit ? "#ff8a3d" : skillHit ? "#c4b5fd" : "#fff");
+    mo.hitAt = now;
+    if (sk?.stun) mo.stun = now + sk.stun * 1000;
+    if (sk?.curse) mo.curse = now + sk.curse * 1000;
+    float(mo.x + rnd(-12, 12), mo.y - 60, c ? `${fmt(d)}!` : fmt(d), c ? "#ff8a3d" : skillHit ? "#e9d5ff" : "#fff", c || skillHit);
     if (mo.hp <= 0) killMon(mo);
   };
   const killMon = (mo: Mon) => {
@@ -412,55 +614,45 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     const teamNear = myTeamRef.current ? [...others.current.values()].filter((o) => o.team === myTeamRef.current && dist(o, me.current) < 500).length : 0;
     const r = store.exploreKill(sp, mo.lvl, mo.elite);
     if (teamNear) store.gainXp(Math.round(r.xp * 0.1 * teamNear));
-    float(mo.x, mo.y - 80, `+${fmt(r.xp)} XP`, "#a78bfa");
-    if (r.up) { float(me.current.x, me.current.y - 120, "SUBIU DE NÍVEL!", "#ffd34d", true); sfx("level"); }
+    float(mo.x, mo.y - 82, `+${fmt(r.xp)} XP`, "#a78bfa");
+    addFx({ kind: "poof", x: mo.x, y: mo.y - 20, color: mo.c1, dur: 500 });
+    if (r.up) { float(me.current.x, me.current.y - 130, "SUBIU DE NÍVEL!", "#ffd34d", true); sfx("level"); }
     if (r.item) {
       const it = r.item;
-      float(mo.x, mo.y - 100, `✦ ${it.name}`, RARITIES[it.r].color, true);
+      float(mo.x, mo.y - 104, `✦ ${it.name}`, RARITIES[it.r].color, true);
+      addFx({ kind: "loot", x: mo.x, y: mo.y, color: RARITIES[it.r].color, dur: 1200 });
       setLoot((l) => [it, ...l].slice(0, 6));
-      if (it.ex) {
-        sfx(it.r >= 6 ? "legend" : "item");
-        toast.success(`Item exclusivo: ${it.name} (${RARITIES[it.r].name})`);
-      } else sfx("coin");
+      if (it.ex) { sfx(it.r >= 6 ? "legend" : "item"); toast.success(`Item exclusivo: ${it.name} (${RARITIES[it.r].name})`); }
+      else sfx("coin");
     } else sfx("coin");
     if (me.current.target === mo.id) me.current.target = null;
   };
 
   // ---- laço do jogo ----
   useEffect(() => {
-    let raf = 0, last = performance.now(), lastSend = 0, lastPos = "";
+    let raf = 0, last = performance.now(), lastSend = 0, lastPos = "", lastAuto = 0;
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const m = me.current;
       const stt = stRef.current;
+      const e = eff();
       m.hp = Math.min(m.hp, stt.hp);
+      m.buffs = m.buffs.filter((x) => x.until > now);
+      const b = bossRef.current;
+      const inArena = inCircle(m, EXPLORE_BOSS_AREA);
       if (m.dead) {
-        if (now >= m.dead) {
-          m.dead = 0; m.hp = stt.hp; m.x = EXPLORE_CAMP.x; m.y = EXPLORE_CAMP.y; m.tx = null; m.target = null;
-        }
+        if (now >= m.dead) { m.dead = 0; m.hp = stt.hp; m.shield = 0; m.x = EXPLORE_CAMP.x; m.y = EXPLORE_CAMP.y; m.tx = null; m.target = null; }
       } else {
-        // movimento
         let vx = 0, vy = 0;
         const k = keys.current;
         if (k.has("w") || k.has("arrowup")) vy -= 1;
         if (k.has("s") || k.has("arrowdown")) vy += 1;
         if (k.has("a") || k.has("arrowleft")) vx -= 1;
         if (k.has("d") || k.has("arrowright")) vx += 1;
-        // alvo automático
-        const b = bossRef.current;
-        const inArena = inCircle(m, EXPLORE_BOSS_AREA);
         if (!vx && !vy && m.target == null && m.tx == null && autoRef.current) {
           if (inArena && b?.alive) m.target = "boss";
-          else {
-            let best: Mon | null = null, bd = 520;
-            for (const mo of mons.current) {
-              if (mo.dead) continue;
-              const d = dist(mo, m);
-              if (d < bd) { bd = d; best = mo; }
-            }
-            if (best) m.target = best.id;
-          }
+          else { const n = nearest(m, 520); if (n) m.target = n.id; }
         }
         let tgt: { x: number; y: number } | null = null;
         if (m.target === "boss") {
@@ -470,7 +662,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
           const mo = mons.current.find((x) => x.id === m.target);
           if (mo && !mo.dead) tgt = mo; else m.target = null;
         }
-        const reach = m.target === "boss" ? range + 60 : range;
+        const reach = m.target === "boss" ? range + 70 : range;
         if (!vx && !vy) {
           if (tgt && dist(tgt, m) > reach) { vx = tgt.x - m.x; vy = tgt.y - m.y; }
           else if (!tgt && m.tx != null && m.ty != null) {
@@ -484,63 +676,107 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
           m.y = Math.max(60, Math.min(EXPLORE_H - 20, m.y + (vy / len) * SPEED * dt));
           if (Math.abs(vx) > 0.5) m.face = vx > 0 ? 1 : -1;
         }
-        // ataque
+        // habilidades automáticas (como o auto do MIR4)
+        if (autoSkillRef.current && now - lastAuto > 350) {
+          lastAuto = now;
+          const hpPct = m.hp / stt.hp;
+          const inFight = !!tgt && dist(tgt, m) <= reach + 40;
+          for (let i = 0; i < kit.length; i++) {
+            const sk = kit[i];
+            if (now < m.cds[i]) continue;
+            if (sk.kind === "heal" && hpPct < 0.55) { if (actRef.current.cast(i)) break; }
+            else if (sk.kind === "shield" && inFight && hpPct < 0.8) { if (actRef.current.cast(i)) break; }
+            else if (sk.kind === "buff" && inFight && (!sk.selfCost || hpPct > 0.5)) { if (actRef.current.cast(i)) break; }
+            else if ((sk.kind === "strike" || sk.kind === "drain" || sk.kind === "aoe" || sk.kind === "summon") && inFight) { if (actRef.current.cast(i)) break; }
+          }
+        }
+        // ataque básico
         m.cd -= dt;
         if (tgt && dist(tgt, m) <= reach + 4 && m.cd <= 0) {
-          m.cd = 1 / stt.aspd;
+          m.cd = 1 / e.aspd;
           m.act = now;
           m.face = tgt.x >= m.x ? 1 : -1;
-          const dmg = stt.atk * rnd(0.9, 1.1);
-          if (m.target === "boss") {
-            const crit = Math.random() * 100 < stt.crit;
-            hitBoss(dmg * (crit ? 2 : 1));
-            sfx(ranged ? "arrow" : "hit");
-          } else {
+          const dmg = e.atk * rnd(0.9, 1.1);
+          if (m.target === "boss") { hitBoss(dmg, e.crit); sfx(ranged ? "arrow" : "hit"); }
+          else {
             const mo = mons.current.find((x) => x.id === m.target);
-            if (mo) { hitMon(mo, dmg); sfx(ranged ? "arrow" : "swing"); }
+            if (mo) { hitMon(mo, dmg, e.crit); sfx(ranged ? "arrow" : "swing"); }
           }
+          if (ranged) addFx({ kind: "shot", x: m.x, y: m.y - 40, x2: tgt.x, y2: tgt.y - 30, color: HEROES[hero].color, dur: 220 });
         }
-        // chefe ataca
+        // chefe: ataques com aviso no chão
         if (b?.alive && inArena) {
-          const bc = bossCd.current;
-          bc.hit -= dt; bc.slam -= dt;
-          if (bc.hit <= 0) {
-            bc.hit = 2.4;
-            const d = stt.hp * 0.09 + b.lvl * 40;
-            m.hp -= d; m.hurtAt = now;
-            float(m.x, m.y - 95, `-${fmt(Math.round(d))}`, "#ff4a5a");
+          const ai = bossAi.current;
+          const rage = b.hp / b.max_hp < 0.3;
+          const sp2 = rage ? 1.5 : 1;
+          ai.claw -= dt * sp2; ai.slam -= dt * sp2; ai.breath -= dt * sp2; ai.rain -= dt * sp2;
+          const base = stt.hp;
+          if (ai.claw <= 0) {
+            ai.claw = 2.4;
+            ai.anim = "atk"; ai.animUntil = now + 450;
+            const d = damageMe(base * 0.08 + b.lvl * 40);
+            float(m.x, m.y - 96, `-${fmt(Math.round(d))}`, "#ff4a5a");
+            addFx({ kind: "claw", x: m.x, y: m.y - 30, color: "#ff3b3b", dur: 350 });
           }
-          if (bc.slam <= 0 && !tele.current) {
-            bc.slam = 8;
-            tele.current = { x: m.x, y: m.y, at: now + 1400 };
+          if (ai.slam <= 0) {
+            ai.slam = 9;
+            ai.anim = "cast"; ai.animUntil = now + 1400;
+            tele.current.push({ id: ++fid.current, kind: "circle", x: m.x, y: m.y, r: 110, start: now, at: now + 1500, dmg: 0.42, name: "Esmagar" });
+          }
+          if (ai.breath <= 0) {
+            ai.breath = 13;
+            ai.anim = "cast"; ai.animUntil = now + 1600;
+            const ang = Math.atan2(m.y - EXPLORE_BOSS_AREA.y, m.x - EXPLORE_BOSS_AREA.x);
+            tele.current.push({ id: ++fid.current, kind: "line", x: EXPLORE_BOSS_AREA.x, y: EXPLORE_BOSS_AREA.y, x2: EXPLORE_BOSS_AREA.x + Math.cos(ang) * 420, y2: EXPLORE_BOSS_AREA.y + Math.sin(ang) * 420, r: 70, start: now, at: now + 1700, dmg: 0.38, name: "Sopro do Abismo" });
+          }
+          if (ai.rain <= 0) {
+            ai.rain = 17;
+            ai.anim = "cast"; ai.animUntil = now + 1800;
+            for (let i = 0; i < 5; i++) {
+              const a = Math.random() * Math.PI * 2, d = Math.random() * (EXPLORE_BOSS_AREA.r - 40);
+              const p = i === 0 ? { x: m.x, y: m.y } : { x: EXPLORE_BOSS_AREA.x + Math.cos(a) * d, y: EXPLORE_BOSS_AREA.y + Math.sin(a) * d };
+              tele.current.push({ id: ++fid.current, kind: "circle", x: p.x, y: p.y, r: 85, start: now, at: now + 1900 + i * 150, dmg: 0.3, name: "Chuva Infernal" });
+            }
           }
         }
-        if (tele.current && now >= tele.current.at) {
-          if (dist(tele.current, m) < 110 && inArena) {
-            const d = stt.hp * 0.42;
-            m.hp -= d; m.hurtAt = now;
-            float(m.x, m.y - 110, `ESMAGAR -${fmt(Math.round(d))}`, "#ff2a2a", true);
-            sfx("roar");
+        // avisos que explodem
+        tele.current = tele.current.filter((t) => {
+          if (now < t.at) return true;
+          let hit = false;
+          if (t.kind === "circle") hit = dist(t, m) < t.r;
+          else {
+            const ax = t.x, ay = t.y, bx = t.x2!, by = t.y2!;
+            const u = Math.max(0, Math.min(1, ((m.x - ax) * (bx - ax) + (m.y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+            hit = Math.hypot(m.x - (ax + u * (bx - ax)), m.y - (ay + u * (by - ay))) < t.r;
           }
-          tele.current = null;
-        }
+          addFx({ kind: t.kind === "line" ? "breath" : "boom", x: t.x, y: t.y, x2: t.x2, y2: t.y2, r: t.r, color: "#ff3b3b", dur: 500 });
+          if (hit && !m.dead) {
+            const d = damageMe(stt.hp * t.dmg);
+            float(m.x, m.y - 115, `${t.name} -${fmt(Math.round(d))}`, "#ff2a2a", true);
+          }
+          sfx(t.kind === "line" ? "roar" : "meteor");
+          return false;
+        });
         // regeneração
         const safe = inCircle(m, EXPLORE_CAMP);
         if (safe) m.hp = Math.min(stt.hp, m.hp + stt.hp * 0.25 * dt);
         else if (now - m.hurtAt > 4000) m.hp = Math.min(stt.hp, m.hp + stt.hp * 0.03 * dt);
-        if (store.s.autoPot && m.hp < stt.hp * 0.3 && store.s.potions > 0 && !safe) drink();
+        if (e.regen) m.hp = Math.min(stt.hp, m.hp + stt.hp * e.regen * dt);
+        if (store.s.autoPot && !safe && m.hp < stt.hp * 0.3) actRef.current.potion(m.hp < stt.hp * 0.15 && store.s.explore.bigPots > 0 ? "big" : "pot");
         if (m.hp <= 0) {
-          m.hp = 0; m.dead = now + 6000; m.target = null; tele.current = null;
+          m.hp = 0; m.dead = now + 6000; m.target = null; m.shield = 0; m.buffs = [];
           sfx("defeat");
           toast.error("Você caiu! Voltando ao acampamento…");
         }
       }
+      if (bossAi.current.animUntil < now) bossAi.current.anim = "idle";
       // monstros
       for (const mo of mons.current) {
         if (mo.dead) {
           if (now >= mo.dead) Object.assign(mo, makeMon(mo.id, mo.spot, EXPLORE_SPOTS[mo.spot], store.s.best));
           continue;
         }
+        if (mo.stun > now) continue;
         const sp = EXPLORE_SPOTS[mo.spot];
         const dme = dist(mo, m);
         if (!m.dead && dme < 210) mo.aggro = true;
@@ -555,21 +791,20 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
             mo.cd -= dt;
             if (mo.cd <= 0) {
               mo.cd = 1.5;
-              const d = Math.max(1, mo.atk * (60 / (60 + stt.def)) * rnd(0.85, 1.15));
-              m.hp -= d; m.hurtAt = now;
+              mo.hitAt = 0; mo.atkAt = now;
+              const d = damageMe(Math.max(1, mo.atk * (60 / (60 + e.def)) * rnd(0.85, 1.15)));
               float(m.x + rnd(-12, 12), m.y - 90, `-${fmt(Math.round(d))}`, "#ff6b6b");
             }
           }
         }
       }
-      // outros jogadores: suaviza o movimento
       for (const o of others.current.values()) {
         o.rx += (o.x - o.rx) * Math.min(1, dt * 8);
         o.ry += (o.y - o.ry) * Math.min(1, dt * 8);
         if (now - o.at > 8000) others.current.delete(o.id);
       }
       floats.current = floats.current.filter((f) => now - f.at < 1300);
-      // envia minha posição
+      fx.current = fx.current.filter((f) => now - f.at < f.dur);
       if (now - lastSend > 180) {
         const key = `${Math.round(m.x)},${Math.round(m.y)},${Math.round(m.hp)},${m.dead ? 1 : 0},${m.act}`;
         if (key !== lastPos || now - lastSend > 2500) {
@@ -588,7 +823,6 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     return () => cancelAnimationFrame(raf);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- clique no mapa ----
   const cam = {
     x: Math.max(0, Math.min(EXPLORE_W - vpSize.w, me.current.x - vpSize.w / 2)),
     y: Math.max(0, Math.min(EXPLORE_H - vpSize.h, me.current.y - vpSize.h / 2)),
@@ -598,66 +832,72 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     const r = vp.current!.getBoundingClientRect();
     const wx = e.clientX - r.left + cam.x, wy = e.clientY - r.top + cam.y;
     const m = me.current;
+    if (dist({ x: wx, y: wy }, { x: MERCHANT.x, y: MERCHANT.y - 40 }) < 50) { setShop(true); return; }
     const mo = mons.current.find((x) => !x.dead && dist(x, { x: wx, y: wy - 20 }) < 40);
     if (mo) { m.target = mo.id; m.tx = null; return; }
-    if (bossRef.current?.alive && dist({ x: wx, y: wy }, { x: EXPLORE_BOSS_AREA.x, y: EXPLORE_BOSS_AREA.y - 40 }) < 110) { m.target = "boss"; m.tx = null; return; }
+    if (bossRef.current?.alive && dist({ x: wx, y: wy }, { x: EXPLORE_BOSS_AREA.x, y: EXPLORE_BOSS_AREA.y - 60 }) < 120) { m.target = "boss"; m.tx = null; return; }
     m.target = null; m.tx = wx; m.ty = wy;
+    addFx({ kind: "move", x: wx, y: wy, color: "#f3d98c", dur: 450 });
   };
   const goTo = (x: number, y: number) => { const m = me.current; m.target = null; m.tx = x; m.ty = y; };
 
   const m = me.current;
   const now = performance.now();
+  const e = eff();
   const inArena = inCircle(m, EXPLORE_BOSS_AREA);
-  const deco = useMemo(() => makeDeco(), []);
   const curSpot = EXPLORE_SPOTS.find((sp) => inCircle(m, sp));
-  const skillLeft = Math.max(0, (m.skillAt - now) / 1000);
   const team = teams.find((t) => t.id === myTeam);
   const teamMembers = members.filter((x) => x.team_id === myTeam);
   const respawnIn = boss && !boss.alive ? Math.max(0, Math.round((new Date(boss.spawn_at).getTime() - Date.now()) / 1000)) : 0;
   const tia = teamInArena();
+  const rage = !!boss?.alive && boss.hp / boss.max_hp < 0.3;
+  const bossState = !boss?.alive ? "dead" : bossAi.current.anim !== "idle" ? bossAi.current.anim : rage ? "rage" : "idle";
 
   return (
     <div className="xp-wrap">
       <div className="xp-main">
         <div ref={vp} className="xp-vp" onPointerDown={onMapClick}>
           <div className="xp-world" style={{ width: EXPLORE_W, height: EXPLORE_H, transform: `translate(${-cam.x}px, ${-cam.y}px)` }}>
-            {/* chão */}
-            <div className="xp-camp" style={{ left: EXPLORE_CAMP.x - EXPLORE_CAMP.r, top: EXPLORE_CAMP.y - EXPLORE_CAMP.r, width: EXPLORE_CAMP.r * 2, height: EXPLORE_CAMP.r * 2 }}>
-              <span className="xp-zone-lbl">🏕️ Acampamento · zona segura</span>
-            </div>
+            <ExploreGround />
+            <span className="xp-zone-lbl" style={{ left: EXPLORE_CAMP.x, top: EXPLORE_CAMP.y - EXPLORE_CAMP.r + 8 }}>🏕️ Acampamento · zona segura</span>
             {EXPLORE_SPOTS.map((sp) => (
-              <div key={sp.id} className="xp-spot" style={{ left: sp.x - sp.r, top: sp.y - sp.r, width: sp.r * 2, height: sp.r * 2, ["--g" as string]: sp.ground }}>
-                <span className="xp-zone-lbl">{sp.name} · Nv {Math.max(1, s.best + sp.dl)} · XP ×{sp.xpMul}</span>
-              </div>
+              <span key={sp.id} className="xp-zone-lbl" style={{ left: sp.x, top: sp.y - sp.r + 8 }}>{sp.name} · Nv {Math.max(1, s.best + sp.dl)} · XP ×{sp.xpMul}</span>
             ))}
-            <div className={`xp-arena ${boss?.alive ? "is-alive" : ""}`} style={{ left: EXPLORE_BOSS_AREA.x - EXPLORE_BOSS_AREA.r, top: EXPLORE_BOSS_AREA.y - EXPLORE_BOSS_AREA.r, width: EXPLORE_BOSS_AREA.r * 2, height: EXPLORE_BOSS_AREA.r * 2 }}>
-              <span className="xp-zone-lbl xp-zone-boss">☠️ Covil do {BOSS_NAME}</span>
-            </div>
-            <DecoLayer deco={deco} />
-            {tele.current && (
-              <div className="xp-tele" style={{ left: tele.current.x - 110, top: tele.current.y - 110, ["--t" as string]: `${Math.max(0, tele.current.at - now)}ms` }} />
+            <span className="xp-zone-lbl xp-zone-boss" style={{ left: EXPLORE_BOSS_AREA.x, top: EXPLORE_BOSS_AREA.y + EXPLORE_BOSS_AREA.r - 34 }}>☠️ Covil do {BOSS_NAME}</span>
+
+            {tele.current.map((t) =>
+              t.kind === "circle" ? (
+                <div key={t.id} className="xp-tele" style={{ left: t.x - t.r, top: t.y - t.r, width: t.r * 2, height: t.r * 2, ["--p" as string]: Math.min(1, (now - t.start) / (t.at - t.start)) }} />
+              ) : (
+                <div key={t.id} className="xp-tele-line" style={{ left: t.x, top: t.y - t.r, width: Math.hypot(t.x2! - t.x, t.y2! - t.y), height: t.r * 2, transform: `rotate(${Math.atan2(t.y2! - t.y, t.x2! - t.x)}rad)`, ["--p" as string]: Math.min(1, (now - t.start) / (t.at - t.start)) }} />
+              ),
             )}
 
-            {/* chefe */}
+            <ExploreDeco />
+            <button className="xp-merchant" style={{ left: MERCHANT.x - 30, top: MERCHANT.y - 90 }} onPointerDown={(ev) => { ev.stopPropagation(); setShop(true); }}>
+              <span className="xp-name" style={{ top: -16 }}>🛒 Mercador</span>
+              <MerchantArt />
+            </button>
+
             {boss && (
-              <div className={`xp-boss ${boss.alive ? "" : "is-dead"}`} style={{ left: EXPLORE_BOSS_AREA.x - 110, top: EXPLORE_BOSS_AREA.y - 190 }}>
-                <span className="xp-name xp-name-boss">👑 {BOSS_NAME} · Nv {boss.lvl}</span>
-                <MonsterSprite kind="golem" c1="#2a1236" c2="#ff3b3b" boss mapBoss />
+              <div className={`xp-boss ${boss.alive ? "" : "is-dead"} ${rage ? "is-rage" : ""}`} style={{ left: EXPLORE_BOSS_AREA.x - 120, top: EXPLORE_BOSS_AREA.y - 210 }}>
+                <span className="xp-name xp-name-boss">👑 {BOSS_NAME} · Nv {boss.lvl}{rage ? " · FÚRIA" : ""}</span>
+                <AbyssEmperor state={bossState as "idle"} />
               </div>
             )}
 
-            {/* monstros */}
             {mons.current.map((mo) =>
               mo.dead ? null : (
-                <div key={mo.id} className={`xp-mon ${mo.elite ? "is-elite" : ""} ${now - mo.hitAt < 150 ? "is-hit" : ""}`} style={{ left: mo.x - (mo.elite ? 30 : 23), top: mo.y - (mo.elite ? 60 : 46), transform: `scaleX(${mo.face})` }}>
-                  <span className="xp-hp" style={{ transform: `scaleX(${mo.face})` }}><i style={{ width: `${(mo.hp / mo.max) * 100}%` }} /></span>
-                  <MonsterSprite kind={mo.kind} c1={mo.c1} c2={mo.c2} elite={mo.elite} />
+                <div key={mo.id} className={`xp-mon ${mo.elite ? "is-elite" : ""} ${now - mo.hitAt < 150 ? "is-hit" : ""} ${now - mo.atkAt < 250 ? "is-atk" : ""} ${mo.stun > now ? "is-stun" : ""} ${mo.curse > now ? "is-curse" : ""}`} style={{ left: mo.x - (mo.elite ? 30 : 23), top: mo.y - (mo.elite ? 60 : 46) }}>
+                  <span className="xp-hp"><i style={{ width: `${(mo.hp / mo.max) * 100}%` }} /></span>
+                  {mo.elite && <span className="xp-elite">ELITE</span>}
+                  <span className="xp-mon-fig" style={{ transform: `scaleX(${mo.face})` }}><MonsterSprite kind={mo.kind} c1={mo.c1} c2={mo.c2} elite={mo.elite} /></span>
                   {me.current.target === mo.id && <span className="xp-tgt" />}
+                  {mo.stun > now && <span className="xp-stun">💫</span>}
                 </div>
               ),
             )}
 
-            {/* outros jogadores */}
             {[...others.current.values()].map((o) => (
               <div key={o.id} className={`xp-player ${o.dead ? "is-dead" : ""}`} style={{ left: o.rx - 28, top: o.ry - 86 }}>
                 <span className={`xp-name ${o.team && o.team === myTeam ? "is-team" : ""}`}>{o.team && o.team === myTeam ? "🛡️ " : ""}{o.name}</span>
@@ -668,36 +908,36 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
               </div>
             ))}
 
-            {/* eu */}
             <div className={`xp-player is-me ${m.dead ? "is-dead" : ""}`} style={{ left: m.x - 28, top: m.y - 86 }}>
               <span className="xp-name is-me">{myName}</span>
-              <span className="xp-hp xp-hp-p"><i style={{ width: `${(m.hp / st.hp) * 100}%` }} /></span>
+              <span className="xp-hp xp-hp-p"><i style={{ width: `${(m.hp / st.hp) * 100}%` }} />{m.shield > 0 && <i className="xp-hp-shield" style={{ width: `${Math.min(100, (m.shield / st.hp) * 100)}%` }} />}</span>
+              {m.shield > 0 && <span className="xp-shield-bubble" />}
+              {m.buffs.length > 0 && <span className="xp-buff-aura" style={{ ["--c" as string]: HEROES[hero].color }} />}
               <span className="xp-fig" style={{ transform: `scaleX(${m.face})` }}>
-                <HeroSprite id={hero} weapon={lk.weapon} wr={lk.wr} look={lk.look} pose={m.dead ? "dead" : now - m.act < 220 ? (ranged ? "shoot" : "attack") : m.tx != null || keys.current.size ? "walk" : "idle"} />
+                <HeroSprite id={hero} weapon={lk.weapon} wr={lk.wr} look={lk.look} pose={m.dead ? "dead" : now - m.castAt < 350 ? "cast" : now - m.act < 220 ? (ranged ? "shoot" : "attack") : m.tx != null || keys.current.size ? "walk" : "idle"} />
               </span>
             </div>
 
+            {fx.current.map((f) => <FxView key={f.id} f={f} now={now} />)}
             {floats.current.map((f) => (
-              <span key={f.id} className={`xp-float ${f.big ? "is-big" : ""}`} style={{ left: f.x, top: f.y, color: f.c, opacity: 1 - (now - f.at) / 1300, transform: `translate(-50%, ${-(now - f.at) / 25}px)` }}>{f.t}</span>
+              <span key={f.id} className={`xp-float ${f.big ? "is-big" : ""}`} style={{ left: f.x, top: f.y, color: f.c, opacity: 1 - (now - f.at) / 1300, transform: `translate(-50%, ${-(now - f.at) / 25}px) scale(${f.big ? 1 + Math.max(0, 0.4 - (now - f.at) / 600) : 1})` }}>{f.t}</span>
             ))}
           </div>
 
-          {/* HUD: barra do chefe */}
           {boss && (inArena || dist(m, EXPLORE_BOSS_AREA) < 700) && (
-            <div className="xp-bossbar">
+            <div className={`xp-bossbar ${rage ? "is-rage" : ""}`}>
               <div className="flex items-center justify-between text-[11px] font-bold">
-                <span>👑 {BOSS_NAME} · Nv {boss.lvl}</span>
-                <span>{boss.alive ? `${fmt(boss.hp)} / ${fmt(boss.max_hp)}` : `Renasce em ${Math.floor(respawnIn / 60)}:${String(respawnIn % 60).padStart(2, "0")}`}</span>
+                <span>👑 {BOSS_NAME} · Nv {boss.lvl}{rage ? " · 🔥 FÚRIA" : ""}</span>
+                <span>{boss.alive ? `${fmt(boss.hp)} / ${fmt(boss.max_hp)} (${((boss.hp / boss.max_hp) * 100).toFixed(1)}%)` : `Renasce em ${Math.floor(respawnIn / 60)}:${String(respawnIn % 60).padStart(2, "0")}`}</span>
               </div>
               <span className="xp-bossbar-hp"><i style={{ width: `${boss.alive ? (boss.hp / boss.max_hp) * 100 : 0}%` }} /></span>
-              {boss.alive && <small className="text-[10px] text-white/70">Bônus de equipe no covil: +{tia * 15}% de dano {tia ? `(${tia} da sua equipe aqui)` : "— traga sua equipe!"}</small>}
+              {boss.alive && <small className="text-[10px] text-white/70">Fuja das áreas vermelhas no chão! · Bônus de equipe: +{tia * 15}% {tia ? `(${tia} aqui)` : "— traga sua equipe"}</small>}
             </div>
           )}
           {curSpot && !inArena && <div className="xp-where">{curSpot.name} · XP ×{curSpot.xpMul}</div>}
           {m.dead > 0 && <div className="xp-dead">Você caiu… voltando em {Math.ceil((m.dead - now) / 1000)}s</div>}
 
-          {/* minimapa */}
-          <div className="xp-mini" onPointerDown={(e) => { e.stopPropagation(); const r = (e.currentTarget as HTMLDivElement).getBoundingClientRect(); goTo(((e.clientX - r.left) / r.width) * EXPLORE_W, ((e.clientY - r.top) / r.height) * EXPLORE_H); }}>
+          <div className="xp-mini" onPointerDown={(ev) => { ev.stopPropagation(); const r = (ev.currentTarget as HTMLDivElement).getBoundingClientRect(); goTo(((ev.clientX - r.left) / r.width) * EXPLORE_W, ((ev.clientY - r.top) / r.height) * EXPLORE_H); }}>
             <i className="xp-mini-camp" style={{ left: `${(EXPLORE_CAMP.x / EXPLORE_W) * 100}%`, top: `${(EXPLORE_CAMP.y / EXPLORE_H) * 100}%` }} />
             {EXPLORE_SPOTS.map((sp) => <i key={sp.id} className="xp-mini-spot" style={{ left: `${(sp.x / EXPLORE_W) * 100}%`, top: `${(sp.y / EXPLORE_H) * 100}%`, background: sp.ground }} />)}
             <i className="xp-mini-boss" style={{ left: `${(EXPLORE_BOSS_AREA.x / EXPLORE_W) * 100}%`, top: `${(EXPLORE_BOSS_AREA.y / EXPLORE_H) * 100}%` }} />
@@ -706,48 +946,63 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
             <span className="xp-mini-view" style={{ left: `${(cam.x / EXPLORE_W) * 100}%`, top: `${(cam.y / EXPLORE_H) * 100}%`, width: `${(vpSize.w / EXPLORE_W) * 100}%`, height: `${(vpSize.h / EXPLORE_H) * 100}%` }} />
           </div>
 
-          {/* barra de ações */}
-          <div className="xp-actions" onPointerDown={(e) => e.stopPropagation()}>
-            <button className={`xp-act ${auto ? "is-on" : ""}`} onClick={() => setAuto((a) => !a)} title="Caçar sozinho: ataca o monstro mais perto">
-              <Crosshair className="h-5 w-5" /><span>Auto</span>
-            </button>
-            <button className="xp-act xp-act-skill" onClick={useSkill} disabled={skillLeft > 0 || !!m.dead} title={`${skill.name} (Q): ${skill.desc}`}>
-              <span className="text-lg leading-none">{skill.icon}</span><span>{skillLeft > 0 ? `${Math.ceil(skillLeft)}s` : "Q"}</span>
-              {skillLeft > 0 && <i className="xp-cd" style={{ height: `${(skillLeft / skill.cd) * 100}%` }} />}
-            </button>
-            <button className="xp-act" onClick={drink} disabled={!s.potions} title="Poção (E): cura 45%">
-              <FlaskConical className="h-5 w-5 text-[#ff7ac6]" /><span>{s.potions}</span>
-            </button>
-            <button className="xp-act" onClick={() => goTo(EXPLORE_CAMP.x, EXPLORE_CAMP.y)} title="Voltar ao acampamento">
-              <Home className="h-5 w-5" /><span>Base</span>
-            </button>
-            <button className="xp-act" onClick={() => goTo(EXPLORE_BOSS_AREA.x - 160, EXPLORE_BOSS_AREA.y + 120)} title="Ir até o chefe mundial">
-              <Skull className="h-5 w-5 text-[#ff6b6b]" /><span>Chefe</span>
-            </button>
+          {/* menu do topo (estilo MIR4) */}
+          <div className="xp-topmenu" onPointerDown={(ev) => ev.stopPropagation()}>
+            <button onClick={() => setShop(true)} title="Loja do mercador"><Store className="h-4 w-4" /><span>Loja</span></button>
+            <button onClick={() => goTo(EXPLORE_CAMP.x, EXPLORE_CAMP.y)} title="Voltar ao acampamento"><Home className="h-4 w-4" /><span>Base</span></button>
+            <button onClick={() => goTo(EXPLORE_BOSS_AREA.x - 170, EXPLORE_BOSS_AREA.y + 130)} title="Ir até o chefe mundial"><Skull className="h-4 w-4 text-[#ff6b6b]" /><span>Chefe</span></button>
+            <button onClick={onExit} title="Trocar herói"><LogOut className="h-4 w-4" /><span>Sair</span></button>
           </div>
 
-          {/* status do herói */}
-          <div className="xp-me" onPointerDown={(e) => e.stopPropagation()}>
-            <HeroFace id={hero} size={34} look={lk.look} />
+          {/* status + buffs */}
+          <div className="xp-me" onPointerDown={(ev) => ev.stopPropagation()}>
+            <span className="xp-me-face"><HeroFace id={hero} size={38} look={lk.look} /><b>{s.lvl}</b></span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[12px] font-bold"><span style={{ color: HEROES[hero].color }}>{myName}</span> <small className="text-white/60">· {HEROES[hero].name} · Nv {s.lvl}</small></p>
-              <span className="xp-bar xp-bar-hp"><i style={{ width: `${(m.hp / st.hp) * 100}%` }} /><b>{fmt(Math.max(0, Math.round(m.hp)))} / {fmt(st.hp)}</b></span>
+              <p className="truncate text-[12px] font-bold"><span style={{ color: HEROES[hero].color }}>{myName}</span> <small className="text-white/60">· {HEROES[hero].name}</small></p>
+              <span className="xp-bar xp-bar-hp"><i style={{ width: `${(m.hp / st.hp) * 100}%` }} /><b>{fmt(Math.max(0, Math.round(m.hp)))} / {fmt(st.hp)}{m.shield > 0 ? ` (+${fmt(Math.round(m.shield))})` : ""}</b></span>
               <span className="xp-bar xp-bar-xp"><i style={{ width: `${Math.min(100, (s.xp / Math.max(1, xpNeed(s.lvl))) * 100)}%` }} /></span>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {m.buffs.map((b2, i) => <span key={i} className="xp-buff" title={b2.name}>{b2.icon}<i>{Math.ceil((b2.until - now) / 1000)}</i></span>)}
+                <span className="xp-stat" title="Ataque com buffs">⚔ {fmt(Math.round(e.atk))}</span>
+                <span className="xp-stat" title="Crítico">✦ {e.crit.toFixed(0)}%</span>
+              </div>
+            </div>
+          </div>
+
+          {/* barra de habilidades + poções (estilo MIR4) */}
+          <div className="xp-skillbar" onPointerDown={(ev) => ev.stopPropagation()}>
+            <div className="xp-pots">
+              <PotSlot k="5" icon="🧪" n={s.potions} label="Poção (45%)" onClick={() => potion("pot")} cd={m.potCd - now} />
+              <PotSlot k="6" icon="❤️‍🔥" n={s.explore.bigPots} label="Poção Grande (100%)" onClick={() => potion("big")} cd={m.potCd - now} />
+              <PotSlot k="7" icon="⚗️" n={s.explore.elixirs} label="Elixir de Fúria (+30% ataque, 60s)" onClick={() => potion("elixir")} cd={m.potCd - now} />
+            </div>
+            <div className="xp-skills">
+              {kit.map((sk, i) => {
+                const left = Math.max(0, (m.cds[i] - now) / 1000);
+                return (
+                  <button key={sk.name} className={`xp-skill ${left > 0 ? "is-cd" : "is-ready"} ${sk.kind === "heal" ? "is-heal" : ""}`} style={{ ["--c" as string]: sk.color }} onClick={() => cast(i)} title={`${sk.name} (${i + 1}) — ${sk.desc} Recarga ${sk.cd}s`}>
+                    <span className="xp-skill-ic">{sk.icon}</span>
+                    {left > 0 && <i className="xp-skill-cd" style={{ ["--p" as string]: `${(left / sk.cd) * 360}deg` }}><b>{Math.ceil(left)}</b></i>}
+                    <kbd>{i + 1}</kbd>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="xp-autos">
+              <button className={`xp-autobtn ${auto ? "is-on" : ""}`} onClick={() => setAuto((a) => !a)} title="Caçar sozinho"><Crosshair className="h-4 w-4" /> AUTO</button>
+              <button className={`xp-autobtn ${autoSkill ? "is-on" : ""}`} onClick={() => setAutoSkill((a) => !a)} title="Usar habilidades sozinho"><Zap className="h-4 w-4" /> SKILL</button>
             </div>
           </div>
         </div>
         <p className="mt-2 text-[11px] text-muted-foreground">
-          Clique no chão para andar (ou use W A S D / setas) · clique num monstro para atacar · <b>Q</b> habilidade · <b>E</b> poção · clique no minimapa para viajar.
+          Clique no chão para andar (ou W A S D) · clique num monstro para atacar · habilidades <b>1 2 3 4</b> · poções <b>5 6 7</b> · clique no <b>Mercador</b> do acampamento para comprar poções.
         </p>
       </div>
 
       {/* painel lateral */}
       <aside className="xp-side">
         <div className="xp-panel p-3">
-          <div className="flex items-center justify-between">
-            <p className="xp-eyebrow">Spots de caça</p>
-            <button className="xp-link" onClick={onExit}><LogOut className="h-3 w-3" /> Trocar herói</button>
-          </div>
+          <p className="xp-eyebrow">Spots de caça</p>
           <div className="mt-2 space-y-1">
             {EXPLORE_SPOTS.map((sp) => (
               <button key={sp.id} className={`xp-spotrow ${curSpot?.id === sp.id ? "is-on" : ""}`} onClick={() => goTo(sp.x, sp.y)} style={{ ["--g" as string]: sp.ground }}>
@@ -785,15 +1040,19 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
               <p className="text-sm font-bold">🛡️ {team.name} <small className="text-muted-foreground">({teamMembers.length}/5)</small></p>
               {teamMembers.map((x) => {
                 const on = x.user_id === uid || online.some((o) => o.id === x.user_id);
+                const o = others.current.get(x.user_id);
                 return (
                   <div key={x.user_id} className="xp-mem">
                     <Avatar url={names.get(x.user_id)?.avatar ?? undefined} nome={nameOf(x.user_id)} className="h-6 w-6" />
-                    <span className="min-w-0 flex-1 truncate text-[12px]">{nameOf(x.user_id)} {team.leader === x.user_id && <Crown className="inline h-3 w-3 text-[#f3d98c]" />}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12px]">{nameOf(x.user_id)} {team.leader === x.user_id && <Crown className="inline h-3 w-3 text-[#f3d98c]" />}</span>
+                      {o && <span className="xp-mem-hp"><i style={{ width: `${(o.hp / Math.max(1, o.mhp)) * 100}%` }} /></span>}
+                    </span>
                     <i className={on ? "is-on" : ""} title={on ? "explorando agora" : "fora da exploração"} />
                   </div>
                 );
               })}
-              <p className="text-[10.5px] text-muted-foreground">Na equipe: +15% de dano no chefe por colega no covil e +10% de XP por colega perto.</p>
+              <p className="text-[10.5px] text-muted-foreground">Na equipe: +15% de dano no chefe por colega no covil, +10% de XP por colega perto e as curas (como a da Liss) curam a equipe.</p>
               <button className="xp-link text-rose-300" onClick={leaveTeam}><LogOut className="h-3 w-3" /> Sair da equipe</button>
             </div>
           ) : (
@@ -846,9 +1105,11 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
         )}
       </aside>
 
+      {shop && <ShopModal store={store} onClose={() => setShop(false)} />}
+
       {reward && (
         <div className="xp-reward" onClick={() => setReward(null)}>
-          <div className="xp-reward-card" onClick={(e) => e.stopPropagation()}>
+          <div className="xp-reward-card" onClick={(ev) => ev.stopPropagation()}>
             <p className="xp-eyebrow">Chefe Mundial derrotado!</p>
             <h3 className="font-display text-2xl font-bold">Você ficou em {reward.rank}º de {reward.players}</h3>
             <div className="my-4 flex flex-wrap justify-center gap-3">
@@ -869,6 +1130,90 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   );
 }
 
+function PotSlot({ k, icon, n, label, onClick, cd }: { k: string; icon: string; n: number; label: string; onClick: () => void; cd: number }) {
+  return (
+    <button className={`xp-pot ${n <= 0 ? "is-empty" : ""}`} onClick={onClick} title={`${label} — tecla ${k}`}>
+      <span>{icon}</span>
+      <b>{n}</b>
+      <kbd>{k}</kbd>
+      {cd > 0 && <i className="xp-pot-cd" style={{ height: `${Math.min(100, (cd / 1000) * 100)}%` }} />}
+    </button>
+  );
+}
+
+function ShopModal({ store, onClose }: { store: ReturnType<typeof useAdvStore>; onClose: () => void }) {
+  const s = store.s;
+  const items: { k: "pot" | "big" | "elixir"; icon: string; name: string; desc: string; have: number }[] = [
+    { k: "pot", icon: "🧪", name: "Poção de Vida", desc: "Cura 45% da vida. Também serve no jogo da Aventura.", have: s.potions },
+    { k: "big", icon: "❤️‍🔥", name: "Poção Grande", desc: "Enche a vida toda na hora.", have: s.explore.bigPots },
+    { k: "elixir", icon: "⚗️", name: "Elixir de Fúria", desc: "+30% de ataque e +10% de crítico por 60s.", have: s.explore.elixirs },
+  ];
+  const buy = (k: "pot" | "big" | "elixir", n: number) => {
+    if (store.buyExplore(k, n)) { sfx("coin"); toast.success("Comprado!"); } else toast.error("Ouro insuficiente");
+  };
+  return (
+    <div className="xp-reward" onClick={onClose}>
+      <div className="xp-shop" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3">
+          <span className="xp-shop-npc"><MerchantArt /></span>
+          <div className="min-w-0 flex-1">
+            <p className="xp-eyebrow">Mercador do Acampamento</p>
+            <h3 className="font-display text-lg font-bold">"Vai encarar o Imperador? Leve umas poções!"</h3>
+            <p className="mt-1 text-sm text-[#ffd34d]">🪙 {fmt(s.gold)} de ouro</p>
+          </div>
+          <button className="xp-link" onClick={onClose}>Fechar</button>
+        </div>
+        <div className="mt-4 space-y-2">
+          {items.map((it) => {
+            const p = store.exploreShopPrice(it.k);
+            return (
+              <div key={it.k} className="xp-shop-row">
+                <span className="text-2xl">{it.icon}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold">{it.name} <small className="text-muted-foreground">· você tem {it.have}</small></p>
+                  <p className="text-[11.5px] text-muted-foreground">{it.desc}</p>
+                </div>
+                <button className="xp-btn xp-btn-gold" disabled={s.gold < p} onClick={() => buy(it.k, 1)}>1 · 🪙{fmt(p)}</button>
+                <button className="xp-btn xp-btn-dark" disabled={s.gold < p * 10} onClick={() => buy(it.k, 10)}>10 · 🪙{fmt(p * 10)}</button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** efeitos visuais das habilidades e dos ataques do chefe */
+function FxView({ f, now }: { f: Fx; now: number }) {
+  const p = Math.min(1, (now - f.at) / f.dur);
+  const st = { ["--c" as string]: f.color, ["--p" as string]: p } as React.CSSProperties;
+  if ((f.kind === "beam" || f.kind === "fire" || f.kind === "drain" || f.kind === "shot" || f.kind === "slash") && f.x2 != null) {
+    const len = Math.hypot(f.x2 - f.x, (f.y2 ?? f.y) - f.y);
+    const ang = Math.atan2((f.y2 ?? f.y) - f.y, f.x2 - f.x);
+    if (f.kind === "slash") return <span className="xfx xfx-slash" style={{ ...st, left: f.x2 - 50, top: (f.y2 ?? f.y) - 50 }} />;
+    return (
+      <span className={`xfx xfx-${f.kind}`} style={{ ...st, left: f.x, top: f.y, width: len, transform: `rotate(${ang}rad)` }}>
+        <i style={{ left: `${p * 100}%` }} />
+      </span>
+    );
+  }
+  if (f.kind === "breath" && f.x2 != null) {
+    const len = Math.hypot(f.x2 - f.x, (f.y2 ?? f.y) - f.y);
+    const ang = Math.atan2((f.y2 ?? f.y) - f.y, f.x2 - f.x);
+    return <span className="xfx xfx-breath" style={{ ...st, left: f.x, top: f.y - (f.r ?? 60), width: len, height: (f.r ?? 60) * 2, transform: `rotate(${ang}rad)` }} />;
+  }
+  if (f.kind === "cow" && f.x2 != null) {
+    return (
+      <span className="xfx xfx-cow" style={{ ...st, left: f.x - (f.r ?? 200) + p * (f.r ?? 200) * 2, top: f.y - 40 }}>
+        <CowArt />
+      </span>
+    );
+  }
+  const r = f.r ?? (f.kind === "heal" || f.kind === "buff" || f.kind === "shield" ? 70 : f.kind === "move" ? 18 : f.kind === "claw" ? 40 : 60);
+  return <span className={`xfx xfx-${f.kind}`} style={{ ...st, left: f.x - r, top: f.y - r, width: r * 2, height: r * 2 }} />;
+}
+
 function xpNeed(lvl: number) {
   return Math.round(30 * Math.pow(1.16, lvl - 1));
 }
@@ -877,29 +1222,7 @@ function makeMon(id: number, spot: number, sp: ExploreSpot, best: number): Mon {
   const p = spawnPoint(sp);
   const b = exploreMonster(sp, best);
   const [c1, c2] = MON_COLORS[b.kind];
-  return { id, spot, x: p.x, y: p.y, hp: b.hp, max: b.max, atk: b.atk, lvl: b.lvl, elite: b.elite, kind: b.kind, c1, c2, dead: 0, cd: 1, aggro: false, hitAt: 0, face: 1 };
+  return { id, spot, x: p.x, y: p.y, hp: b.hp, max: b.max, atk: b.atk, lvl: b.lvl, elite: b.elite, kind: b.kind, c1, c2, dead: 0, cd: 1, aggro: false, hitAt: 0, face: 1, stun: 0, curse: 0, atkAt: 0 };
 }
 
-function makeDeco() {
-  const out: { x: number; y: number; e: string; s: number }[] = [];
-  let seed = 7;
-  const r = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  const zones = [...EXPLORE_SPOTS.map((sp) => ({ x: sp.x, y: sp.y, r: sp.r + 10 })), { ...EXPLORE_CAMP }, { ...EXPLORE_BOSS_AREA }];
-  for (let i = 0; i < 160; i++) {
-    const x = r() * EXPLORE_W, y = r() * EXPLORE_H;
-    if (zones.some((z) => Math.hypot(z.x - x, z.y - y) < z.r + 20)) continue;
-    const e = y < 600 && x > 1500 ? (r() < 0.5 ? "🪨" : "🔥") : r() < 0.55 ? "🌲" : r() < 0.5 ? "🌳" : r() < 0.5 ? "🪨" : "🌿";
-    out.push({ x, y, e, s: 22 + r() * 18 });
-  }
-  return out.sort((a, b) => a.y - b.y);
-}
 
-const DecoLayer = memo(function DecoLayer({ deco }: { deco: { x: number; y: number; e: string; s: number }[] }) {
-  return (
-    <>
-      {deco.map((d, i) => (
-        <span key={i} className="xp-deco" style={{ left: d.x, top: d.y, fontSize: d.s }}>{d.e}</span>
-      ))}
-    </>
-  );
-});
