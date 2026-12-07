@@ -587,7 +587,7 @@ export type Save = {
   chests: Record<ChestKind, number>;
   shop: { items: Item[]; at: number };
   lastSeen: number;
-  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number };
+  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number; afk: { spot: number; since: number; hero: HeroId } | null; pk: number; deaths: number; mode: "paz" | "hostil" | "massacre" };
 };
 
 function starter(cls: HeroId, name: string): Item {
@@ -622,7 +622,7 @@ function fresh(): Save {
     pets: { owned: {}, active: null, pity: 0, tickets: 3, pulls: 0 },
     stats2: { chests: 0, fusions: 0, bestR: 0, maxPlus: 0 },
     chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
-    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1 },
+    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1, afk: null, pk: 0, deaths: 0, mode: "paz" },
   };
 }
 
@@ -1576,7 +1576,7 @@ export class AdvStore {
       item = makeExploreItem(lvl, { classes: this.owned, luck: spot.exLuck });
       s.explore.exItems++;
       if (!this.addItem(item, "exploracao")) item = null;
-    } else if (Math.random() < 0.1 * (elite ? 2 : 1)) {
+    } else if (Math.random() < 0.16 * (elite ? 2 : 1)) {
       item = makeItem(lvl, { classes: this.owned, luck: 2 + spot.exLuck, minR: elite ? 2 : 1 });
       if (!this.addItem(item, "exploracao")) item = null;
     }
@@ -1620,6 +1620,88 @@ export class AdvStore {
     else this.s.explore.elixirs += n;
     this.emit();
     return true;
+  }
+  /* ---------- caça parada no spot (continua mesmo fora do jogo) ---------- */
+  startAfk(spot: number, hero: HeroId) {
+    this.s.explore.afk = { spot, since: Date.now(), hero };
+    this.emit();
+  }
+  /** recolhe o que o herói caçou enquanto você estava fora (até 8h, 60% do ritmo normal) */
+  collectAfk() {
+    const s = this.s;
+    const a = s.explore.afk;
+    if (!a) return null;
+    s.explore.afk = null;
+    const secs = Math.min(8 * 3600, (Date.now() - a.since) / 1000);
+    const sp = EXPLORE_SPOTS[a.spot];
+    if (!sp || secs < 60 || !s.heroes[a.hero]?.owned) { this.emit(); return null; }
+    const st = heroStats(s, a.hero);
+    const mon = exploreMonster(sp, s.best);
+    const killTime = Math.max(2, mon.hp / Math.max(1, st.dps) + 1.2);
+    // se o herói é fraco para o spot, rende bem menos
+    const danger = (mon.atk * (60 / (60 + st.def))) / Math.max(1, st.hp);
+    const eff = danger > 0.08 ? 0.25 : danger > 0.04 ? 0.45 : 0.6;
+    const kills = Math.floor((secs / killTime) * eff);
+    if (kills < 1) { this.emit(); return null; }
+    const U = upMods(s);
+    const lvl = mon.lvl;
+    const gold = Math.round(kills * 3 * Math.pow(1.12, lvl - 1) * (1 + (U.gold + st.gold) / 100));
+    const xp = Math.round(kills * 5 * Math.pow(1.11, lvl - 1) * sp.xpMul * (1 + U.xp / 100));
+    s.gold += gold;
+    s.total += kills;
+    s.explore.kills += kills;
+    const up = this.gainXp(xp);
+    const items: Item[] = [];
+    const nEx = Math.min(12, Math.floor(kills * sp.exChance * 0.8 + Math.random()));
+    for (let i = 0; i < nEx; i++) {
+      const it = makeExploreItem(lvl, { classes: this.owned, luck: sp.exLuck });
+      s.explore.exItems++;
+      if (this.addItem(it, "exploracao")) items.push(it);
+    }
+    const nN = Math.min(20, Math.floor(kills * 0.05));
+    for (let i = 0; i < nN; i++) {
+      const it = makeItem(lvl, { classes: this.owned, luck: 2 + sp.exLuck, minR: 1 });
+      if (this.addItem(it, null)) items.push(it);
+    }
+    this.emit();
+    return { mins: Math.round(secs / 60), kills, gold, xp, up, items, spot: sp.name };
+  }
+  setPvpMode(m: "paz" | "hostil" | "massacre") {
+    this.s.explore.mode = m;
+    this.emit();
+  }
+  addPk() { this.s.explore.pk++; this.emit(); }
+  addDeath() { this.s.explore.deaths++; this.emit(); }
+
+  /* ---------- mercado ---------- */
+  takeForMarket(id: string) {
+    const i = this.s.inv.findIndex((x) => x.id === id);
+    if (i < 0 || this.s.inv[i].lock) return null;
+    const [it] = this.s.inv.splice(i, 1);
+    this.emit();
+    this.persist();
+    return it;
+  }
+  receiveItem(it: Item) {
+    if (this.s.inv.length >= BAG_SIZE) return false;
+    it.id = uid();
+    it.lock = false;
+    this.s.inv.unshift(it);
+    if (it.r > this.s.stats2.bestR) this.s.stats2.bestR = it.r;
+    this.emit();
+    this.persist();
+    return true;
+  }
+  spendGold(n: number) {
+    if (this.s.gold < n) return false;
+    this.s.gold -= n;
+    this.emit();
+    return true;
+  }
+  addGold(n: number) {
+    this.s.gold += n;
+    this.emit();
+    this.persist();
   }
   addBossDmg(d: number) {
     this.s.explore.bossDmg += d;

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import {
-  Crown, Crosshair, Home, LogOut, Mail, Map as MapIcon, Shield, Skull, Store, Swords, UserPlus, Users, Zap,
+  Anchor, Crown, Crosshair, Home, LogOut, Mail, Map as MapIcon, Moon, Shield, ShoppingCart, Skull, Store, Swords, UserRound, UserPlus, Users, Zap,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats,
+  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower,
   useAdvStore, type ExploreSpot, type HeroId, type Item, type MonsterKind,
 } from "@/game/adventure";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
@@ -16,6 +16,8 @@ import { sfx, unlockAudio } from "@/game/sfx";
 import { Avatar } from "@/components/Avatar";
 import { CowArt } from "@/components/LissAdventure";
 import { AbyssEmperor, ExploreDeco, ExploreGround, MERCHANT, MerchantArt } from "@/game/exploreArt";
+import { PetSprite } from "@/game/pets";
+import { FriendRowView, InspectModal, MarketModal, loadProfiles, profileName, useFriends } from "@/components/GameSocial";
 
 /* ------------------------------------------------------------------ */
 type Mon = {
@@ -23,7 +25,19 @@ type Mon = {
   kind: MonsterKind; c1: string; c2: string; dead: number; cd: number; aggro: boolean; hitAt: number; face: 1 | -1; stun: number; curse: number; atkAt: number;
 };
 type Float = { id: number; x: number; y: number; t: string; c: string; at: number; big?: boolean };
-type Other = { id: string; name: string; hero: HeroId; x: number; y: number; rx: number; ry: number; hp: number; mhp: number; dead: boolean; team: string | null; act: number; face: 1 | -1; at: number };
+type Other = { id: string; name: string; hero: HeroId; x: number; y: number; rx: number; ry: number; hp: number; mhp: number; dead: boolean; team: string | null; act: number; face: 1 | -1; at: number; mode?: PvpMode; pet?: string | null };
+type PvpMode = "paz" | "hostil" | "massacre";
+const MODE_INFO: Record<PvpMode, { label: string; icon: string; color: string; desc: string }> = {
+  paz: { label: "Pacífico", icon: "🕊️", color: "#e5e7eb", desc: "Não ataca jogadores. Só quem está em Massacre pode te atacar." },
+  hostil: { label: "Hostil", icon: "⚔️", color: "#fb923c", desc: "Pode atacar e ser atacado por quem também está Hostil ou em Massacre." },
+  massacre: { label: "Massacre", icon: "☠️", color: "#ef4444", desc: "Pode atacar qualquer um (menos a sua equipe) e todos podem te atacar." },
+};
+/** regra estilo MIR4: quem pode atacar quem */
+function canHit(att: PvpMode, vic: PvpMode) {
+  if (att === "paz") return false;
+  if (att === "massacre") return true;
+  return vic !== "paz";
+}
 type Boss = { kill_no: number; lvl: number; hp: number; max_hp: number; alive: boolean; spawn_at: string; killed_at: string | null };
 type Team = { id: string; name: string; leader: string };
 type Member = { user_id: string; team_id: string };
@@ -81,14 +95,22 @@ function ExplorationInner({ uid }: { uid: string }) {
       </div>
     );
   }
-  if (!playing || !hero) return <HeroPick store={store} hero={hero} onEnter={(h) => { store.setExploreHero(h); unlockAudio(); setPlaying(true); }} />;
+  if (!playing || !hero) return <HeroPick uid={uid} store={store} hero={hero} onEnter={(h) => { store.setExploreHero(h); unlockAudio(); setPlaying(true); }} />;
   return <World uid={uid} myName={myName} hero={hero} store={store} onExit={() => setPlaying(false)} />;
 }
 
 /* ------------------------------ escolher herói ------------------------------ */
-function HeroPick({ store, hero, onEnter }: { store: ReturnType<typeof useAdvStore>; hero: HeroId | null; onEnter: (h: HeroId) => void }) {
+function HeroPick({ uid, store, hero, onEnter }: { uid: string; store: ReturnType<typeof useAdvStore>; hero: HeroId | null; onEnter: (h: HeroId) => void }) {
   const s = store.s;
   const [sel, setSel] = useState<HeroId | null>(hero ?? store.lineup[0] ?? "liss");
+  const [afk, setAfk] = useState<ReturnType<typeof store.collectAfk>>(null);
+  const [market, setMarket] = useState(false);
+  const [insp, setInsp] = useState(false);
+  const afkRun = s.explore.afk;
+  const collect = () => {
+    const r = store.collectAfk();
+    if (r) { sfx("victory"); setAfk(r); } else toast("Ainda não deu tempo de caçar nada (mínimo 1 minuto).");
+  };
   return (
     <div className="xp-panel space-y-4 p-5">
       <div>
@@ -117,8 +139,32 @@ function HeroPick({ store, hero, onEnter }: { store: ReturnType<typeof useAdvSto
           );
         })}
       </div>
+      {afkRun && (
+        <div className="xp-afk">
+          <Moon className="h-5 w-5 text-[#a78bfa]" />
+          <div className="min-w-0 flex-1 text-sm">
+            <b>{HEROES[afkRun.hero].name}</b> está caçando sozinho em <b>{EXPLORE_SPOTS[afkRun.spot]?.name}</b> há {fmtDur(Date.now() - afkRun.since)} (máx. 8h).
+          </div>
+          <button className="xp-btn xp-btn-gold" onClick={collect}>Recolher caça</button>
+        </div>
+      )}
+      {afk && (
+        <div className="xp-afk xp-afk-done">
+          <div className="min-w-0 flex-1 text-sm">
+            <b>Caça parada em {afk.spot}</b> ({afk.mins} min): {fmt(afk.kills)} monstros · +{fmt(afk.xp)} XP{afk.up ? ` · subiu ${afk.up} nível(is)` : ""} · +{fmt(afk.gold)} ouro · {afk.items.length} itens
+            <div className="mt-1 flex flex-wrap gap-1">{afk.items.slice(0, 16).map((it) => <span key={it.id} title={it.name}><ItemIcon it={it} size={26} /></span>)}</div>
+          </div>
+          <button className="xp-link" onClick={() => setAfk(null)}>ok</button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
-        <button className="xp-btn xp-btn-gold" disabled={!sel} onClick={() => sel && onEnter(sel)}>
+        <button className="xp-btn xp-btn-dark" onClick={() => setMarket(true)}><ShoppingCart className="h-4 w-4" /> Mercado</button>
+        <button className="xp-btn xp-btn-dark" onClick={() => setInsp(true)}><UserRound className="h-4 w-4" /> Meu personagem</button>
+        {market && <MarketModal store={store} me={uid} onClose={() => setMarket(false)} />}
+        {insp && <InspectModal userId={uid} me={uid} onClose={() => setInsp(false)} />}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="xp-btn xp-btn-gold" disabled={!sel || !!afkRun} onClick={() => sel && onEnter(sel)} title={afkRun ? "Recolha a caça parada primeiro" : ""}>
           <MapIcon className="h-4 w-4" /> Entrar na Exploração
         </button>
         <span className="text-xs text-muted-foreground">
@@ -207,7 +253,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   // ---- estado da simulação (refs) ----
   const me = useRef({
     x: EXPLORE_CAMP.x, y: EXPLORE_CAMP.y, tx: null as number | null, ty: null as number | null, hp: st.hp, dead: 0, cd: 0, face: 1 as 1 | -1, act: 0, hurtAt: 0,
-    target: null as number | "boss" | null, cds: [0, 0, 0, 0], shield: 0,
+    target: null as number | "boss" | string | null, cds: [0, 0, 0, 0], shield: 0,
     buffs: [] as { until: number; atk?: number; aspd?: number; crit?: number; def?: number; regen?: number; icon: string; name: string }[],
     potCd: 0, castAt: 0, castName: "",
   });
@@ -242,6 +288,22 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   const chan = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const nameRef = useRef(myName);
   nameRef.current = myName;
+  const mode = (s.explore.mode ?? "paz") as PvpMode;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const [pin, setPin] = useState<number | null>(null);
+  const pinRef = useRef(pin);
+  pinRef.current = pin;
+  const pet = petById(s.pets.active);
+  const petRef = useRef({ x: EXPLORE_CAMP.x - 40, y: EXPLORE_CAMP.y, cd: 1, sp: 6, revived: 0, act: 0 });
+  const petDefRef = useRef(pet);
+  petDefRef.current = pet;
+  const petStars = pet ? s.pets.owned[pet.id] ?? 1 : 0;
+  const petStarsRef = useRef(petStars);
+  petStarsRef.current = petStars;
+  const [inspect, setInspect] = useState<string | null>(null);
+  const [market, setMarket] = useState<{ sellTo: string | null } | null>(null);
+  const fr = useFriends(uid);
 
   const float = (x: number, y: number, t: string, c: string, big = false) => {
     floats.current.push({ id: ++fid.current, x, y, t, c, at: performance.now(), big });
@@ -276,7 +338,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     const list: Mon[] = [];
     let id = 0;
     EXPLORE_SPOTS.forEach((sp, i) => {
-      for (let k = 0; k < 7; k++) list.push(makeMon(++id, i, sp, s.best));
+      for (let k = 0; k < 10; k++) list.push(makeMon(++id, i, sp, s.best));
     });
     mons.current = list;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -414,6 +476,30 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       m.hp = Math.min(stRef.current.hp, m.hp + h);
       float(m.x, m.y - 100, `+${fmt(Math.round(h))} (${p.from})`, "#5ef08a");
       addFx({ kind: "heal", x: m.x, y: m.y, color: "#5ef08a", dur: 700 });
+    });
+    ch.on("broadcast", { event: "pvp" }, ({ payload }) => {
+      const p = payload as { to: string; from: string; fromName: string; dmg: number; mode: PvpMode };
+      if (p.to !== uid) return;
+      const m = me.current;
+      if (m.dead || inCircle(m, EXPLORE_CAMP)) return;
+      const o = others.current.get(p.from);
+      if (o?.team && o.team === myTeamRef.current) return;
+      if (!canHit(p.mode, modeRef.current)) return;
+      const d = damageMe(p.dmg * 0.5);
+      float(m.x, m.y - 100, `-${fmt(Math.round(d))} (${p.fromName})`, "#ff3b3b");
+      addFx({ kind: "claw", x: m.x, y: m.y - 30, color: "#ff3b3b", dur: 300 });
+      if (m.hp <= 0 && !m.dead) {
+        void chan.current?.send({ type: "broadcast", event: "pvpkill", payload: { to: p.from, victim: nameRef.current } });
+        toast.error(`☠️ ${p.fromName} te derrotou!`);
+      }
+    });
+    ch.on("broadcast", { event: "pvpkill" }, ({ payload }) => {
+      const p = payload as { to: string; victim: string };
+      if (p.to !== uid) return;
+      store.addPk();
+      sfx("victory");
+      toast.success(`⚔️ Você derrotou ${p.victim}!`);
+      if (me.current.target === `p:${p.to}`) me.current.target = null;
     });
     ch.on("broadcast", { event: "invite" }, ({ payload }) => {
       const p = payload as { to: string; fromName: string; team: string; teamName: string };
@@ -569,10 +655,11 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, []);
 
-  const nearest = (p: { x: number; y: number }, max: number) => {
+  const nearest = (p: { x: number; y: number }, max: number, spot?: number | null) => {
     let best: Mon | null = null, bd = max;
     for (const mo of mons.current) {
       if (mo.dead) continue;
+      if (spot != null && mo.spot !== spot) continue;
       const d = dist(mo, p);
       if (d < bd) { bd = d; best = mo; }
     }
@@ -609,7 +696,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     if (mo.hp <= 0) killMon(mo);
   };
   const killMon = (mo: Mon) => {
-    mo.dead = performance.now() + rnd(4000, 7000);
+    mo.dead = performance.now() + rnd(1200, 2200);
     const sp = EXPLORE_SPOTS[mo.spot];
     const teamNear = myTeamRef.current ? [...others.current.values()].filter((o) => o.team === myTeamRef.current && dist(o, me.current) < 500).length : 0;
     const r = store.exploreKill(sp, mo.lvl, mo.elite);
@@ -652,11 +739,20 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
         if (k.has("d") || k.has("arrowright")) vx += 1;
         if (!vx && !vy && m.target == null && m.tx == null && autoRef.current) {
           if (inArena && b?.alive) m.target = "boss";
-          else { const n = nearest(m, 520); if (n) m.target = n.id; }
+          else {
+            const pinned = pinRef.current;
+            const n = nearest(m, pinned != null ? 900 : 520, pinned);
+            if (n) m.target = n.id;
+            else if (pinned != null && !inCircle(m, EXPLORE_SPOTS[pinned], -40)) { m.tx = EXPLORE_SPOTS[pinned].x; m.ty = EXPLORE_SPOTS[pinned].y; }
+          }
         }
         let tgt: { x: number; y: number } | null = null;
         if (m.target === "boss") {
           if (b?.alive && inCircle(m, EXPLORE_BOSS_AREA, 60)) tgt = { x: EXPLORE_BOSS_AREA.x, y: EXPLORE_BOSS_AREA.y };
+          else m.target = null;
+        } else if (typeof m.target === "string" && m.target.startsWith("p:")) {
+          const o = others.current.get(m.target.slice(2));
+          if (o && !o.dead && canHit(modeRef.current, o.mode ?? "paz") && !(o.team && o.team === myTeamRef.current) && !inCircle(o, EXPLORE_CAMP) && !inCircle(m, EXPLORE_CAMP, -10)) tgt = { x: o.rx, y: o.ry };
           else m.target = null;
         } else if (m.target != null) {
           const mo = mons.current.find((x) => x.id === m.target);
@@ -698,7 +794,15 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
           m.face = tgt.x >= m.x ? 1 : -1;
           const dmg = e.atk * rnd(0.9, 1.1);
           if (m.target === "boss") { hitBoss(dmg, e.crit); sfx(ranged ? "arrow" : "hit"); }
-          else {
+          else if (typeof m.target === "string" && m.target.startsWith("p:")) {
+            const id = m.target.slice(2);
+            const c = Math.random() * 100 < e.crit;
+            const d = Math.round(dmg * (c ? 2 : 1));
+            void chan.current?.send({ type: "broadcast", event: "pvp", payload: { to: id, from: uid, fromName: nameRef.current, dmg: d, mode: modeRef.current } });
+            const o = others.current.get(id);
+            if (o) float(o.rx, o.ry - 70, c ? `${fmt(d / 2)}!` : fmt(d / 2), "#fca5a5");
+            sfx(ranged ? "arrow" : "hit");
+          } else {
             const mo = mons.current.find((x) => x.id === m.target);
             if (mo) { hitMon(mo, dmg, e.crit); sfx(ranged ? "arrow" : "swing"); }
           }
@@ -764,9 +868,56 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
         if (e.regen) m.hp = Math.min(stt.hp, m.hp + stt.hp * e.regen * dt);
         if (store.s.autoPot && !safe && m.hp < stt.hp * 0.3) actRef.current.potion(m.hp < stt.hp * 0.15 && store.s.explore.bigPots > 0 ? "big" : "pot");
         if (m.hp <= 0) {
-          m.hp = 0; m.dead = now + 6000; m.target = null; m.shield = 0; m.buffs = [];
-          sfx("defeat");
-          toast.error("Você caiu! Voltando ao acampamento…");
+          const pd2 = petDefRef.current;
+          if (pd2?.special === "revive" && now - petRef.current.revived > 300000) {
+            petRef.current.revived = now;
+            m.hp = stt.hp * 0.4;
+            addFx({ kind: "heal", x: m.x, y: m.y, r: 120, color: "#fde047", dur: 1000 });
+            float(m.x, m.y - 130, `🐱 ${pd2.name} te ressuscitou!`, "#fde047", true);
+            sfx("heal");
+          } else {
+            m.hp = 0; m.dead = now + 6000; m.target = null; m.shield = 0; m.buffs = [];
+            store.addDeath();
+            sfx("defeat");
+            toast.error("Você caiu! Voltando ao acampamento…");
+          }
+        }
+      }
+      // pet: segue o herói e ajuda na luta
+      const pd = petDefRef.current;
+      if (pd) {
+        const pr = petRef.current;
+        const fx0 = m.x - m.face * 46, fy0 = m.y + 8;
+        const dp = Math.hypot(fx0 - pr.x, fy0 - pr.y);
+        if (dp > 4) { const k2 = Math.min(1, (dt * 260) / dp); pr.x += (fx0 - pr.x) * k2; pr.y += (fy0 - pr.y) * k2; }
+        if (dp > 600) { pr.x = fx0; pr.y = fy0; }
+        if (!m.dead) {
+          const pw = 0.25 + petStarsRef.current * 0.08 + pd.r * 0.06;
+          pr.cd -= dt; pr.sp -= dt;
+          const tId = m.target;
+          const tMon = typeof tId === "number" ? mons.current.find((x) => x.id === tId && !x.dead) : null;
+          const onBoss = tId === "boss" && bossRef.current?.alive;
+          if (pr.cd <= 0 && (tMon || onBoss)) {
+            pr.cd = 1.4; pr.act = now;
+            const d = e.atk * pw * rnd(0.9, 1.1);
+            if (tMon) { addFx({ kind: "shot", x: pr.x, y: pr.y - 20, x2: tMon.x, y2: tMon.y - 20, color: "#fde68a", dur: 200 }); hitMon(tMon, d, 5); }
+            else { addFx({ kind: "shot", x: pr.x, y: pr.y - 20, x2: EXPLORE_BOSS_AREA.x, y2: EXPLORE_BOSS_AREA.y - 60, color: "#fde68a", dur: 200 }); hitBoss(d, 5); }
+          }
+          if (pr.sp <= 0) {
+            if (pd.special === "fire" && (tMon || onBoss)) {
+              pr.sp = 8; pr.act = now;
+              const c = tMon ? { x: tMon.x, y: tMon.y } : { x: EXPLORE_BOSS_AREA.x, y: EXPLORE_BOSS_AREA.y };
+              addFx({ kind: "meteor", x: c.x, y: c.y, r: 110, color: "#f97316", dur: 600 });
+              for (const mo of mons.current) if (!mo.dead && dist(mo, c) < 110) hitMon(mo, e.atk * pw * 3, 10, true);
+              if (onBoss) hitBoss(e.atk * pw * 3, 10);
+              float(pr.x, pr.y - 50, "🔥 Sopro de Fogo", "#fb923c");
+            } else if (pd.special === "heal" && m.hp < stt.hp * 0.85) {
+              pr.sp = 10; pr.act = now;
+              m.hp = Math.min(stt.hp, m.hp + stt.hp * 0.1);
+              addFx({ kind: "heal", x: m.x, y: m.y, color: "#f0abfc", dur: 700 });
+              float(pr.x, pr.y - 50, "✨ +10% vida", "#f0abfc");
+            } else if (!pd.special || pd.special === "revive") pr.sp = 5;
+          }
         }
       }
       if (bossAi.current.animUntil < now) bossAi.current.anim = "idle";
@@ -812,7 +963,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
           lastSend = now;
           void chan.current?.send({
             type: "broadcast", event: "pos",
-            payload: { id: uid, name: nameRef.current, hero, x: Math.round(m.x), y: Math.round(m.y), hp: Math.round(m.hp), mhp: Math.round(stt.hp), dead: !!m.dead, team: myTeamRef.current, act: m.act, face: m.face },
+            payload: { id: uid, name: nameRef.current, hero, x: Math.round(m.x), y: Math.round(m.y), hp: Math.round(m.hp), mhp: Math.round(stt.hp), dead: !!m.dead, team: myTeamRef.current, act: m.act, face: m.face, mode: modeRef.current, pet: petDefRef.current?.species ?? null },
           });
         }
       }
@@ -833,6 +984,9 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     const wx = e.clientX - r.left + cam.x, wy = e.clientY - r.top + cam.y;
     const m = me.current;
     if (dist({ x: wx, y: wy }, { x: MERCHANT.x, y: MERCHANT.y - 40 }) < 50) { setShop(true); return; }
+    const pl = [...others.current.values()].find((o) => dist({ x: o.rx, y: o.ry - 40 }, { x: wx, y: wy }) < 40);
+    if (pl) { setInspect(pl.id); return; }
+    if (dist({ x: m.x, y: m.y - 40 }, { x: wx, y: wy }) < 34) { setInspect(uid); return; }
     const mo = mons.current.find((x) => !x.dead && dist(x, { x: wx, y: wy - 20 }) < 40);
     if (mo) { m.target = mo.id; m.tx = null; return; }
     if (bossRef.current?.alive && dist({ x: wx, y: wy }, { x: EXPLORE_BOSS_AREA.x, y: EXPLORE_BOSS_AREA.y - 60 }) < 120) { m.target = "boss"; m.tx = null; return; }
@@ -900,7 +1054,11 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
 
             {[...others.current.values()].map((o) => (
               <div key={o.id} className={`xp-player ${o.dead ? "is-dead" : ""}`} style={{ left: o.rx - 28, top: o.ry - 86 }}>
-                <span className={`xp-name ${o.team && o.team === myTeam ? "is-team" : ""}`}>{o.team && o.team === myTeam ? "🛡️ " : ""}{o.name}</span>
+                {o.pet && <span className="xp-pet" style={{ left: -34, top: 52 }}><PetSprite species={o.pet as never} size={30} /></span>}
+                {m.target === `p:${o.id}` && <span className="xp-tgt" style={{ bottom: -4 }} />}
+                <span className={`xp-name ${o.team && o.team === myTeam ? "is-team" : fr.friends.includes(o.id) ? "is-friend" : ""}`} style={!(o.team && o.team === myTeam) && o.mode && o.mode !== "paz" ? { color: MODE_INFO[o.mode].color } : undefined}>
+                  {o.team && o.team === myTeam ? "🛡️ " : o.mode && o.mode !== "paz" ? `${MODE_INFO[o.mode].icon} ` : ""}{o.name}
+                </span>
                 <span className="xp-hp xp-hp-p"><i style={{ width: `${(o.hp / Math.max(1, o.mhp)) * 100}%` }} /></span>
                 <span className="xp-fig" style={{ transform: `scaleX(${o.face})` }}>
                   <HeroSprite id={o.hero} pose={o.dead ? "dead" : performance.now() - o.act < 250 ? (RANGED.includes(o.hero) ? "shoot" : "attack") : "idle"} />
@@ -909,7 +1067,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
             ))}
 
             <div className={`xp-player is-me ${m.dead ? "is-dead" : ""}`} style={{ left: m.x - 28, top: m.y - 86 }}>
-              <span className="xp-name is-me">{myName}</span>
+              <span className="xp-name is-me" style={mode !== "paz" ? { color: MODE_INFO[mode].color } : undefined}>{mode !== "paz" ? `${MODE_INFO[mode].icon} ` : ""}{myName}</span>
               <span className="xp-hp xp-hp-p"><i style={{ width: `${(m.hp / st.hp) * 100}%` }} />{m.shield > 0 && <i className="xp-hp-shield" style={{ width: `${Math.min(100, (m.shield / st.hp) * 100)}%` }} />}</span>
               {m.shield > 0 && <span className="xp-shield-bubble" />}
               {m.buffs.length > 0 && <span className="xp-buff-aura" style={{ ["--c" as string]: HEROES[hero].color }} />}
@@ -918,6 +1076,11 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
               </span>
             </div>
 
+            {pet && (
+              <span className={`xp-pet is-mine ${now - petRef.current.act < 250 ? "is-act" : ""}`} style={{ left: petRef.current.x - 20, top: petRef.current.y - 40 }} title={`${pet.name} (${petStars}★)`}>
+                <PetSprite species={pet.species} size={40} />
+              </span>
+            )}
             {fx.current.map((f) => <FxView key={f.id} f={f} now={now} />)}
             {floats.current.map((f) => (
               <span key={f.id} className={`xp-float ${f.big ? "is-big" : ""}`} style={{ left: f.x, top: f.y, color: f.c, opacity: 1 - (now - f.at) / 1300, transform: `translate(-50%, ${-(now - f.at) / 25}px) scale(${f.big ? 1 + Math.max(0, 0.4 - (now - f.at) / 600) : 1})` }}>{f.t}</span>
@@ -948,7 +1111,22 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
 
           {/* menu do topo (estilo MIR4) */}
           <div className="xp-topmenu" onPointerDown={(ev) => ev.stopPropagation()}>
+            <button onClick={() => setInspect(uid)} title="Ver meu personagem"><UserRound className="h-4 w-4" /><span>Herói</span></button>
             <button onClick={() => setShop(true)} title="Loja do mercador"><Store className="h-4 w-4" /><span>Loja</span></button>
+            <button onClick={() => setMarket({ sellTo: null })} title="Mercado: comprar e vender itens com o pessoal"><ShoppingCart className="h-4 w-4" /><span>Mercado</span></button>
+            <button className={pin != null ? "is-on" : ""} onClick={() => {
+              if (pin != null) { setPin(null); toast("Herói solto: caça em qualquer lugar"); return; }
+              const i = EXPLORE_SPOTS.findIndex((sp) => inCircle(me.current, sp));
+              if (i < 0) return toast.error("Entre num spot de caça para fixar");
+              setPin(i); setAuto(true); toast.success(`Fixado em ${EXPLORE_SPOTS[i].name}: só caça aqui e volta sozinho`);
+            }} title="Fixar o herói neste spot"><Anchor className="h-4 w-4" /><span>{pin != null ? "Fixo" : "Fixar"}</span></button>
+            <button onClick={() => {
+              const i = pin ?? EXPLORE_SPOTS.findIndex((sp) => inCircle(me.current, sp));
+              if (i < 0) return toast.error("Vá até um spot de caça primeiro");
+              store.startAfk(i, hero);
+              toast.success(`${HEROES[hero].name} vai ficar caçando em ${EXPLORE_SPOTS[i].name}, mesmo com você fora (até 8h). Volte para recolher!`);
+              onExit();
+            }} title="Deixar caçando com o jogo fechado"><Moon className="h-4 w-4 text-[#a78bfa]" /><span>Offline</span></button>
             <button onClick={() => goTo(EXPLORE_CAMP.x, EXPLORE_CAMP.y)} title="Voltar ao acampamento"><Home className="h-4 w-4" /><span>Base</span></button>
             <button onClick={() => goTo(EXPLORE_BOSS_AREA.x - 170, EXPLORE_BOSS_AREA.y + 130)} title="Ir até o chefe mundial"><Skull className="h-4 w-4 text-[#ff6b6b]" /><span>Chefe</span></button>
             <button onClick={onExit} title="Trocar herói"><LogOut className="h-4 w-4" /><span>Sair</span></button>
@@ -965,6 +1143,13 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
                 {m.buffs.map((b2, i) => <span key={i} className="xp-buff" title={b2.name}>{b2.icon}<i>{Math.ceil((b2.until - now) / 1000)}</i></span>)}
                 <span className="xp-stat" title="Ataque com buffs">⚔ {fmt(Math.round(e.atk))}</span>
                 <span className="xp-stat" title="Crítico">✦ {e.crit.toFixed(0)}%</span>
+              </div>
+              <div className="xp-modes">
+                {(Object.keys(MODE_INFO) as PvpMode[]).map((k) => (
+                  <button key={k} className={mode === k ? "is-on" : ""} style={{ ["--c" as string]: MODE_INFO[k].color }} onClick={() => { store.setPvpMode(k); toast(`${MODE_INFO[k].icon} Modo ${MODE_INFO[k].label}: ${MODE_INFO[k].desc}`); }} title={`${MODE_INFO[k].label}: ${MODE_INFO[k].desc}`}>
+                    {MODE_INFO[k].icon} {MODE_INFO[k].label}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -1073,13 +1258,35 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
         </div>
 
         <div className="xp-panel p-3">
+          <p className="xp-eyebrow flex items-center gap-1"><UserPlus className="h-3 w-3" /> Amigos ({fr.friends.length})</p>
+          {fr.incoming.length > 0 && (
+            <div className="mt-1 space-y-1">
+              {fr.incoming.map((id) => (
+                <div key={id} className="xp-mem xp-req">
+                  <span className="min-w-0 flex-1 truncate text-[12px]">📨 {profileName(id)} quer ser seu amigo</span>
+                  <button className="xp-link" onClick={() => fr.request(id)}>Aceitar</button>
+                  <button className="xp-link text-rose-300" onClick={() => fr.remove(id)}>Recusar</button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="mt-1 space-y-1">
+            {fr.friends.map((id) => (
+              <FriendRowView key={id} id={id} online={online.some((o) => o.id === id)} onInspect={() => setInspect(id)} onRemove={() => fr.remove(id)} />
+            ))}
+            {!fr.friends.length && !fr.incoming.length && <p className="text-[11px] text-muted-foreground">Clique num jogador no mapa (ou na lista abaixo) para ver o personagem e adicionar como amigo.</p>}
+            {fr.outgoing.length > 0 && <p className="text-[10.5px] text-muted-foreground">Pedidos enviados: {fr.outgoing.map(profileName).join(", ")}</p>}
+          </div>
+        </div>
+
+        <div className="xp-panel p-3">
           <p className="xp-eyebrow flex items-center gap-1"><Zap className="h-3 w-3" /> Explorando agora ({online.length + 1})</p>
           <div className="mt-1 space-y-1">
             <div className="xp-mem"><span className="min-w-0 flex-1 truncate text-[12px] font-bold">{myName} (você)</span></div>
             {online.map((o) => (
               <div key={o.id} className="xp-mem">
                 <HeroFace id={o.hero} size={20} />
-                <span className="min-w-0 flex-1 truncate text-[12px]">{o.name}{o.team && o.team === myTeam ? " 🛡️" : ""}</span>
+                <button className="min-w-0 flex-1 truncate text-left text-[12px] hover:underline" onClick={() => setInspect(o.id)}>{o.name}{o.team && o.team === myTeam ? " 🛡️" : ""}</button>
                 {myTeam && o.team !== myTeam && <button className="xp-link" onClick={() => invite(o.id)} title="Convidar para a equipe"><UserPlus className="h-3 w-3" /> Convidar</button>}
                 {!myTeam && o.team && <button className="xp-link" onClick={() => joinTeam(o.team!)}><Mail className="h-3 w-3" /> Entrar</button>}
               </div>
@@ -1106,6 +1313,29 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       </aside>
 
       {shop && <ShopModal store={store} onClose={() => setShop(false)} />}
+      {market && <MarketModal store={store} me={uid} sellTo={market.sellTo} onClose={() => setMarket(null)} />}
+      {inspect && (() => {
+        const o = others.current.get(inspect);
+        const can = !!o && canHit(mode, o.mode ?? "paz") && !(o.team && o.team === myTeam);
+        return (
+          <InspectModal
+            userId={inspect}
+            me={uid}
+            onClose={() => setInspect(null)}
+            actions={{
+              friend: fr.friends.includes(inspect) ? undefined : () => void fr.request(inspect),
+              invite: myTeam && o?.team !== myTeam ? () => invite(inspect) : undefined,
+              sell: () => { setInspect(null); setMarket({ sellTo: inspect }); },
+              attack: o && mode !== "paz" ? () => {
+                if (!can) return toast.error(o.mode === "paz" ? "Ele está Pacífico: só o modo Massacre pode atacar" : "Não dá para atacar este jogador");
+                me.current.target = `p:${inspect}`; me.current.tx = null; setInspect(null);
+                toast(`⚔️ Atacando ${o.name}!`);
+              } : undefined,
+              attackLabel: o && !can ? `Atacar (bloqueado)` : "Atacar",
+            }}
+          />
+        );
+      })()}
 
       {reward && (
         <div className="xp-reward" onClick={() => setReward(null)}>
@@ -1226,3 +1456,8 @@ function makeMon(id: number, spot: number, sp: ExploreSpot, best: number): Mon {
 }
 
 
+
+function fmtDur(ms: number) {
+  const m = Math.floor(ms / 60000);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
+}

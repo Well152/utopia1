@@ -339,7 +339,7 @@ function StatLines({ it, cmp }: { it: Item; cmp?: Item | null }) {
   );
 }
 
-function ItemCard({ it, children, cmp, cmpLabel }: { it: Item; children?: React.ReactNode; cmp?: Item | null; cmpLabel?: string }) {
+export function ItemCard({ it, children, cmp, cmpLabel }: { it: Item; children?: React.ReactNode; cmp?: Item | null; cmpLabel?: string }) {
   const r = RARITIES[it.r];
   return (
     <div className="rounded-xl border p-3" style={{ borderColor: r.color + "66", background: `linear-gradient(160deg, ${r.color}1f, transparent 60%)` }}>
