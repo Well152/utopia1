@@ -89,10 +89,10 @@ export const RARITIES = [
   { name: "Incomum", color: "#4ade80", mult: 1.4, w: 25 },
   { name: "Raro", color: "#60a5fa", mult: 2, w: 10 },
   { name: "Épico", color: "#c084fc", mult: 3, w: 4 },
-  { name: "Lendário", color: "#fb923c", mult: 4.5, w: 0.9 },
-  { name: "Mítico", color: "#ff5fae", mult: 7, w: 0.1 },
-  { name: "Divino", color: "#fde047", mult: 10, w: 0.025 },
-  { name: "Cósmico", color: "#22d3ee", mult: 14, w: 0.006 },
+  { name: "Lendário", color: "#fb923c", mult: 4.5, w: 0.4 },
+  { name: "Mítico", color: "#ff5fae", mult: 7, w: 0.04 },
+  { name: "Divino", color: "#fde047", mult: 10, w: 0.008 },
+  { name: "Cósmico", color: "#22d3ee", mult: 14, w: 0.0015 },
   // só na Exploração (não caem no jogo normal)
   { name: "Ancestral", color: "#ff3b3b", mult: 19, w: 0 },
   { name: "Celestial", color: "#fff1b8", mult: 25, w: 0 },
@@ -405,8 +405,8 @@ export function monsterFor(stage: number, boss: boolean, elite = false): Monster
   const mapBoss = boss && isMapBossStage(stage);
   const def = boss ? (mapBoss ? sc.boss : { ...pick(sc.mons), name: `${pick(sc.mons).name.split(" ")[0]} Gigante` }) : pick(sc.mons);
   const mult = mapBoss ? 16 : boss ? 7.5 : elite ? 3 : rnd(0.9, 1.15);
-  const hp = Math.round(45 * Math.pow(MON_HP_GROWTH, stage - 1) * mult);
-  const atk = 6.5 * Math.pow(MON_ATK_GROWTH, stage - 1) * (mapBoss ? 2.2 : boss ? 1.5 : elite ? 1.4 : 1);
+  const hp = Math.round(45 * 1.4 * Math.pow(MON_HP_GROWTH, stage - 1) * mult);
+  const atk = 6.5 * 1.25 * Math.pow(MON_ATK_GROWTH, stage - 1) * (mapBoss ? 2.2 : boss ? 1.5 : elite ? 1.4 : 1);
   const name = elite ? `${def.name} Elite` : def.name;
   return { ...def, name, boss, mapBoss, elite, hp, max: hp, atk, spd: mapBoss ? 0.8 : boss ? 0.75 : rnd(0.7, 0.9), stage };
 }
@@ -450,7 +450,9 @@ export type ChestKind = keyof typeof CHESTS;
 export const chestPrice = (k: ChestKind, best: number) => CHESTS[k].price * unit(best);
 export const sellPrice = (it: Item) => Math.round(unit(it.lvl) * 2 * RARITIES[it.r].mult * (1 + it.plus * 0.5));
 export const enhanceCost = (it: Item) => Math.round(unit(it.lvl) * 6 * RARITIES[it.r].mult * Math.pow(1.55, it.plus));
-export const enhanceChance = (it: Item) => Math.max(25, 100 - it.plus * 6);
+export const enhanceChance = (it: Item) => Math.max(8, 100 - it.plus * 7 - (it.plus >= 10 ? 10 : 0));
+/** a partir do +5, falhar pode QUEBRAR o item (some para sempre). Pedra de Proteção evita. */
+export const breakChance = (it: Item) => (it.plus < 5 ? 0 : Math.min(60, 10 + (it.plus - 5) * 5));
 export const recruitPrice = (h: HeroId, best: number) => HEROES[h].price * unit(Math.max(best, HEROES[h].unlock));
 export const DAILY: { id: string; name: string; key: "kills" | "bosses" | "chests" | "items" | "time"; goal: number; reward: { gold?: number; chest?: ChestKind; potions?: number }; label: string }[] = [
   { id: "k150", name: "Derrote 150 monstros", key: "kills", goal: 150, reward: { gold: 40, chest: "f" }, label: "40× ouro da fase + Baú de Ferro" },
@@ -575,6 +577,8 @@ export type Save = {
   tree: Record<HeroId, Record<string, number>>;
   cos: { owned: string[]; eq: Record<HeroId, Partial<Record<CosKind, string>>> };
   bagExtra: number;
+  protect: number; // Pedras de Proteção (evitam quebrar no aprimoramento)
+  useProtect: boolean;
   rec: { dmg: Record<HeroId, number>; best: Record<HeroId, number>; wipes: number; mapBosses: number; time: number; elites: number };
   inv: Item[];
   potions: number;
@@ -616,7 +620,7 @@ function fresh(): Save {
     party: ["liss"],
     tree: { liss: {}, kael: {}, nyra: {}, tora: {}, sweet: {}, tome: {}, grigri: {} },
     cos: { owned: [], eq: { liss: {}, kael: {}, nyra: {}, tora: {}, sweet: {}, tome: {}, grigri: {} } },
-    bagExtra: 0,
+    bagExtra: 0, protect: 2, useProtect: true,
     rec: {
       dmg: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0 },
       best: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0 },
@@ -666,6 +670,8 @@ function migrate(raw: Record<string, unknown>): Save {
     s.explore.mats = { herb: 0, ore: 0, crystal: 0, ember: 0, ...(s.explore.mats ?? {}) };
     s.explore.loot = [...(s.explore.loot ?? [])].slice(0, 40);
     if (typeof s.bagExtra !== "number") s.bagExtra = 0;
+    if (typeof s.protect !== "number") s.protect = 2;
+    if (typeof s.useProtect !== "boolean") s.useProtect = true;
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
     s.chests = { ...f.chests, ...(s.chests ?? {}) };
     s.tree = { ...f.tree, ...(s.tree ?? {}) };
@@ -800,7 +806,7 @@ export function spotsFor(mapId = 1): ExploreSpot[] {
 }
 
 /** chances de raridade dos itens exclusivos (Lendário em diante) */
-const EX_RARITY_W = [0, 0, 0, 0, 50, 28, 13, 6, 2.4, 0.5, 0.1];
+const EX_RARITY_W = [0, 0, 0, 0, 64, 25, 8, 2.2, 0.8, 0.15, 0.03];
 export function rollExRarity(luck = 1, minR = 4, maxR = NORMAL_MAX_R) {
   const pool = EX_RARITY_W.map((w, i) => (i < minR || i > maxR ? 0 : w * (i >= 7 ? luck : i >= 5 ? Math.sqrt(luck) : 1)));
   const total = pool.reduce((a, b) => a + b, 0);
@@ -830,8 +836,8 @@ export function exploreMonster(spot: ExploreSpot, best: number) {
   const lvl = Math.max(1, best + spot.dl);
   const kind = pick(spot.kinds);
   const elite = Math.random() < 0.08;
-  const hp = Math.round(45 * Math.pow(MON_HP_GROWTH, lvl - 1) * 0.55 * (elite ? 3 : 1));
-  const atk = 6.5 * Math.pow(MON_ATK_GROWTH, lvl - 1) * 0.55 * (elite ? 1.5 : 1);
+  const hp = Math.round(45 * Math.pow(MON_HP_GROWTH, lvl - 1) * 0.8 * (elite ? 3 : 1));
+  const atk = 6.5 * Math.pow(MON_ATK_GROWTH, lvl - 1) * 0.75 * (elite ? 1.5 : 1);
   return { kind, lvl, elite, hp, max: hp, atk };
 }
 
@@ -1215,16 +1221,17 @@ export class AdvStore {
     return true;
   }
   /** itens especiais da loja */
-  specialPrice(k: "tickets" | "xp" | "mats") {
+  specialPrice(k: "tickets" | "xp" | "mats" | "protect") {
     const u = unit(this.s.best);
-    return k === "tickets" ? u * 150 : k === "xp" ? u * 80 : u * 60;
+    return k === "tickets" ? u * 150 : k === "xp" ? u * 80 : k === "protect" ? u * 260 : u * 60;
   }
-  buySpecial(k: "tickets" | "xp" | "mats") {
+  buySpecial(k: "tickets" | "xp" | "mats" | "protect") {
     const s = this.s;
     const c = this.specialPrice(k);
     if (s.gold < c) return false;
     s.gold -= c;
-    if (k === "tickets") s.pets.tickets += 10;
+    if (k === "protect") s.protect = (s.protect ?? 0) + 1;
+    else if (k === "tickets") s.pets.tickets += 10;
     else if (k === "xp") this.gainXp(Math.round(xpReq(s.lvl) * 0.5));
     else for (const m of ["herb", "ore", "crystal", "ember"] as MatKind[]) s.explore.mats[m] = (s.explore.mats[m] ?? 0) + 5;
     this.emit();
@@ -1232,17 +1239,18 @@ export class AdvStore {
   }
   /** tenta aprimorar uma vez cada peça equipada */
   enhanceAll(h: HeroId) {
-    let ok = 0, fail = 0, spent = 0;
+    let ok = 0, fail = 0, spent = 0, broke = 0;
     for (const { id } of SLOTS) {
       const it = this.s.heroes[h].eq[id];
       if (!it || it.plus >= MAX_PLUS) continue;
+      if (it.plus >= 5 && !(this.s.useProtect && this.s.protect > 0)) continue; // não arrisca quebrar no automático
       const c = enhanceCost(it);
       if (this.s.gold < c) break;
       spent += c;
       const r = this.enhance(h, id);
-      if (r === "ok") ok++; else if (r === "fail") fail++;
+      if (r === "ok") ok++; else if (r === "fail" || r === "saved") fail++; else if (r === "broke") broke++;
     }
-    return { ok, fail, spent };
+    return { ok, fail, spent, broke };
   }
   unequipAll(h: HeroId) {
     let n = 0;
@@ -1450,7 +1458,7 @@ export class AdvStore {
     s.total++;
     const up = this.gainXp(xp);
     let drop: Item | null = null;
-    if (m.boss || m.elite || Math.random() < 0.09 * (1 + upMods(s).drop / 100)) {
+    if ((m.mapBoss || (m.boss && Math.random() < 0.6) || (m.elite && Math.random() < 0.35)) || Math.random() < 0.045 * (1 + upMods(s).drop / 100)) {
       drop = makeItem(m.stage, { minR: m.mapBoss ? 2 : m.boss || m.elite ? 1 : 0, luck: m.mapBoss ? 5 : m.boss ? 3 : m.elite ? 2 : 1, classes: this.owned });
       this.addItem(drop, m.mapBoss || m.boss ? "chefe" : "drop");
     }
@@ -1517,7 +1525,7 @@ export class AdvStore {
     s.gold += gold;
     s.total += kills;
     const up = this.gainXp(xp);
-    const items = Math.min(5, Math.floor(kills * 0.06));
+    const items = Math.min(4, Math.floor(kills * 0.025));
     for (let i = 0; i < items; i++) this.addItem(makeItem(s.stage, { classes: this.owned }), null);
     s.lastSeen = Date.now();
     this.emit();
@@ -1729,7 +1737,9 @@ export class AdvStore {
       const c = enhanceCost(it);
       if (this.s.gold < c) break;
       n++; spent += c;
-      if (this.enhance(h, slot) === "ok") return { ok: true, n, spent };
+      const r = this.enhance(h, slot);
+      if (r === "ok") return { ok: true, n, spent };
+      if (r === "broke") return { ok: false, n, spent, broke: true };
     }
     return { ok: false, n, spent };
   }
@@ -1743,6 +1753,16 @@ export class AdvStore {
     const ok = Math.random() * 100 < enhanceChance(it);
     if (ok) it.plus++;
     if (it.plus > s.stats2.maxPlus) s.stats2.maxPlus = it.plus;
+    if (!ok && Math.random() * 100 < breakChance(it)) {
+      if (s.useProtect && (s.protect ?? 0) > 0) {
+        s.protect--;
+        this.emit();
+        return "saved" as const;
+      }
+      delete s.heroes[h].eq[slot];
+      this.emit();
+      return "broke" as const;
+    }
     this.emit();
     return ok ? ("ok" as const) : ("fail" as const);
   }
@@ -1765,11 +1785,11 @@ export class AdvStore {
     this.tickDaily({ kills: 1 });
     const up = this.gainXp(xp);
     let item: Item | null = null;
-    if (Math.random() < spot.exChance * (elite ? 3 : 1) * (1 + U.drop / 100)) {
+    if (Math.random() < spot.exChance * 0.45 * (elite ? 3 : 1) * (1 + U.drop / 100)) {
       item = makeExploreItem(lvl, { classes: this.owned, luck: spot.exLuck });
       s.explore.exItems++;
       if (!this.addItem(item, "exploracao")) item = null;
-    } else if (Math.random() < 0.16 * (elite ? 2 : 1)) {
+    } else if (Math.random() < 0.07 * (elite ? 2 : 1)) {
       item = makeItem(lvl, { classes: this.owned, luck: 2 + spot.exLuck, minR: elite ? 2 : 1 });
       if (!this.addItem(item, "exploracao")) item = null;
     }
@@ -1871,13 +1891,13 @@ export class AdvStore {
     s.explore.kills += kills;
     const up = this.gainXp(xp);
     const items: Item[] = [];
-    const nEx = Math.min(12, Math.floor(kills * sp.exChance * 0.8 + Math.random()));
+    const nEx = Math.min(6, Math.floor(kills * sp.exChance * 0.3 + Math.random() * 0.7));
     for (let i = 0; i < nEx; i++) {
       const it = makeExploreItem(lvl, { classes: this.owned, luck: sp.exLuck });
       s.explore.exItems++;
       if (this.addItem(it, "exploracao")) items.push(it);
     }
-    const nN = Math.min(20, Math.floor(kills * 0.05));
+    const nN = Math.min(10, Math.floor(kills * 0.02));
     for (let i = 0; i < nN; i++) {
       const it = makeItem(lvl, { classes: this.owned, luck: 2 + sp.exLuck, minR: 1 });
       if (this.addItem(it, null)) items.push(it);
@@ -1885,6 +1905,7 @@ export class AdvStore {
     this.emit();
     return { mins: Math.round(secs / 60), kills, gold, xp, up, items, spot: sp.name };
   }
+  setUseProtect(v: boolean) { this.s.useProtect = v; this.emit(); }
   setPvpMode(m: "paz" | "hostil" | "massacre") {
     this.s.explore.mode = m;
     this.emit();
@@ -1946,8 +1967,9 @@ export class AdvStore {
     const sp = spotsFor(Math.floor(boxIdx / 6) + 1)[boxIdx % 6];
     const lvl = Math.max(1, s.best + sp.dl);
     const out: Item[] = [];
-    for (let i = 0; i < 2; i++) {
-      const it = i === 0 || Math.random() < 0.35
+    const n = Math.random() < 0.3 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const it = i === 0 && Math.random() < 0.6
         ? makeExploreItem(lvl, { classes: this.owned, luck: sp.exLuck * 1.5 })
         : makeItem(lvl, { classes: this.owned, luck: 4 + sp.exLuck, minR: 2 });
       it.trade = Math.random() < 0.5;

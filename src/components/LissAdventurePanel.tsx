@@ -8,7 +8,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   BAG_SIZE, CHESTS, COSMETICS, DAILY, ACHIEVEMENTS, PETS, PET_RARITIES, PET_MAX_STARS, PITY_LEGEND, petById, petPower, summonCost, type PetDef, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, cubeCost, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
-  chestOdds, chestPrice, setInfo, NORMAL_MAX_R, HERO_SKINS, skinPrice, bagCost, BAG_STEP, BAG_MAX_EXTRA, RARITY_SET, PLUS_SET, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
+  chestOdds, chestPrice, setInfo, breakChance, NORMAL_MAX_R, HERO_SKINS, skinPrice, bagCost, BAG_STEP, BAG_MAX_EXTRA, RARITY_SET, PLUS_SET, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
 import { SLOT_ICON } from "@/game/sprites";
@@ -535,10 +535,10 @@ function CharSheet({ store, hero, sel, onSel }: { store: AdvStore; hero: HeroId;
           <div className="grid grid-cols-2 gap-1.5">
             <button className={`${btnS} justify-center`} onClick={() => {
               const r = store.enhanceAll(hero);
-              if (!r.ok && !r.fail) return toast.error("Sem ouro ou tudo no máximo");
-              sfx(r.ok ? "level" : "click");
-              toast(`Aprimorar tudo: ${r.ok} subiram, ${r.fail} falharam (gastou ${fmt(r.spent)})`);
-            }} title="Tenta aprimorar uma vez cada peça equipada"><Hammer className="h-3.5 w-3.5" /> Aprimorar tudo</button>
+              if (!r.ok && !r.fail && !r.broke) return toast.error("Sem ouro, tudo no máximo ou peças +5 sem Pedra de Proteção");
+              sfx(r.broke ? "defeat" : r.ok ? "level" : "click");
+              toast(`Aprimorar tudo: ${r.ok} subiram, ${r.fail} falharam${r.broke ? `, ${r.broke} QUEBRARAM 💥` : ""} (gastou ${fmt(r.spent)})`);
+            }} title="Tenta aprimorar uma vez cada peça equipada (peças +5 ou mais só se tiver Pedra de Proteção)"><Hammer className="h-3.5 w-3.5" /> Aprimorar tudo</button>
             <button className={`${btnS} justify-center`} onClick={() => { const n = store.unequipAll(hero); toast(n ? `${n} peças voltaram para a mochila` : "Nada para tirar (ou mochila cheia)"); }} title="Tira todos os equipamentos deste herói">
               <X className="h-3.5 w-3.5" /> Tirar tudo
             </button>
@@ -600,12 +600,15 @@ function EquipPane({ store, hero, sel }: { store: AdvStore; hero: HeroId; sel: S
     const r = store.enhance(hero, sel);
     if (r === "gold") toast.error("Ouro insuficiente");
     else if (r === "ok") { sfx("level"); toast.success(`Sucesso! Agora está +${s.heroes[hero].eq[sel]?.plus}`); }
-    else if (r === "fail") toast.error("O aprimoramento falhou… (o item não quebra)");
+    else if (r === "fail") { sfx("click"); toast.error("O aprimoramento falhou…"); }
+    else if (r === "saved") { sfx("shield"); toast("🛡️ Falhou e ia QUEBRAR, mas a Pedra de Proteção salvou o item!"); }
+    else if (r === "broke") { sfx("defeat"); toast.error(`💥 O item QUEBROU e foi destruído!`, { duration: 6000 }); }
   };
   const enhanceAuto = () => {
     const r = store.enhanceUntil(hero, sel, 10);
     if (!r.n) return toast.error("Ouro insuficiente");
     if (r.ok) { sfx("level"); toast.success(`Subiu para +${s.heroes[hero].eq[sel]?.plus} na ${r.n}ª tentativa (gastou ${fmt(r.spent)})`); }
+    else if ("broke" in r && r.broke) { sfx("defeat"); toast.error(`💥 Na ${r.n}ª tentativa o item QUEBROU e foi destruído!`, { duration: 6000 }); }
     else toast.error(`${r.n} tentativas sem sucesso (gastou ${fmt(r.spent)})`);
   };
   return (
@@ -616,12 +619,27 @@ function EquipPane({ store, hero, sel }: { store: AdvStore; hero: HeroId; sel: S
           <p className="mir-sec">{slotLabel} equipado</p>
           {it ? (
             <ItemCard it={it}>
-              <button className={btnP} disabled={it.plus >= MAX_PLUS || s.gold < enhanceCost(it)} onClick={enhance}>
+              <button className={btnP} disabled={it.plus >= MAX_PLUS || s.gold < enhanceCost(it)} onClick={() => {
+                if (breakChance(it) && !(s.useProtect && s.protect > 0) && !window.confirm(`Sem Pedra de Proteção: se falhar, ${breakChance(it)}% de chance de QUEBRAR o item para sempre. Continuar?`)) return;
+                enhance();
+              }}>
                 <Hammer className="h-3.5 w-3.5" />
                 {it.plus >= MAX_PLUS ? "Máximo" : `Aprimorar +${it.plus + 1} · ${fmt(enhanceCost(it))} · ${enhanceChance(it)}%`}
               </button>
               {it.plus < MAX_PLUS && (
-                <button className={btnS} disabled={s.gold < enhanceCost(it)} onClick={enhanceAuto} title="Tenta até 10 vezes seguidas e para quando conseguir">
+                <div className={`enh-risk ${breakChance(it) ? "is-risk" : ""}`}>
+                  <span>Sucesso <b>{enhanceChance(it)}%</b></span>
+                  <span>Quebrar ao falhar <b>{breakChance(it)}%</b></span>
+                  <label title="Gasta 1 Pedra de Proteção quando o item ia quebrar">
+                    <input type="checkbox" checked={s.useProtect} onChange={(e) => store.setUseProtect(e.target.checked)} /> 🛡️ Usar proteção ({s.protect})
+                  </label>
+                </div>
+              )}
+              {it.plus < MAX_PLUS && (
+                <button className={btnS} disabled={s.gold < enhanceCost(it)} onClick={() => {
+                  if (breakChance(it) && !(s.useProtect && s.protect > 0) && !window.confirm(`Sem Pedra de Proteção: cada falha tem ${breakChance(it)}% de chance de QUEBRAR o item para sempre. Continuar?`)) return;
+                  enhanceAuto();
+                }} title="Tenta até 10 vezes seguidas e para quando conseguir">
                   <RefreshCw className="h-3.5 w-3.5" /> Tentar até conseguir (×10)
                 </button>
               )}
@@ -1325,6 +1343,7 @@ function ShopTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =
             ["tickets", "📜 10 Pergaminhos de Invocação", "para invocar pets"],
             ["xp", "✨ Poção de Experiência", "ganha metade de um nível na hora"],
             ["mats", "🧺 Cesta de Materiais", "5 de cada material da Exploração"],
+            ["protect", `🛡️ Pedra de Proteção (você tem ${s.protect})`, "evita que o item quebre ao falhar o aprimoramento (+5 ou mais)"],
           ] as const).map(([k, name, desc]) => (
             <div key={k} className="adv-shop-row">
               <span>{name} <small>{desc}</small></span>

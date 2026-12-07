@@ -2385,3 +2385,83 @@ button.mhud-cur:active { transform: scale(.95); }
 .mir-stats > span:nth-child(1) svg { color: #fb7185; } .mir-stats > span:nth-child(2) svg { color: #4ade80; } .mir-stats > span:nth-child(3) svg { color: #60a5fa; }
 .mir-stats > span:nth-child(4) svg { color: #fbbf24; } .mir-stats > span:nth-child(5) svg { color: #22d3ee; }
 .adv-seg button { transition: background .15s, color .15s; }
+
+/* =========================================================
+   Animações mais realistas dos personagens (vale em todo o jogo)
+   ========================================================= */
+.liss .l-shadow { transform-box: fill-box; transform-origin: center; }
+/* parado: respira devagar, cabeça acompanha com atraso, braços balançam leve */
+.liss.pose-idle .l-all { animation: r-breathe 3s cubic-bezier(.45,0,.55,1) infinite; }
+.liss.pose-idle .l-head { animation: r-head-idle 3s cubic-bezier(.45,0,.55,1) infinite -.35s; }
+.liss.pose-idle .l-arm-l { animation: r-arm-idle 3s ease-in-out infinite; }
+.liss.pose-idle .l-arm-r { animation: r-arm-idle 3s ease-in-out infinite -1.5s; }
+@keyframes r-breathe { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-.6%) scale(1.012, 1.022); } }
+@keyframes r-head-idle { 0%, 100% { transform: rotate(0) translateY(0); } 50% { transform: rotate(-1.6deg) translateY(-.8%); } }
+@keyframes r-arm-idle { 0%, 100% { transform: rotate(2deg); } 50% { transform: rotate(-3deg); } }
+/* andar: passada com fase de apoio e de balanço, quadril sobe e desce 2x por ciclo, leve inclinação */
+.liss.pose-walk .l-all { animation: r-walk-body .62s linear infinite; }
+.liss.pose-walk .l-head { animation: r-walk-head .62s ease-in-out infinite; }
+.liss.pose-walk .l-leg-l { animation: r-walk-leg .62s linear infinite; }
+.liss.pose-walk .l-leg-r { animation: r-walk-leg .62s linear infinite -.31s; }
+.liss.pose-walk .l-arm-l { animation: r-walk-arm .62s ease-in-out infinite -.31s; }
+.liss.pose-walk .l-arm-r { animation: r-walk-arm .62s ease-in-out infinite; }
+.liss.pose-walk .l-shadow { animation: r-shadow .31s ease-in-out infinite alternate; }
+@keyframes r-walk-body {
+  0% { transform: translateY(0) rotate(2.5deg) scale(1.01, .99); }
+  12% { transform: translateY(-2.5%) rotate(2.5deg) scale(.99, 1.015); }
+  25% { transform: translateY(-3.5%) rotate(2deg) scale(.99, 1.015); }
+  50% { transform: translateY(0) rotate(2.5deg) scale(1.01, .99); }
+  62% { transform: translateY(-2.5%) rotate(2.5deg) scale(.99, 1.015); }
+  75% { transform: translateY(-3.5%) rotate(2deg) scale(.99, 1.015); }
+  100% { transform: translateY(0) rotate(2.5deg) scale(1.01, .99); }
+}
+@keyframes r-walk-leg {
+  0% { transform: rotate(26deg) translateY(0); }
+  40% { transform: rotate(-20deg) translateY(0); }
+  50% { transform: rotate(-24deg) translateY(-2%); }
+  75% { transform: rotate(4deg) translateY(-7%); }
+  100% { transform: rotate(26deg) translateY(0); }
+}
+@keyframes r-walk-arm { 0%, 100% { transform: rotate(-24deg); } 50% { transform: rotate(22deg); } }
+@keyframes r-walk-head { 0%, 50%, 100% { transform: rotate(-1deg) translateY(.5%); } 25%, 75% { transform: rotate(1.5deg) translateY(-.5%); } }
+@keyframes r-shadow { from { transform: scale(1, 1); opacity: .35; } to { transform: scale(.82, .8); opacity: .22; } }
+/* correr: mais rápido e mais inclinado */
+.liss.pose-run .l-all { animation: r-walk-body .4s linear infinite; transform: rotate(8deg); }
+.liss.pose-run .l-leg-l { animation: r-walk-leg .4s linear infinite; }
+.liss.pose-run .l-leg-r { animation: r-walk-leg .4s linear infinite -.2s; }
+.liss.pose-run .l-arm-l { animation: r-walk-arm .4s ease-in-out infinite -.2s; }
+.liss.pose-run .l-arm-r { animation: r-walk-arm .4s ease-in-out infinite; }
+/* ataque: prepara (puxa para trás), golpeia rápido com o corpo, e volta */
+.liss.pose-attack .l-all, .liss.pose-attack2 .l-all { animation: r-atk-body .32s cubic-bezier(.3,0,.2,1) both; }
+.liss.pose-attack .l-arm-r, .liss.pose-attack2 .l-arm-r { animation: r-atk-arm .32s cubic-bezier(.3,0,.2,1) both; }
+.liss.pose-attack .l-arm-l, .liss.pose-attack2 .l-arm-l { animation: r-atk-off .32s ease-out both; }
+.liss.pose-attack .l-head, .liss.pose-attack2 .l-head { animation: r-atk-head .32s ease-out both; }
+.liss.pose-attack .l-leg-l, .liss.pose-attack2 .l-leg-l { animation: r-atk-legf .32s ease-out both; }
+.liss.pose-attack .l-leg-r, .liss.pose-attack2 .l-leg-r { animation: r-atk-legb .32s ease-out both; }
+@keyframes r-atk-body { 0% { transform: translateX(0) rotate(0); } 30% { transform: translateX(-5%) rotate(-6deg) scale(1.02, .98); } 48% { transform: translateX(14%) rotate(9deg) scale(.98, 1.03); } 70% { transform: translateX(10%) rotate(6deg); } 100% { transform: translateX(0) rotate(0); } }
+@keyframes r-atk-arm { 0% { transform: rotate(0); } 30% { transform: rotate(-165deg); } 50% { transform: rotate(48deg); } 70% { transform: rotate(30deg); } 100% { transform: rotate(0); } }
+@keyframes r-atk-off { 30% { transform: rotate(22deg); } 50% { transform: rotate(-28deg); } }
+@keyframes r-atk-head { 30% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+@keyframes r-atk-legf { 45%, 70% { transform: rotate(-24deg); } }
+@keyframes r-atk-legb { 45%, 70% { transform: rotate(20deg); } }
+.hero-tora.pose-attack .l-arm-r, .hero-tora.pose-attack2 .l-arm-r { animation: l-bash .3s ease-out; }
+/* tiro / magia: puxa, segura, solta com recuo */
+.liss.pose-shoot .l-all, .liss.pose-shoot2 .l-all { animation: r-shoot .3s ease-out both; }
+@keyframes r-shoot { 0% { transform: translateX(0); } 35% { transform: translateX(2%) rotate(-2deg) scale(1.01, .99); } 55% { transform: translateX(-5%) rotate(-4deg); } 100% { transform: translateX(0); } }
+.liss.pose-cast .l-all { animation: r-cast .6s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes r-cast { 0% { transform: translateY(0) scale(1); } 35% { transform: translateY(2%) scale(1.04, .95); } 60% { transform: translateY(-9%) scale(.97, 1.05); filter: drop-shadow(0 0 8px #fff); } 100% { transform: translateY(0) scale(1); } }
+/* dano: tranco para trás, achata e pisca */
+.liss.pose-hurt .l-all { animation: r-hurt .28s cubic-bezier(.2,.9,.3,1) both; }
+.liss.pose-hurt .l-head { animation: r-hurt-head .28s ease-out both; }
+@keyframes r-hurt { 0% { transform: translateX(0); filter: none; } 25% { transform: translateX(-9%) rotate(-8deg) scale(1.05, .93); filter: brightness(2) saturate(2.2) hue-rotate(-25deg); } 60% { transform: translateX(-3%) rotate(-2deg); } 100% { transform: translateX(0); filter: none; } }
+@keyframes r-hurt-head { 25% { transform: rotate(-10deg); } }
+/* morrer: cai com peso */
+.liss.pose-dead .l-all { animation: r-die .55s cubic-bezier(.5,0,.75,0) forwards; transition: none; }
+@keyframes r-die { 0% { transform: rotate(0); } 30% { transform: rotate(8deg) translateY(-3%); } 100% { transform: rotate(-86deg) translate(-18%, 8%); opacity: .75; } }
+@media (prefers-reduced-motion: reduce) { .liss .l-all, .liss .l-head, .liss .l-leg-l, .liss .l-leg-r, .liss .l-arm-l, .liss .l-arm-r { animation: none !important; } }
+/* aviso de risco no aprimoramento */
+.enh-risk { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; width: 100%; padding: .35rem .55rem; border-radius: .55rem; font-size: 11px; color: var(--color-muted-foreground); background: rgb(255 255 255 / .03); border: 1px solid rgb(255 255 255 / .08); }
+.enh-risk b { color: #fff; }
+.enh-risk.is-risk { border-color: rgb(239 68 68 / .45); background: rgb(239 68 68 / .08); }
+.enh-risk.is-risk span:nth-child(2) b { color: #f87171; }
+.enh-risk label { display: inline-flex; align-items: center; gap: .3rem; margin-left: auto; color: #93c5fd; font-weight: 700; }
