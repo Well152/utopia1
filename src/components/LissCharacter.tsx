@@ -3,7 +3,7 @@ export type LissPose = "idle" | "walk" | "run" | "wave" | "dance" | "sit" | "sle
 
 import { GearArmor, GearAmulet, GearBoot, GearGlove, GearHelm, type GearLook } from "@/game/ItemArt";
 
-export type Look = { gear?: GearLook; o1?: string; o2?: string; head?: string; back?: string; hc1?: string; hc2?: string; bc1?: string; bc2?: string; aura?: string };
+export type Look = { gear?: GearLook; o1?: string; o2?: string; head?: string; back?: string; hc1?: string; hc2?: string; bc1?: string; bc2?: string; aura?: string; skinId?: string };
 
 export function LissCharacter({ pose, talking, blush, weapon, wr = 0, look }: { pose: LissPose; talking: boolean; blush?: boolean; weapon?: string | null; wr?: number; look?: Look }) {
   const clothId = `lCloth-${(look?.o1 ?? "base").replace("#", "")}`;

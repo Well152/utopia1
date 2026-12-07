@@ -1437,7 +1437,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
               {m.shield > 0 && <span className="xp-shield-bubble" />}
               {m.buffs.length > 0 && <span className="xp-buff-aura" style={{ ["--c" as string]: HEROES[hero].color }} />}
               <span className="xp-fig" style={{ transform: `scaleX(${m.face})` }}>
-                <HeroSprite id={hero} weapon={lk.weapon} wr={lk.wr} look={lk.look} pose={m.dead ? "dead" : now - m.castAt < 350 ? "cast" : now - m.act < 220 ? (ranged ? "shoot" : "attack") : m.tx != null || keys.current.size ? "walk" : "idle"} />
+                <HeroSprite id={hero} weapon={lk.weapon} wr={lk.wr} look={lk.look} pose={m.dead ? "dead" : now - m.castAt < 350 ? "cast" : now - m.act < 220 ? (ranged ? "shoot" : "attack") : m.tx != null || keys.current.size ? (m.riding ? "run" : "walk") : "idle"} />
               </span>
             </div>
 
