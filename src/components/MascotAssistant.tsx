@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { speak } from "@/game/voice";
-import { BellRing, ChevronDown, Heart, Laugh, Lightbulb, Music, Sparkles, Swords, Trophy, X } from "lucide-react";
+import { openVoicePicker, speak } from "@/game/voice";
+import { BellRing, ChevronDown, Heart, Mic, Laugh, Lightbulb, Music, Sparkles, Swords, Trophy, X } from "lucide-react";
 import type { Boss } from "@/data/bosses";
 import { formatMinutes24, nowMinutesInRegion } from "@/hooks/use-region";
 import { useGuildData } from "@/hooks/use-guild-data";
@@ -357,6 +357,7 @@ function LissStageInner({ ctx, className, compact }: { ctx: BrainProps; classNam
     { icon: Heart, label: "Carinho", run: () => { setBlush(true); setTimeout(() => setBlush(false), 2200); say({ text: pick(PETS_LINES) }, "happy"); } },
     { icon: Laugh, label: "Piada", run: () => say({ text: pick(JOKES) }, "happy") },
     { icon: Music, label: "Dançar", run: () => { setLine({ text: pick(DANCE_LINES) }); act("dance", 3600); } },
+    { icon: Mic, label: "Minha voz", run: () => openVoicePicker() },
   ];
 
   const clicks = useRef(0);

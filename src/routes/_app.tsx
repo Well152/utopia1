@@ -9,6 +9,7 @@ import { useRegion } from "@/hooks/use-region";
 import { useSpawnAlerts } from "@/hooks/use-spawn-alerts";
 import { LissProvider, LissStage } from "@/components/MascotAssistant";
 import { SiteEffects } from "@/components/SiteEffects";
+import { VoicePicker } from "@/components/VoicePicker";
 import { toast } from "sonner";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Avatar } from "@/components/Avatar";
@@ -314,6 +315,7 @@ function AppLayout() {
       </nav>
 
       <SiteEffects petals={settings.show_petals} intensity={settings.effect_strength} animations={settings.animations_on} />
+      <VoicePicker />
       {settings.show_chat && <ChatPanel />}
     </div>
     </LissProvider>

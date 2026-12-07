@@ -7,7 +7,7 @@ import type { LissPose } from "@/components/LissCharacter";
 import { useLissCtx, useUtaBrain } from "@/components/MascotAssistant";
 import { LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel";
 import { SOURCE_LABEL, shiftFeedQueue, useFeed, type FeedRow } from "@/game/feed";
-import { cycleVoice, isVoiceOn, onVoiceChange, speak, voiceLabel, voiceStyle } from "@/game/voice";
+import { isVoiceOn, onVoiceChange, openVoicePicker, speak, voiceStyleInfo } from "@/game/voice";
 import {
   HEROES, HERO_IDS, KILLS_PER_STAGE, RARITIES, fmt, pointsLeft, recPower, heroStats, monsterFor, scenarioFor, scenarioIndex, useAdvStore, xpReq,
   type HeroId, type Monster, type Stats,
@@ -158,8 +158,8 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
   const [voiceOn, setVoiceOn] = useState(isVoiceOn());
   const [, setVoiceTick] = useState(0);
   useEffect(() => onVoiceChange((v) => { setVoiceOn(v); setVoiceTick((n) => n + 1); }) as () => void, []);
-  const voiceIcon = !voiceOn ? "🔇" : voiceStyle() === "anime" ? "🌸" : "🗣️";
-  const voiceTitle = `${voiceLabel()} — clique para trocar (anime → suave → desligada)`;
+  const voiceIcon = !voiceOn ? "🔇" : voiceStyleInfo().emoji;
+  const voiceTitle = `Voz da Liss: ${voiceOn ? voiceStyleInfo().name : "desligada"} — clique para escolher`;
   useEffect(() => { if (line) speak(line); }, [line]);
   const [menu, setMenu] = useState(false);
   const fid = useRef(0);
@@ -858,7 +858,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
           <button className={`adv-btn hidden sm:grid ${music && !muted ? "is-on" : ""}`} onClick={() => { unlockAudio(); setMusic(!music); }} title={music ? "Desligar música" : "Ligar música de fundo"}>
             <Music className="h-3.5 w-3.5" />
           </button>
-          <button className={`adv-btn hidden sm:grid ${voiceOn ? "is-on" : ""}`} onClick={cycleVoice} title={voiceTitle}>
+          <button className={`adv-btn hidden sm:grid ${voiceOn ? "is-on" : ""}`} onClick={openVoicePicker} title={voiceTitle}>
             <span className="text-[13px] leading-none">{voiceIcon}</span>
           </button>
           <button className="adv-btn" onClick={() => { setMuted(!muted); if (muted) setTimeout(() => sfx("click"), 50); }} title={muted ? "Ligar som" : "Silenciar"}>
@@ -1085,7 +1085,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
             <button className="mhud-round" onClick={() => { setMuted(!muted); if (muted) setTimeout(() => sfx("click"), 50); }} title={muted ? "Ligar som" : "Silenciar"}>
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
-            <button className={`mhud-round ${voiceOn ? "is-on" : ""}`} onClick={cycleVoice} title={voiceTitle}>
+            <button className={`mhud-round ${voiceOn ? "is-on" : ""}`} onClick={openVoicePicker} title={voiceTitle}>
               <span className="text-[13px] leading-none">{voiceIcon}</span>
             </button>
             <button className={`mhud-round ${paused ? "is-on" : ""}`} onClick={() => setPaused((p) => !p)} title={paused ? "Continuar" : "Pausar"}>
