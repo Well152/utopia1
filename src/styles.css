@@ -2472,3 +2472,16 @@ button.mhud-cur:active { transform: scale(.95); }
 .adv-feed-inline .mfeed-text { font-size: 10.5px; }
 .adv-feed-inline .mfeed-tag { width: 1.1rem; height: 1.1rem; font-size: .65rem; }
 @media (max-width: 640px) { .adv-feed-inline { display: none; } }
+
+/* faixa "Drops da guilda" no Painel de Bosses: entre o relógio e o jogo, nunca em cima dos heróis */
+.guild-news { position: relative; z-index: 3; display: flex; align-items: center; gap: .6rem; min-width: 0; height: 34px; padding: 0 .35rem 0 .7rem; border-radius: .8rem;
+  background: linear-gradient(90deg, rgb(40 28 8 / .75), rgb(18 13 5 / .85)); border: 1px solid rgb(243 217 140 / .28); box-shadow: inset 0 1px 0 rgb(255 255 255 / .05); }
+.guild-news-label { display: inline-flex; align-items: center; gap: .4rem; flex-shrink: 0; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #f3d98c; }
+.guild-news-track { position: relative; flex: 1; min-width: 0; height: 26px; }
+.guild-news-track .mfeed { top: 0; left: 50%; width: 100%; height: 26px; background: transparent; box-shadow: none; border: 0; }
+.guild-news-track .mfeed-tag { display: none; }
+@media (max-width: 640px) { .guild-news-label { font-size: 0; gap: 0; } }
+.mfeed-still { position: absolute; top: 50%; left: 0; right: 0; transform: translateY(-50%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .74rem; font-weight: 600; color: #fff; text-shadow: 0 1px 2px #000; padding: 0 .4rem; }
+.mfeed.is-idle { animation: none; }
+.xp-feedwrap .mfeed.is-idle { opacity: .7; }
+.mfeed.is-idle .mfeed-track { mask-image: none; }

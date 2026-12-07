@@ -5,6 +5,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { pushFeedRow, type FeedRow } from "@/game/feed";
 
 /* ------------------------------------------------------------------ */
 /* Heróis                                                              */
@@ -1308,7 +1309,11 @@ export class AdvStore {
       void supabase
         .from("adventure_feed" as never)
         .insert({ user_id: id, kind, rarity: r, name: name.slice(0, 80), source, slot: slot ?? null } as never)
-        .then(() => undefined);
+        .select("*")
+        .single()
+        .then(({ data: row }) => {
+          if (row) pushFeedRow(row as unknown as FeedRow);
+        });
     });
   }
   /** guarda o item; devolve false se foi vendido (mochila cheia ou venda automática) */

@@ -33,6 +33,25 @@ const names = new Map<string, { nome: string; avatar: string | null }>();
 let started = false;
 let users = 0;
 let channel: ReturnType<typeof supabase.channel> | null = null;
+let poll: ReturnType<typeof setInterval> | null = null;
+
+/** coloca linhas novas no mural e na fila do anúncio (sem repetir) */
+async function addRows(raw: FeedRow[]) {
+  const fresh = raw.filter((r) => !state.list.some((x) => x.id === r.id));
+  if (!fresh.length) return;
+  const rows = (await withNames(fresh)).filter((r) => !state.list.some((x) => x.id === r.id));
+  if (!rows.length) return;
+  rows.sort((a, b) => a.id - b.id);
+  set({
+    list: [...rows.slice().reverse(), ...state.list].slice(0, 60),
+    queue: [...state.queue, ...rows].slice(-8),
+  });
+}
+
+/** o próprio jogo avisa na hora (não espera o tempo real) */
+export function pushFeedRow(row: FeedRow) {
+  void addRows([row]);
+}
 
 const emit = () => subs.forEach((f) => f());
 const set = (p: Partial<State>) => {
@@ -61,14 +80,26 @@ function start() {
       .order("created_at", { ascending: false })
       .limit(60);
     const rows = await withNames(((data ?? []) as unknown) as FeedRow[]);
-    set({ list: rows, loaded: true });
+    // o que caiu nos últimos 2 minutos ainda passa na tela
+    const recent = rows.filter((r) => Date.now() - new Date(r.created_at).getTime() < 120_000).reverse().slice(-4);
+    set({ list: rows, loaded: true, queue: [...state.queue, ...recent.filter((r) => !state.queue.some((q) => q.id === r.id))].slice(-8) });
   })();
+  // reserva: se o tempo real cair, busca os novos a cada 20s
+  poll = setInterval(async () => {
+    if (typeof document !== "undefined" && document.hidden) return;
+    const maxId = state.list.reduce((m, r) => Math.max(m, r.id), 0);
+    const { data } = await supabase
+      .from("adventure_feed" as never)
+      .select("*")
+      .gt("id", maxId)
+      .order("id", { ascending: true })
+      .limit(10);
+    if (data?.length) void addRows((data as unknown) as FeedRow[]);
+  }, 20_000);
   channel = supabase
     .channel(`adv-feed-${Math.random().toString(36).slice(2)}`)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "adventure_feed" }, async (p) => {
-      const [row] = await withNames([p.new as FeedRow]);
-      if (state.list.some((r) => r.id === row.id)) return;
-      set({ list: [row, ...state.list].slice(0, 60), queue: [...state.queue, row].slice(-8) });
+      void addRows([p.new as FeedRow]);
     })
     .subscribe();
 }
@@ -76,6 +107,8 @@ function start() {
 function stop() {
   if (channel) void supabase.removeChannel(channel);
   channel = null;
+  if (poll) clearInterval(poll);
+  poll = null;
   started = false;
 }
 

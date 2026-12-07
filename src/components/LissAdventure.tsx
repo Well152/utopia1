@@ -807,7 +807,6 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
             <button className="adv-chest-all" onClick={openAll} title="Abrir todos os baús">abrir todos</button>
           )}
         </div>
-        <div className="adv-feed-inline"><FeedTicker /></div>
         <div className="flex items-center gap-1">
           <span className="adv-chip" title={`XP ${fmt(s.xp)} / ${fmt(xpReq(s.lvl))}`}>
             <b>Nv {s.lvl}</b>
@@ -1165,8 +1164,8 @@ export function CowArt() {
 }
 
 /** Anúncio que passa na tela quando alguém da guilda pega algo raro (estilo MIR4) */
-export function FeedTicker() {
-  const { queue } = useFeed();
+export function FeedTicker({ persistent = false }: { persistent?: boolean }) {
+  const { queue, list } = useFeed();
   const row = queue[0];
   useEffect(() => {
     if (!row) return;
@@ -1174,8 +1173,33 @@ export function FeedTicker() {
     const t = setTimeout(shiftFeedQueue, 11000);
     return () => clearTimeout(t);
   }, [row?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!row) return null;
+  if (!row) return persistent && list[0] ? <TickerIdle row={list[0]} /> : null;
   return <TickerLine key={row.id} row={row} />;
+}
+
+function agoTxt(iso: string) {
+  const m = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 1) return "agora";
+  if (m < 60) return `há ${m} min`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `há ${h} h` : `há ${Math.floor(h / 24)} d`;
+}
+
+/** quando não tem anúncio passando, mostra o último drop parado (a faixa não some) */
+function TickerIdle({ row }: { row: FeedRow }) {
+  const rar = row.kind === "pet" ? PET_RARITIES[row.rarity] : RARITIES[row.rarity];
+  const color = rar?.color ?? "#fb923c";
+  return (
+    <div className="mfeed is-idle" style={{ ["--rc" as string]: color }}>
+      <span className="mfeed-tag">📢</span>
+      <div className="mfeed-track">
+        <span className="mfeed-still">
+          <span className="text-white/55">Último drop · {agoTxt(row.created_at)} ·</span> <b className="text-white">{row.nome ?? "Membro"}</b> obteve{" "}
+          <b style={{ color }}>[{row.name}]</b> <span style={{ color }}>({rar?.name})</span> {SOURCE_LABEL[row.source]}
+        </span>
+      </div>
+    </div>
+  );
 }
 
 function TickerLine({ row }: { row: FeedRow }) {

@@ -14,7 +14,7 @@ import { useI18n } from "@/lib/i18n";
 import { ThemedIcon } from "@/components/ThemedIcon";
 import { ProIcon, IconTile } from "@/components/ProIcon";
 import { lissSay as utaSay, lissCheer } from "@/components/MascotAssistant";
-import { LissAdventure } from "@/components/LissAdventure";
+import { FeedTicker, LissAdventure } from "@/components/LissAdventure";
 import { useSiteSettings } from "@/hooks/use-site-settings";
 
 import {
@@ -380,6 +380,13 @@ function PainelPage() {
               </span>
             </p>
           )}
+        </div>
+        <div className="guild-news lg:col-span-2">
+          <span className="guild-news-label">
+            <span className="relative flex h-1.5 w-1.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#fbbf24]/70 motion-reduce:animate-none" /><span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#fbbf24]" /></span>
+            Drops da guilda
+          </span>
+          <div className="guild-news-track"><FeedTicker persistent /></div>
         </div>
         <LissAdventure className="lg:col-span-2 -mx-6 -mb-6 sm:-mx-7 sm:-mb-7" />
       </section>

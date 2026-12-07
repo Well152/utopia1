@@ -1422,7 +1422,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
               <button className="xp-link" onClick={() => { const lc = s.explore.loot.find((x) => x.map === mapId); if (lc) { me.current.target = null; me.current.tx = lc.x; me.current.ty = lc.y + 10; pendingLoot.current = lc.id; } }}>ir coletar</button>
             </div>
           )}
-          <div className="xp-feedwrap"><FeedTicker /></div>
+          <div className="xp-feedwrap"><FeedTicker persistent /></div>
           {curSpot && !inArena && <div className="xp-where">{curSpot.name} · XP ×{curSpot.xpMul}{altarUntil.current[XS().indexOf(curSpot)] > now ? " · 🔮 altar +25%" : ""}</div>}
           {(() => {
             const inv = invasionNow();
