@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { speak } from "@/game/voice";
 import { BellRing, ChevronDown, Lightbulb, Sparkles, Swords, Trophy, X } from "lucide-react";
 import type { Boss } from "@/data/bosses";
 import { formatMinutes24, nowMinutesInRegion } from "@/hooks/use-region";
@@ -183,6 +184,10 @@ function LissStageInner({ ctx, className, compact }: { ctx: BrainProps; classNam
     [act],
   );
 
+  // fala em voz alta (voz da Liss)
+  useEffect(() => {
+    if (line?.text) speak(line.text);
+  }, [line]);
   // digitação
   useEffect(() => {
     if (!line) return;

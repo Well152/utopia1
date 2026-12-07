@@ -7,6 +7,7 @@ import type { LissPose } from "@/components/LissCharacter";
 import { useLissCtx, useUtaBrain } from "@/components/MascotAssistant";
 import { LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel";
 import { SOURCE_LABEL, shiftFeedQueue, useFeed, type FeedRow } from "@/game/feed";
+import { isVoiceOn, onVoiceChange, setVoice, speak } from "@/game/voice";
 import {
   HEROES, HERO_IDS, KILLS_PER_STAGE, RARITIES, fmt, pointsLeft, recPower, heroStats, monsterFor, scenarioFor, scenarioIndex, useAdvStore, xpReq,
   type HeroId, type Monster, type Stats,
@@ -154,6 +155,9 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
     return () => ro.disconnect();
   }, [big]);
   const [line, setLine] = useState<string | null>(null);
+  const [voiceOn, setVoiceOn] = useState(isVoiceOn());
+  useEffect(() => onVoiceChange(setVoiceOn) as () => void, []);
+  useEffect(() => { if (line) speak(line); }, [line]);
   const [menu, setMenu] = useState(false);
   const fid = useRef(0);
 
@@ -236,6 +240,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
     let t: number | undefined;
     const sayIt = (text: string) => {
       setLine(text);
+      speak(text);
       clearTimeout(t);
       t = window.setTimeout(() => setLine(null), 7000);
     };
@@ -802,7 +807,8 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
             <button className="adv-chest-all" onClick={openAll} title="Abrir todos os baús">abrir todos</button>
           )}
         </div>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="adv-feed-inline"><FeedTicker /></div>
+        <div className="flex items-center gap-1">
           <span className="adv-chip" title={`XP ${fmt(s.xp)} / ${fmt(xpReq(s.lvl))}`}>
             <b>Nv {s.lvl}</b>
             <span className="adv-xp"><span style={{ width: `${xpPct}%` }} /></span>
@@ -849,6 +855,9 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
           </button>
           <button className={`adv-btn hidden sm:grid ${music && !muted ? "is-on" : ""}`} onClick={() => { unlockAudio(); setMusic(!music); }} title={music ? "Desligar música" : "Ligar música de fundo"}>
             <Music className="h-3.5 w-3.5" />
+          </button>
+          <button className={`adv-btn hidden sm:grid ${voiceOn ? "is-on" : ""}`} onClick={() => { setVoice(!voiceOn); if (!voiceOn) speak("Oi! Agora eu falo com você!"); }} title={voiceOn ? "Desligar a voz da Liss" : "Ligar a voz da Liss"}>
+            <span className="text-[13px] leading-none">🗣️</span>
           </button>
           <button className="adv-btn" onClick={() => { setMuted(!muted); if (muted) setTimeout(() => sfx("click"), 50); }} title={muted ? "Ligar som" : "Silenciar"}>
             {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -997,7 +1006,6 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
         </div>
       )}
 
-      {!big && <div className="adv-feed-small"><FeedTicker /></div>}
       {!big && <LissAdventurePanel store={store} tab={panel} onTab={setPanel} />}
     </div>
   );
@@ -1074,6 +1082,9 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
             </button>
             <button className="mhud-round" onClick={() => { setMuted(!muted); if (muted) setTimeout(() => sfx("click"), 50); }} title={muted ? "Ligar som" : "Silenciar"}>
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            </button>
+            <button className={`mhud-round ${voiceOn ? "is-on" : ""}`} onClick={() => { setVoice(!voiceOn); if (!voiceOn) speak("Oi! Agora eu falo com você!"); }} title={voiceOn ? "Desligar a voz da Liss" : "Ligar a voz da Liss"}>
+              <span className="text-[13px] leading-none">🗣️</span>
             </button>
             <button className={`mhud-round ${paused ? "is-on" : ""}`} onClick={() => setPaused((p) => !p)} title={paused ? "Continuar" : "Pausar"}>
               {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
