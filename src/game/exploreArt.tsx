@@ -26,7 +26,7 @@ function build() {
   // borda da floresta
   for (let i = 0; i < 230; i++) {
     const x = r() * EXPLORE_W, y = r() * EXPLORE_H;
-    const zones = [...EXPLORE_SPOTS.map((z) => ({ x: z.x, y: z.y, r: z.r + 30 })), { ...EXPLORE_CAMP, r: EXPLORE_CAMP.r + 30 }, { ...EXPLORE_BOSS_AREA, r: EXPLORE_BOSS_AREA.r + 30 }];
+    const zones = [...EXPLORE_SPOTS.map((z) => ({ x: z.x, y: z.y, r: z.r + 30 })), { ...EXPLORE_CAMP, r: EXPLORE_CAMP.r + 30 }, { ...EXPLORE_BOSS_AREA, r: EXPLORE_BOSS_AREA.r + 30 }, { ...LAKE, r: LAKE.rx + 40 }];
     if (zones.some((z) => Math.hypot(z.x - x, z.y - y) < z.r)) continue;
     if (onPath(x, y)) continue;
     const hot = x > 1550 && y < 700;
@@ -62,6 +62,7 @@ function onPath(x: number, y: number) {
     }
   return false;
 }
+export const LAKE = { x: 330, y: 340, rx: 230, ry: 140 };
 const DECO = build();
 const pathD = (p: [number, number][]) => p.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(" ");
 
@@ -125,6 +126,26 @@ export const ExploreGround = memo(function ExploreGround() {
           <path d={pathD(p)} stroke="#7d6544" strokeWidth="6" fill="none" strokeDasharray="4 26" strokeLinecap="round" />
         </g>
       ))}
+      {/* luz do sol e manchas de grama */}
+      {[[700, 300, 260], [1150, 760, 220], [300, 900, 200], [1650, 1350, 260], [2250, 1300, 200], [1100, 120, 200]].map(([x, y, rr], i) => (
+        <circle key={i} cx={x} cy={y} r={rr} fill="#ffe9a8" opacity=".06" />
+      ))}
+      {/* lago */}
+      <ellipse cx={LAKE.x} cy={LAKE.y + 8} rx={LAKE.rx + 16} ry={LAKE.ry + 14} fill="#6b5538" />
+      <ellipse cx={LAKE.x} cy={LAKE.y} rx={LAKE.rx} ry={LAKE.ry} fill="#1e4f7a" />
+      <ellipse cx={LAKE.x - 20} cy={LAKE.y - 14} rx={LAKE.rx - 40} ry={LAKE.ry - 36} fill="#2a6fa8" />
+      <g className="xg-water" stroke="#bfe6ff" strokeWidth="2" strokeLinecap="round" opacity=".5">
+        <path d={`M${LAKE.x - 120} ${LAKE.y - 30} h40 M${LAKE.x + 20} ${LAKE.y + 10} h50 M${LAKE.x - 60} ${LAKE.y + 50} h30 M${LAKE.x + 90} ${LAKE.y - 50} h30`} />
+      </g>
+      <g fill="#3c8040">
+        <ellipse cx={LAKE.x + 120} cy={LAKE.y + 40} rx="16" ry="7" /><ellipse cx={LAKE.x - 140} cy={LAKE.y + 20} rx="14" ry="6" />
+        <circle cx={LAKE.x + 124} cy={LAKE.y + 38} r="3" fill="#ff8fc4" />
+      </g>
+      {/* bordas do mapa (penhascos) */}
+      <rect width={EXPLORE_W} height="26" fill="#1c2618" />
+      <rect y={EXPLORE_H - 18} width={EXPLORE_W} height="18" fill="#1c2618" />
+      <rect width="18" height={EXPLORE_H} fill="#1c2618" />
+      <rect x={EXPLORE_W - 18} width="18" height={EXPLORE_H} fill="#1c2618" />
       {/* chão de cada spot */}
       {EXPLORE_SPOTS.map((sp) => {
         const fill = { s1: "url(#xg-grass)", s2: "url(#xg-swamp)", s3: "url(#xg-stone)", s4: "url(#xg-crystal)", s5: "url(#xg-void)", s6: "url(#xg-lava)" }[sp.id] ?? sp.ground;
@@ -137,6 +158,8 @@ export const ExploreGround = memo(function ExploreGround() {
           </g>
         );
       })}
+      {/* peças de cada spot */}
+      <SpotPieces />
       {/* acampamento */}
       <circle cx={EXPLORE_CAMP.x} cy={EXPLORE_CAMP.y} r={EXPLORE_CAMP.r + 20} fill="url(#xg-camp)" />
       <circle cx={EXPLORE_CAMP.x} cy={EXPLORE_CAMP.y} r={EXPLORE_CAMP.r - 6} fill="none" stroke="#f3d98c" strokeOpacity=".35" strokeWidth="3" />
@@ -323,6 +346,131 @@ export function AbyssEmperor({ state }: { state: "idle" | "atk" | "cast" | "rage
       <g className="xb-embers" fill="#ff8a2a">
         <circle cx="40" cy="200" r="2.5" /><circle cx="200" cy="190" r="2" /><circle cx="70" cy="60" r="1.8" /><circle cx="180" cy="70" r="2.2" /><circle cx="120" cy="20" r="1.6" />
       </g>
+    </svg>
+  );
+}
+
+const sp = (id: string) => EXPLORE_SPOTS.find((x) => x.id === id)!;
+/** cenário próprio de cada spot (desenhado no chão) */
+function SpotPieces() {
+  const a = sp("s1"), b = sp("s2"), c = sp("s3"), d = sp("s4"), e = sp("s5"), f = sp("s6");
+  return (
+    <g>
+      {/* s1: anel de flores */}
+      {Array.from({ length: 22 }, (_, i) => {
+        const t = (i / 22) * Math.PI * 2;
+        return <circle key={i} cx={a.x + Math.cos(t) * (a.r - 14)} cy={a.y + Math.sin(t) * (a.r - 14)} r="4" fill={["#ff8fc4", "#ffd34d", "#c4b5fd"][i % 3]} opacity=".85" />;
+      })}
+      {/* s2: poças do pântano */}
+      {[[-60, -40, 50, 20], [50, 30, 60, 22], [-20, 80, 40, 14], [80, -70, 36, 12]].map(([dx, dy, rx, ry], i) => (
+        <g key={i} className="xg-water">
+          <ellipse cx={b.x + dx} cy={b.y + dy} rx={rx} ry={ry} fill="#1f3f3a" />
+          <ellipse cx={b.x + dx - 6} cy={b.y + dy - 3} rx={rx * 0.6} ry={ry * 0.5} fill="#2f6b5a" opacity=".7" />
+          <ellipse cx={b.x + dx + rx * 0.4} cy={b.y + dy} rx="7" ry="3" fill="#3c8040" />
+        </g>
+      ))}
+      {/* s3: ruínas (círculo de pedra e muros quebrados) */}
+      <circle cx={c.x} cy={c.y} r={c.r * 0.55} fill="none" stroke="#7d756a" strokeWidth="14" strokeDasharray="40 18" opacity=".7" />
+      <path d={`M${c.x - 140} ${c.y - 90} h60 v14 h-24 v10 h-36z M${c.x + 70} ${c.y + 100} h70 v12 h-30 v12 h-40z`} fill="#8a8170" opacity=".9" />
+      {/* s4: paredão de rocha em volta e cristal central */}
+      <circle cx={d.x} cy={d.y} r={d.r - 6} fill="none" stroke="#24264a" strokeWidth="18" opacity=".8" />
+      <circle cx={d.x} cy={d.y} r={d.r * 0.35} fill="#7dd3fc" opacity=".12" className="xg-pulse" />
+      {/* s5: círculo de runas girando */}
+      <g className="xg-rune" style={{ transformOrigin: `${e.x}px ${e.y}px` }}>
+        <circle cx={e.x} cy={e.y} r={e.r * 0.6} fill="none" stroke="#c084fc" strokeWidth="3" opacity=".7" />
+        <circle cx={e.x} cy={e.y} r={e.r * 0.48} fill="none" stroke="#c084fc" strokeWidth="1.5" strokeDasharray="6 8" opacity=".6" />
+        {Array.from({ length: 8 }, (_, i) => {
+          const t = (i / 8) * Math.PI * 2;
+          return <path key={i} d={`M${e.x + Math.cos(t) * e.r * 0.54} ${e.y + Math.sin(t) * e.r * 0.54} l6 -10 l6 10 l-6 10z`} fill="#e9d5ff" opacity=".8" />;
+        })}
+      </g>
+      {/* s6: poços de lava */}
+      {[[-70, -30, 46, 20], [60, 50, 54, 22], [10, -90, 34, 14]].map(([dx, dy, rx, ry], i) => (
+        <g key={i} className="xg-lava">
+          <ellipse cx={f.x + dx} cy={f.y + dy} rx={rx + 6} ry={ry + 5} fill="#2a1410" />
+          <ellipse cx={f.x + dx} cy={f.y + dy} rx={rx} ry={ry} fill="#ff5a1f" />
+          <ellipse cx={f.x + dx - 6} cy={f.y + dy - 3} rx={rx * 0.5} ry={ry * 0.45} fill="#ffd34d" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** partículas no ar: vagalumes, faíscas, brilhos */
+export const ExploreParticles = memo(function ExploreParticles() {
+  const list: { x: number; y: number; k: string; d: number }[] = [];
+  let q = 3;
+  const rr = () => ((q = (q * 9301 + 49297) % 233280) / 233280);
+  const near = (z: { x: number; y: number; r: number }, n: number, k: string) => {
+    for (let i = 0; i < n; i++) { const t = rr() * Math.PI * 2, d = rr() * z.r; list.push({ x: z.x + Math.cos(t) * d, y: z.y + Math.sin(t) * d, k, d: rr() * 6 }); }
+  };
+  near(sp("s1"), 10, "fly"); near(sp("s2"), 10, "fly"); near({ x: LAKE.x, y: LAKE.y, r: 220 }, 8, "fly");
+  near(sp("s4"), 10, "spark"); near(sp("s5"), 12, "rune");
+  near(sp("s6"), 14, "ember"); near(EXPLORE_BOSS_AREA, 18, "ember");
+  return <>{list.map((p, i) => <i key={i} className={`xpt xpt-${p.k}`} style={{ left: p.x, top: p.y, animationDelay: `-${p.d}s` }} />)}</>;
+});
+
+/** nó de coleta (erva, minério, cristal ou brasa) */
+export function GatherNode({ kind, ready }: { kind: "herb" | "ore" | "crystal" | "ember"; ready: boolean }) {
+  return (
+    <svg viewBox="0 0 50 44" width="50" height="44" className={`xgn xgn-${kind} ${ready ? "" : "is-empty"}`} aria-hidden>
+      <ellipse cx="25" cy="41" rx="18" ry="3" fill="#000" opacity=".35" />
+      {kind === "herb" && (<>
+        <path d="M25 40 Q14 30 10 16 Q22 22 25 40 Q28 20 40 12 Q36 30 25 40Z" fill="#22c55e" />
+        <path d="M25 40 Q24 24 25 6 Q30 24 25 40Z" fill="#4ade80" />
+        <circle cx="25" cy="8" r="3.5" fill="#fde047" /><circle cx="12" cy="17" r="2.5" fill="#f0abfc" /><circle cx="39" cy="13" r="2.5" fill="#f0abfc" />
+      </>)}
+      {kind === "ore" && (<>
+        <path d="M6 40 L10 20 L22 10 L36 12 L45 26 L44 40Z" fill="#6b6f7a" />
+        <path d="M10 20 L22 10 L36 12 L30 20 L16 22Z" fill="#9aa0ad" />
+        <path d="M14 30 l8 -6 l6 4 M30 32 l6 -8 l5 3" stroke="#fbbf24" strokeWidth="3" strokeLinecap="round" fill="none" />
+        <circle cx="22" cy="24" r="2" fill="#fde68a" /><circle cx="36" cy="25" r="2" fill="#fde68a" />
+      </>)}
+      {kind === "crystal" && (<>
+        <path d="M25 2 L33 18 L29 40 H21 L17 18Z" fill="#a78bfa" />
+        <path d="M25 2 L33 18 L25 22Z" fill="#ede9fe" />
+        <path d="M10 18 L15 28 L13 40 H7 L5 28Z" fill="#7dd3fc" />
+        <path d="M40 16 L45 26 L43 40 H37 L35 26Z" fill="#c084fc" />
+      </>)}
+      {kind === "ember" && (<>
+        <path d="M6 40 Q8 26 18 24 Q24 14 32 22 Q44 24 44 40Z" fill="#3a1f19" />
+        <ellipse cx="25" cy="30" rx="10" ry="5" fill="#ff5a1f" />
+        <path d="M25 26 Q32 16 25 4 Q18 16 25 26Z" fill="#fb923c" className="xd-flame" />
+        <path d="M25 24 Q28 18 25 12 Q22 18 25 24Z" fill="#fde047" className="xd-flame" />
+      </>)}
+    </svg>
+  );
+}
+
+/** totem/altar do spot */
+export function AltarArt({ color, active }: { color: string; active: boolean }) {
+  return (
+    <svg viewBox="0 0 50 80" width="50" height="80" className={`xalt ${active ? "is-on" : ""}`} aria-hidden>
+      <ellipse cx="25" cy="77" rx="18" ry="3.5" fill="#000" opacity=".35" />
+      <path d="M8 76 h34 l-4 -10 h-26z" fill="#6b6457" />
+      <rect x="15" y="26" width="20" height="40" rx="3" fill="#8a8170" />
+      <path d="M15 34 h20 M15 46 h20 M15 58 h20" stroke="#6b6457" strokeWidth="2" />
+      <path d="M25 4 L35 22 L25 30 L15 22Z" fill={color} className="xalt-gem" />
+      <path d="M25 4 L35 22 L25 18Z" fill="#fff" opacity=".5" />
+      {active && <circle cx="25" cy="18" r="16" fill={color} opacity=".25" className="xalt-glow" />}
+    </svg>
+  );
+}
+
+/** alquimista do acampamento */
+export const ALCHEMIST = { x: EXPLORE_CAMP.x + 95, y: EXPLORE_CAMP.y - 60 };
+export function AlchemistArt() {
+  return (
+    <svg viewBox="0 0 60 90" width="60" height="90" aria-hidden>
+      <ellipse cx="30" cy="87" rx="16" ry="3.5" fill="#000" opacity=".35" />
+      <rect x="34" y="58" width="22" height="26" rx="3" fill="#5a3d25" />
+      <circle cx="45" cy="56" r="8" fill="#3a3a4a" /><circle cx="45" cy="54" r="5" fill="#4ade80" className="xd-glow-g" />
+      <path d="M14 84 Q12 50 30 40 Q48 50 46 84Z" fill="#2f5f4a" />
+      <circle cx="30" cy="28" r="10" fill="#f3d2b5" />
+      <path d="M16 26 Q30 -2 44 26 Q30 16 16 26Z" fill="#1e3a5f" />
+      <path d="M22 34 Q30 48 38 34" fill="#e8e2d0" />
+      <circle cx="26" cy="28" r="1.4" fill="#222" /><circle cx="34" cy="28" r="1.4" fill="#222" />
+      <circle cx="30" cy="8" r="2.5" fill="#fde047" />
     </svg>
   );
 }

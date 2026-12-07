@@ -589,7 +589,7 @@ export type Save = {
   shop: { items: Item[]; at: number };
   lastSeen: number;
   mounts: { owned: string[]; active: string | null };
-  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number; afk: { spot: number; since: number; hero: HeroId } | null; pk: number; deaths: number; mode: "paz" | "hostil" | "massacre"; boxes: number[]; leaders: number };
+  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number; afk: { spot: number; since: number; hero: HeroId } | null; pk: number; deaths: number; mode: "paz" | "hostil" | "massacre"; boxes: number[]; leaders: number; mats: Record<MatKind, number>; gathered: number };
 };
 
 function starter(cls: HeroId, name: string): Item {
@@ -625,7 +625,7 @@ function fresh(): Save {
     stats2: { chests: 0, fusions: 0, bestR: 0, maxPlus: 0 },
     chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
     mounts: { owned: [], active: null },
-    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1, afk: null, pk: 0, deaths: 0, mode: "paz", boxes: [0, 0, 0, 0, 0, 0], leaders: 0 },
+    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1, afk: null, pk: 0, deaths: 0, mode: "paz", boxes: [0, 0, 0, 0, 0, 0], leaders: 0, mats: { herb: 0, ore: 0, crystal: 0, ember: 0 }, gathered: 0 },
   };
 }
 
@@ -661,6 +661,7 @@ function migrate(raw: Record<string, unknown>): Save {
     s.explore = { ...f.explore, ...(s.explore ?? {}), claimed: [...(s.explore?.claimed ?? [])].slice(-30) };
     s.explore.boxes = [0, 1, 2, 3, 4, 5].map((i) => Number(s.explore.boxes?.[i] ?? 0));
     s.mounts = { owned: [...(s.mounts?.owned ?? [])], active: s.mounts?.active ?? null };
+    s.explore.mats = { herb: 0, ore: 0, crystal: 0, ember: 0, ...(s.explore.mats ?? {}) };
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
     s.chests = { ...f.chests, ...(s.chests ?? {}) };
     s.tree = { ...f.tree, ...(s.tree ?? {}) };
@@ -708,6 +709,29 @@ export function rollMount(luck = 1) {
   for (let i = 0; i < MOUNTS.length; i++) { x -= w[i]; if (x <= 0) return MOUNTS[i]; }
   return MOUNTS[0];
 }
+
+/* ------------------------------------------------------------------ */
+/* Materiais de coleta e alquimia (Exploração)                          */
+/* ------------------------------------------------------------------ */
+export type MatKind = "herb" | "ore" | "crystal" | "ember";
+export const MATS: Record<MatKind, { name: string; icon: string; color: string }> = {
+  herb: { name: "Erva Medicinal", icon: "🌿", color: "#4ade80" },
+  ore: { name: "Minério Dourado", icon: "🪨", color: "#fbbf24" },
+  crystal: { name: "Cristal Sombrio", icon: "💎", color: "#a78bfa" },
+  ember: { name: "Brasa Vulcânica", icon: "🔥", color: "#fb923c" },
+};
+/** material de cada spot (s1…s6) */
+export const SPOT_MAT: MatKind[] = ["herb", "herb", "ore", "crystal", "crystal", "ember"];
+export type Recipe = { id: string; name: string; icon: string; need: Partial<Record<MatKind, number>>; desc: string };
+export const RECIPES: Recipe[] = [
+  { id: "pot", name: "5 Poções de Vida", icon: "🧪", need: { herb: 3 }, desc: "Cada uma cura 45%." },
+  { id: "big", name: "Poção Grande", icon: "❤️‍🔥", need: { herb: 4, crystal: 1 }, desc: "Enche a vida toda." },
+  { id: "elixir", name: "Elixir de Fúria", icon: "⚗️", need: { ember: 2, crystal: 2 }, desc: "+30% de ataque por 60s." },
+  { id: "ticket", name: "Pergaminho de Invocação", icon: "📜", need: { crystal: 3, ember: 3 }, desc: "1 tiro de invocação de pet." },
+  { id: "gold", name: "Barra de Ouro", icon: "🪙", need: { ore: 5 }, desc: "Vende ao mercador por bastante ouro." },
+];
+/** altar do spot: +25% XP e +25% drop por 10 min */
+export const ALTAR_COST = 5;
 
 /* ------------------------------------------------------------------ */
 /* Modo Exploração                                                     */
@@ -1822,6 +1846,33 @@ export class AdvStore {
   gmAllPets() { for (const p of PETS) this.s.pets.owned[p.id] = PET_MAX_STARS; this.emit(); }
   gmPotions(n: number) { this.s.potions += n; this.s.explore.bigPots += n; this.s.explore.elixirs += Math.ceil(n / 5); this.emit(); }
   gmAllMounts() { for (const m of MOUNTS) if (!this.s.mounts.owned.includes(m.id)) this.s.mounts.owned.push(m.id); this.emit(); }
+  /* ---------- coleta e alquimia ---------- */
+  gather(kind: MatKind, n: number) {
+    this.s.explore.mats[kind] = (this.s.explore.mats[kind] ?? 0) + n;
+    this.s.explore.gathered += n;
+    this.emit();
+  }
+  canCraft(r: Recipe) {
+    return (Object.entries(r.need) as [MatKind, number][]).every(([k, v]) => (this.s.explore.mats[k] ?? 0) >= v);
+  }
+  craft(id: string) {
+    const r = RECIPES.find((x) => x.id === id);
+    if (!r || !this.canCraft(r)) return false;
+    for (const [k, v] of Object.entries(r.need) as [MatKind, number][]) this.s.explore.mats[k] -= v;
+    if (id === "pot") this.s.potions += 5;
+    else if (id === "big") this.s.explore.bigPots++;
+    else if (id === "elixir") this.s.explore.elixirs++;
+    else if (id === "ticket") this.s.pets.tickets++;
+    else if (id === "gold") this.s.gold += unit(this.s.best) * 60;
+    this.emit();
+    return true;
+  }
+  payAltar(kind: MatKind) {
+    if ((this.s.explore.mats[kind] ?? 0) < ALTAR_COST) return false;
+    this.s.explore.mats[kind] -= ALTAR_COST;
+    this.emit();
+    return true;
+  }
   addBossDmg(d: number) {
     this.s.explore.bossDmg += d;
   }

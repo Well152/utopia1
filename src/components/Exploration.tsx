@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower, PETS, PET_RARITIES, MOUNTS, mountById, SLOTS, NORMAL_MAX_R, MAX_PLUS, HERO_IDS, type Slot,
+  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower, MATS, SPOT_MAT, RECIPES, ALTAR_COST, unit, type MatKind, PETS, PET_RARITIES, MOUNTS, mountById, SLOTS, NORMAL_MAX_R, MAX_PLUS, HERO_IDS, type Slot,
   useAdvStore, type ExploreSpot, type HeroId, type Item, type MonsterKind,
 } from "@/game/adventure";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
@@ -15,7 +15,7 @@ import { ItemIcon } from "@/game/ItemArt";
 import { sfx, unlockAudio } from "@/game/sfx";
 import { Avatar } from "@/components/Avatar";
 import { CowArt } from "@/components/LissAdventure";
-import { AbyssEmperor, ExploreDeco, ExploreGround, MERCHANT, MerchantArt } from "@/game/exploreArt";
+import { ALCHEMIST, AbyssEmperor, AlchemistArt, AltarArt, ExploreDeco, ExploreGround, ExploreParticles, GatherNode, MERCHANT, MerchantArt } from "@/game/exploreArt";
 import { PetSprite } from "@/game/pets";
 import { MountList, MountSprite } from "@/game/mounts";
 import { ItemTile, LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel";
@@ -29,6 +29,12 @@ type Mon = {
 };
 const MON_NAME: Record<MonsterKind, string> = { slime: "Geleia", bat: "Morcego", mushroom: "Cogumelo", ghost: "Fantasma", eye: "Olho Maldito", golem: "Golem", skeleton: "Esqueleto", imp: "Diabrete", spider: "Aranha", plant: "Planta Carnívora", snake: "Serpente" };
 const LEADER_RESPAWN = 180000;
+const INV_PERIOD = 360000, INV_LEN = 90000;
+/** invasão: a cada 6 min um spot (o mesmo para todos) fica com XP ×2 por 1min30 */
+const invasionNow = (t = Date.now()) => ({ spot: Math.floor(t / INV_PERIOD) % EXPLORE_SPOTS.length, active: t % INV_PERIOD < INV_LEN, left: INV_LEN - (t % INV_PERIOD), next: INV_PERIOD - (t % INV_PERIOD) });
+type Node = { spot: number; kind: MatKind; x: number; y: number; readyAt: number };
+const NODES0: Node[] = EXPLORE_SPOTS.flatMap((sp, i) => [0.6, 2.7, 4.6].map((a) => ({ spot: i, kind: SPOT_MAT[i], x: sp.x + Math.cos(a) * sp.r * 0.72, y: sp.y + Math.sin(a) * sp.r * 0.72, readyAt: 0 })));
+const altarPos = (i: number) => ({ x: EXPLORE_SPOTS[i].x + EXPLORE_SPOTS[i].r * 0.6, y: EXPLORE_SPOTS[i].y - EXPLORE_SPOTS[i].r * 0.58 });
 type Float = { id: number; x: number; y: number; t: string; c: string; at: number; big?: boolean };
 type Other = { id: string; name: string; hero: HeroId; x: number; y: number; rx: number; ry: number; hp: number; mhp: number; dead: boolean; team: string | null; act: number; face: 1 | -1; at: number; mode?: PvpMode; pet?: string | null; mount?: string | null; gm?: boolean };
 type PvpMode = "paz" | "hostil" | "massacre";
@@ -332,6 +338,11 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   const fr = useFriends(uid);
   const leaderAt = useRef<number[]>(EXPLORE_SPOTS.map(() => performance.now() + rnd(15000, 45000)));
   const [boxes, setBoxes] = useState(false);
+  const nodes = useRef<Node[]>(NODES0.map((n) => ({ ...n })));
+  const gatherRef = useRef<{ node: number; start: number; end: number } | null>(null);
+  const altarUntil = useRef<number[]>(EXPLORE_SPOTS.map(() => 0));
+  const [shopTab, setShopTab] = useState<"shop" | "alchemy">("shop");
+  const lastInv = useRef(-1);
 
   const float = (x: number, y: number, t: string, c: string, big = false) => {
     floats.current.push({ id: ++fid.current, x, y, t, c, at: performance.now(), big });
@@ -745,6 +756,9 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     const teamNear = myTeamRef.current ? [...others.current.values()].filter((o) => o.team === myTeamRef.current && dist(o, me.current) < 500).length : 0;
     const r = store.exploreKill(sp, mo.lvl, mo.elite);
     if (teamNear) store.gainXp(Math.round(r.xp * 0.1 * teamNear));
+    const inv = invasionNow();
+    if (inv.active && inv.spot === mo.spot) { store.gainXp(r.xp); mo.dead = performance.now() + 400; }
+    if (altarUntil.current[mo.spot] > performance.now()) { store.gainXp(Math.round(r.xp * 0.25)); store.addGold(Math.round(r.gold * 0.25)); }
     float(mo.x, mo.y - 82, `+${fmt(r.xp)} XP`, "#a78bfa");
     addFx({ kind: "poof", x: mo.x, y: mo.y - 20, color: mo.c1, dur: 500 });
     if (r.up) { float(me.current.x, me.current.y - 130, "SUBIU DE NÍVEL!", "#ffd34d", true); sfx("level"); }
@@ -775,13 +789,36 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       if (m.dead) {
         if (now >= m.dead) { m.dead = 0; m.hp = stt.hp; m.shield = 0; m.x = EXPLORE_CAMP.x; m.y = EXPLORE_CAMP.y; m.tx = null; m.target = null; }
       } else {
+        // coleta
+        if (pendingGather.current != null && m.tx == null) { const pi = pendingGather.current; pendingGather.current = null; if (dist(nodes.current[pi], m) <= 70) gatherRef.current = { node: pi, start: now, end: now + 2200 }; }
+        if (gatherRef.current) {
+          const g = gatherRef.current;
+          if (keys.current.size || m.tx != null || now - m.hurtAt < 200) { gatherRef.current = null; }
+          else if (now >= g.end) {
+            const n = nodes.current[g.node];
+            const amt = 1 + Math.floor(Math.random() * 3) + (altarUntil.current[n.spot] > now ? 1 : 0);
+            store.gather(n.kind, amt);
+            n.readyAt = now + 40000;
+            float(n.x, n.y - 50, `+${amt} ${MATS[n.kind].icon} ${MATS[n.kind].name}`, MATS[n.kind].color, true);
+            addFx({ kind: "loot", x: n.x, y: n.y, r: 50, color: MATS[n.kind].color, dur: 700 });
+            sfx("item");
+            gatherRef.current = null;
+          }
+        }
+        // invasão (mesmo spot para todos)
+        const inv = invasionNow();
+        const invKey = inv.active ? Math.floor(Date.now() / INV_PERIOD) : -1;
+        if (invKey !== lastInv.current) {
+          lastInv.current = invKey;
+          if (inv.active) { toast(`⚔️ INVASÃO em ${EXPLORE_SPOTS[inv.spot].name}! XP ×2 e monstros sem parar por 1min30`, { duration: 8000 }); sfx("roar"); }
+        }
         let vx = 0, vy = 0;
         const k = keys.current;
         if (k.has("w") || k.has("arrowup")) vy -= 1;
         if (k.has("s") || k.has("arrowdown")) vy += 1;
         if (k.has("a") || k.has("arrowleft")) vx -= 1;
         if (k.has("d") || k.has("arrowright")) vx += 1;
-        if (!vx && !vy && m.target == null && m.tx == null && autoRef.current) {
+        if (!vx && !vy && m.target == null && m.tx == null && autoRef.current && !gatherRef.current) {
           if (inArena && b?.alive) m.target = "boss";
           else {
             const pinned = pinRef.current;
@@ -1042,6 +1079,11 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     const wx = e.clientX - r.left + cam.x, wy = e.clientY - r.top + cam.y;
     const m = me.current;
     if (dist({ x: wx, y: wy }, { x: MERCHANT.x, y: MERCHANT.y - 40 }) < 50) { setShop(true); return; }
+    if (dist({ x: wx, y: wy }, { x: ALCHEMIST.x, y: ALCHEMIST.y - 40 }) < 45) { setShopTab("alchemy"); setShop(true); return; }
+    const ni = nodes.current.findIndex((n) => dist(n, { x: wx, y: wy + 10 }) < 34);
+    if (ni >= 0) { startGather(ni); return; }
+    const ai = EXPLORE_SPOTS.findIndex((_, i) => dist(altarPos(i), { x: wx, y: wy + 30 }) < 36);
+    if (ai >= 0) { useAltar(ai); return; }
     const pl = [...others.current.values()].find((o) => dist({ x: o.rx, y: o.ry - 40 }, { x: wx, y: wy }) < 40);
     if (pl) { setInspect(pl.id); return; }
     if (dist({ x: m.x, y: m.y - 40 }, { x: wx, y: wy }) < 34) { setCharTab("gear"); return; }
@@ -1051,7 +1093,40 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     m.target = null; m.tx = wx; m.ty = wy;
     addFx({ kind: "move", x: wx, y: wy, color: "#f3d98c", dur: 450 });
   };
-  const goTo = (x: number, y: number) => { const m = me.current; m.target = null; m.tx = x; m.ty = y; };
+  const goTo = (x: number, y: number) => { const m = me.current; m.target = null; m.tx = x; m.ty = y; gatherRef.current = null; };
+  const startGather = (i: number) => {
+    const n = nodes.current[i];
+    if (n.readyAt > performance.now()) return toast(`${MATS[n.kind].icon} Ainda brotando… volta em ${Math.ceil((n.readyAt - performance.now()) / 1000)}s`);
+    const m = me.current;
+    m.target = null;
+    if (dist(n, m) > 60) { m.tx = n.x - 30; m.ty = n.y + 10; pendingGather.current = i; return; }
+    m.tx = null;
+    gatherRef.current = { node: i, start: performance.now(), end: performance.now() + 2200 };
+  };
+  const pendingGather = useRef<number | null>(null);
+  const useAltar = (i: number) => {
+    const now = performance.now();
+    if (altarUntil.current[i] > now) return toast(`Altar ativo: +25% XP e ouro aqui por mais ${Math.ceil((altarUntil.current[i] - now) / 60000)} min`);
+    const k = SPOT_MAT[i];
+    if (dist(altarPos(i), me.current) > 160) { goTo(altarPos(i).x - 40, altarPos(i).y + 50); return toast("Chegue perto do altar"); }
+    if (!store.payAltar(k)) return toast.error(`Precisa de ${ALTAR_COST} ${MATS[k].name} ${MATS[k].icon} (colete no spot)`);
+    altarUntil.current[i] = now + 600000;
+    addFx({ kind: "buff", x: altarPos(i).x, y: altarPos(i).y, r: 120, color: MATS[k].color, dur: 1200 });
+    sfx("buff");
+    toast.success(`Altar de ${EXPLORE_SPOTS[i].name} ativado: +25% XP e ouro aqui por 10 min!`);
+  };
+  const teleport = (x: number, y: number, name: string) => {
+    const m = me.current;
+    if (m.dead) return;
+    if (performance.now() - m.hurtAt < 3000) return toast.error("Não dá para teleportar em combate");
+    const c = unit(store.s.best) * 3;
+    if (!store.spendGold(c)) return toast.error("Ouro insuficiente");
+    addFx({ kind: "buff", x: m.x, y: m.y, r: 80, color: "#7dd3fc", dur: 600 });
+    m.x = x; m.y = y; m.tx = null; m.target = null; gatherRef.current = null;
+    addFx({ kind: "heal", x, y, r: 90, color: "#7dd3fc", dur: 800 });
+    sfx("magic");
+    toast(`⚡ Teleportado para ${name} (−${fmt(c)} ouro)`);
+  };
 
   const m = me.current;
   const now = performance.now();
@@ -1077,6 +1152,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
             ))}
             <span className="xp-zone-lbl xp-zone-boss" style={{ left: EXPLORE_BOSS_AREA.x, top: EXPLORE_BOSS_AREA.y + EXPLORE_BOSS_AREA.r - 34 }}>☠️ Covil do {BOSS_NAME}</span>
 
+            {(() => { const inv = invasionNow(); if (!inv.active) return null; const sp2 = EXPLORE_SPOTS[inv.spot]; return <div className="xp-inv-ring" style={{ left: sp2.x - sp2.r - 10, top: sp2.y - sp2.r - 10, width: (sp2.r + 10) * 2, height: (sp2.r + 10) * 2 }} />; })()}
             {tele.current.map((t) =>
               t.kind === "circle" ? (
                 <div key={t.id} className="xp-tele" style={{ left: t.x - t.r, top: t.y - t.r, width: t.r * 2, height: t.r * 2, ["--p" as string]: Math.min(1, (now - t.start) / (t.at - t.start)) }} />
@@ -1086,6 +1162,32 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
             )}
 
             <ExploreDeco />
+            {nodes.current.map((n, i) => {
+              const ready = n.readyAt <= now;
+              const g = gatherRef.current?.node === i ? gatherRef.current : null;
+              return (
+                <span key={i} className="xp-node" style={{ left: n.x - 25, top: n.y - 40 }} title={`${MATS[n.kind].name} — clique para coletar`}>
+                  <GatherNode kind={n.kind} ready={ready} />
+                  {g && <i className="xp-node-bar"><b style={{ width: `${Math.min(100, ((now - g.start) / (g.end - g.start)) * 100)}%` }} /></i>}
+                  {!ready && <small className="xp-node-t">{Math.ceil((n.readyAt - now) / 1000)}s</small>}
+                </span>
+              );
+            })}
+            {EXPLORE_SPOTS.map((sp, i) => {
+              const p2 = altarPos(i);
+              const on = altarUntil.current[i] > now;
+              return (
+                <span key={sp.id} className="xp-altar" style={{ left: p2.x - 25, top: p2.y - 76 }} title={`Altar: ${ALTAR_COST} ${MATS[SPOT_MAT[i]].name} = +25% XP e ouro por 10 min`}>
+                  <AltarArt color={MATS[SPOT_MAT[i]].color} active={on} />
+                  {on && <small className="xp-node-t">{Math.ceil((altarUntil.current[i] - now) / 60000)}min</small>}
+                </span>
+              );
+            })}
+            <span className="xp-merchant" style={{ left: ALCHEMIST.x - 30, top: ALCHEMIST.y - 90 }}>
+              <span className="xp-name" style={{ top: -16 }}>⚗️ Alquimista</span>
+              <AlchemistArt />
+            </span>
+            <ExploreParticles />
             <button className="xp-merchant" style={{ left: MERCHANT.x - 30, top: MERCHANT.y - 90 }} onPointerDown={(ev) => { ev.stopPropagation(); setShop(true); }}>
               <span className="xp-name" style={{ top: -16 }}>🛒 Mercador</span>
               <MerchantArt />
@@ -1162,7 +1264,15 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
               {boss.alive && <small className="text-[10px] text-white/70">Fuja das áreas vermelhas no chão! · Bônus de equipe: +{tia * 15}% {tia ? `(${tia} aqui)` : "— traga sua equipe"}</small>}
             </div>
           )}
-          {curSpot && !inArena && <div className="xp-where">{curSpot.name} · XP ×{curSpot.xpMul}</div>}
+          {curSpot && !inArena && <div className="xp-where">{curSpot.name} · XP ×{curSpot.xpMul}{altarUntil.current[EXPLORE_SPOTS.indexOf(curSpot)] > now ? " · 🔮 altar +25%" : ""}</div>}
+          {(() => {
+            const inv = invasionNow();
+            return inv.active ? (
+              <button className="xp-inv" onPointerDown={(ev) => ev.stopPropagation()} onClick={() => goTo(EXPLORE_SPOTS[inv.spot].x, EXPLORE_SPOTS[inv.spot].y)}>
+                ⚔️ INVASÃO em <b>{EXPLORE_SPOTS[inv.spot].name}</b> · XP ×2 · {Math.ceil(inv.left / 1000)}s
+              </button>
+            ) : null;
+          })()}
           {m.dead > 0 && <div className="xp-dead">Você caiu… voltando em {Math.ceil((m.dead - now) / 1000)}s</div>}
 
           <div className="xp-mini" onPointerDown={(ev) => { ev.stopPropagation(); const r = (ev.currentTarget as HTMLDivElement).getBoundingClientRect(); goTo(((ev.clientX - r.left) / r.width) * EXPLORE_W, ((ev.clientY - r.top) / r.height) * EXPLORE_H); }}>
@@ -1265,6 +1375,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
                 <span className="min-w-0 flex-1 truncate text-left">{sp.name}</span>
                 <small>Nv {Math.max(1, s.best + sp.dl)}</small>
                 <small className="text-[#a78bfa]">XP ×{sp.xpMul}</small>
+                <span className="xp-tp" role="button" title={`Teleportar (${fmt(unit(s.best) * 3)} ouro)`} onClick={(ev) => { ev.stopPropagation(); teleport(sp.x, sp.y + 40, sp.name); }}>⚡</span>
                 <small className="xp-leader-st" title="Líder do spot (mini chefe)">{(() => {
                   const i = EXPLORE_SPOTS.indexOf(sp);
                   if (mons.current.some((x) => x.leader && x.spot === i)) return "👑 vivo";
@@ -1273,6 +1384,20 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
                 })()}</small>
               </button>
             ))}
+          </div>
+        </div>
+
+        <div className="xp-panel p-3">
+          <p className="xp-eyebrow">Materiais de coleta</p>
+          <div className="mt-1 grid grid-cols-2 gap-1">
+            {(Object.keys(MATS) as MatKind[]).map((k) => (
+              <span key={k} className="xp-mat" style={{ ["--c" as string]: MATS[k].color }}>{MATS[k].icon} {MATS[k].name.split(" ")[0]} <b>{s.explore.mats[k] ?? 0}</b></span>
+            ))}
+          </div>
+          <p className="mt-1 text-[10.5px] text-muted-foreground">Colete nos spots (clique na planta, rocha, cristal ou brasa). Use no <b>Alquimista</b> do acampamento ou nos <b>altares</b> dos spots.</p>
+          <div className="mt-1 flex gap-2">
+            <button className="xp-link" onClick={() => { setShopTab("alchemy"); setShop(true); }}>⚗️ Alquimia</button>
+            <button className="xp-link" onClick={() => teleport(EXPLORE_CAMP.x, EXPLORE_CAMP.y, "o Acampamento")}>⚡ Teleportar à base</button>
           </div>
         </div>
 
@@ -1388,7 +1513,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
         )}
       </aside>
 
-      {shop && <ShopModal store={store} onClose={() => setShop(false)} />}
+      {shop && <ShopModal store={store} tab={shopTab} setTab={setShopTab} onClose={() => { setShop(false); setShopTab("shop"); }} />}
       {boxes && <BoxModal store={store} onClose={() => setBoxes(false)} />}
       {mountPick && <MountModal store={store} onClose={() => setMountPick(false)} />}
       {charTab && <CharModal store={store} tab={charTab} onTab={setCharTab} />}
@@ -1457,7 +1582,7 @@ function PotSlot({ k, icon, n, label, onClick, cd }: { k: string; icon: string; 
   );
 }
 
-function ShopModal({ store, onClose }: { store: ReturnType<typeof useAdvStore>; onClose: () => void }) {
+function ShopModal({ store, onClose, tab, setTab }: { store: ReturnType<typeof useAdvStore>; onClose: () => void; tab: "shop" | "alchemy"; setTab: (t: "shop" | "alchemy") => void }) {
   const s = store.s;
   const items: { k: "pot" | "big" | "elixir"; icon: string; name: string; desc: string; have: number }[] = [
     { k: "pot", icon: "🧪", name: "Poção de Vida", desc: "Cura 45% da vida. Também serve no jogo da Aventura.", have: s.potions },
@@ -1479,6 +1604,11 @@ function ShopModal({ store, onClose }: { store: ReturnType<typeof useAdvStore>; 
           </div>
           <button className="xp-link" onClick={onClose}>Fechar</button>
         </div>
+        <div className="adv-seg mt-3">
+          <button className={tab === "shop" ? "on" : ""} onClick={() => setTab("shop")}>🛒 Mercador</button>
+          <button className={tab === "alchemy" ? "on" : ""} onClick={() => setTab("alchemy")}>⚗️ Alquimia</button>
+        </div>
+        {tab === "alchemy" ? <AlchemyPane store={store} /> : (
         <div className="mt-4 space-y-2">
           {items.map((it) => {
             const p = store.exploreShopPrice(it.k);
@@ -1494,7 +1624,7 @@ function ShopModal({ store, onClose }: { store: ReturnType<typeof useAdvStore>; 
               </div>
             );
           })}
-        </div>
+        </div>)}
       </div>
     </div>
   );
@@ -1834,6 +1964,32 @@ function DevPreview({ store, h }: { store: ReturnType<typeof useAdvStore>; h: He
         <span>✦ Crítico <b>{st.crit.toFixed(0)}%</b></span>
       </div>
       <p className="text-center text-[10.5px] text-muted-foreground">{pet ? `Pet: ${pet.name}` : "Sem pet"} · {mt ? `Montaria: ${mt.name}` : "A pé"} · clique num item para tirar</p>
+    </div>
+  );
+}
+
+function AlchemyPane({ store }: { store: ReturnType<typeof useAdvStore> }) {
+  const s = store.s;
+  return (
+    <div className="mt-4 space-y-2">
+      <div className="flex flex-wrap gap-1">
+        {(Object.keys(MATS) as MatKind[]).map((k) => (
+          <span key={k} className="xp-mat" style={{ ["--c" as string]: MATS[k].color }}>{MATS[k].icon} {MATS[k].name} <b>{s.explore.mats[k] ?? 0}</b></span>
+        ))}
+      </div>
+      {RECIPES.map((r) => {
+        const ok = store.canCraft(r);
+        return (
+          <div key={r.id} className="xp-shop-row">
+            <span className="text-2xl">{r.icon}</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold">{r.name}</p>
+              <p className="text-[11.5px] text-muted-foreground">{r.desc} · precisa: {(Object.entries(r.need) as [MatKind, number][]).map(([k, v]) => `${v} ${MATS[k].icon}`).join(" + ")}</p>
+            </div>
+            <button className="xp-btn xp-btn-gold" disabled={!ok} onClick={() => { if (store.craft(r.id)) { sfx("cube"); toast.success(`Criou: ${r.name}`); } }}>Criar</button>
+          </div>
+        );
+      })}
     </div>
   );
 }
