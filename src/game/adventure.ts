@@ -588,6 +588,7 @@ export type Save = {
   chests: Record<ChestKind, number>;
   shop: { items: Item[]; at: number };
   lastSeen: number;
+  mounts: { owned: string[]; active: string | null };
   explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number; afk: { spot: number; since: number; hero: HeroId } | null; pk: number; deaths: number; mode: "paz" | "hostil" | "massacre"; boxes: number[]; leaders: number };
 };
 
@@ -623,6 +624,7 @@ function fresh(): Save {
     pets: { owned: {}, active: null, pity: 0, tickets: 3, pulls: 0 },
     stats2: { chests: 0, fusions: 0, bestR: 0, maxPlus: 0 },
     chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
+    mounts: { owned: [], active: null },
     explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1, afk: null, pk: 0, deaths: 0, mode: "paz", boxes: [0, 0, 0, 0, 0, 0], leaders: 0 },
   };
 }
@@ -658,6 +660,7 @@ function migrate(raw: Record<string, unknown>): Save {
     s.stats2 = { ...f.stats2, ...(s.stats2 ?? {}) };
     s.explore = { ...f.explore, ...(s.explore ?? {}), claimed: [...(s.explore?.claimed ?? [])].slice(-30) };
     s.explore.boxes = [0, 1, 2, 3, 4, 5].map((i) => Number(s.explore.boxes?.[i] ?? 0));
+    s.mounts = { owned: [...(s.mounts?.owned ?? [])], active: s.mounts?.active ?? null };
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
     s.chests = { ...f.chests, ...(s.chests ?? {}) };
     s.tree = { ...f.tree, ...(s.tree ?? {}) };
@@ -684,6 +687,27 @@ export type FeedSource = "drop" | "bau" | "cubo" | "invocacao" | "loja" | "chefe
 /** raridade mínima para aparecer no mural: item Lendário (4) ou pet Épico (3) */
 export const FEED_MIN_ITEM = 4;
 export const FEED_MIN_PET = 3;
+
+/* ------------------------------------------------------------------ */
+/* Montarias                                                           */
+/* ------------------------------------------------------------------ */
+export type MountDef = { id: string; name: string; r: number; speed: number; atk: number; hp: number; desc: string };
+/** r usa as cores de RARITIES (2 Raro … 6 Divino) */
+export const MOUNTS: MountDef[] = [
+  { id: "lobo", name: "Lobo Sombrio", r: 2, speed: 30, atk: 3, hp: 3, desc: "Rápido e fiel." },
+  { id: "tigre", name: "Tigre de Guerra", r: 3, speed: 40, atk: 5, hp: 5, desc: "Listras de batalha." },
+  { id: "cavalo", name: "Cavalo Celestial", r: 4, speed: 50, atk: 8, hp: 8, desc: "Crina de nuvem dourada." },
+  { id: "dragao", name: "Dragão Ancestral", r: 5, speed: 60, atk: 12, hp: 10, desc: "Escamas que brilham em brasa." },
+  { id: "fenix", name: "Fênix Primordial", r: 6, speed: 75, atk: 15, hp: 15, desc: "Renasce das próprias chamas." },
+];
+export const mountById = (id?: string | null) => MOUNTS.find((m) => m.id === id) ?? null;
+/** sorteia uma montaria: quanto maior a sorte, mais chance das raras */
+export function rollMount(luck = 1) {
+  const w = MOUNTS.map((m) => [50, 30, 14, 5, 1][m.r - 2] * (m.r >= 4 ? luck : 1));
+  let x = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < MOUNTS.length; i++) { x -= w[i]; if (x <= 0) return MOUNTS[i]; }
+  return MOUNTS[0];
+}
 
 /* ------------------------------------------------------------------ */
 /* Modo Exploração                                                     */
@@ -778,6 +802,8 @@ export function heroStats(s: Save, h: HeroId) {
   const P = petMods(s);
   U.atk += P.atk; U.hp += P.hp; U.def += P.def; U.crit += P.crit;
   const SB = setInfo(s, h).pct;
+  const MT = mountById(s.mounts?.active);
+  if (MT) { U.atk += MT.atk; U.hp += MT.hp; }
   atk *= (1 + t.atkPct / 100) * (1 + U.atk / 100) * (1 + SB / 100);
   hp *= (1 + t.hpPct / 100) * (1 + U.hp / 100) * (1 + SB / 100);
   def *= (1 + t.defPct / 100) * (1 + U.def / 100) * (1 + SB / 100);
@@ -1606,8 +1632,10 @@ export class AdvStore {
     s.gold += gold;
     s.pets.tickets += rank <= 3 ? 5 : 2;
     s.chests.d += rank <= 10 ? 2 : 1;
+    const mChance = rank === 1 ? 0.25 : rank <= 3 ? 0.12 : 0.05;
+    const mount = Math.random() < mChance ? this.giveMount(rollMount(rank === 1 ? 3 : rank <= 3 ? 2 : 1)) : null;
     this.emit();
-    return { items, gold, tickets: rank <= 3 ? 5 : 2, chests: rank <= 10 ? 2 : 1, rank, players };
+    return { items, gold, tickets: rank <= 3 ? 5 : 2, chests: rank <= 10 ? 2 : 1, rank, players, mount };
   }
   /** loja do mercador da Exploração */
   exploreShopPrice(k: "pot" | "big" | "elixir") {
@@ -1717,8 +1745,9 @@ export class AdvStore {
     s.explore.leaders++;
     s.explore.boxes[spotIdx] = (s.explore.boxes[spotIdx] ?? 0) + 1;
     const up = this.gainXp(xp);
+    const mount = Math.random() < 0.015 + spotIdx * 0.003 ? this.giveMount(rollMount(1 + spotIdx * 0.2)) : null;
     this.emit();
-    return { gold, xp, up };
+    return { gold, xp, up, mount };
   }
   /** abre a Caixa do Líder: 2 itens, cada um com 50% de chance de vir com ⚖️ (negociável) */
   openLeaderBox(spotIdx: number) {
@@ -1740,6 +1769,55 @@ export class AdvStore {
     this.emit();
     return out;
   }
+  /* ---------- montarias ---------- */
+  giveMount(m: MountDef) {
+    const s = this.s;
+    const isNew = !s.mounts.owned.includes(m.id);
+    if (isNew) s.mounts.owned.push(m.id);
+    else s.gold += unit(s.best) * 200 * (m.r - 1);
+    if (!s.mounts.active) s.mounts.active = m.id;
+    this.announce("item", m.r, `Montaria ${m.name}`, "mundial");
+    this.emit();
+    return { m, isNew };
+  }
+  setMount(id: string | null) {
+    if (id && !this.s.mounts.owned.includes(id)) return;
+    this.s.mounts.active = id;
+    this.emit();
+  }
+
+  /* ---------- ferramentas do desenvolvedor (dono / GM) ---------- */
+  gmItem(o: { slot: Slot; r: number; lvl: number; cls?: HeroId; plus: number; trade: boolean; ex: boolean }) {
+    const it = o.ex || o.r > NORMAL_MAX_R
+      ? makeExploreItem(o.lvl, { slot: o.slot, cls: o.cls, classes: this.owned, minR: o.r, luck: 999 })
+      : makeItem(o.lvl, { slot: o.slot, cls: o.cls, classes: this.owned, minR: o.r });
+    if (it.r !== o.r) {
+      const k = RARITIES[o.r].mult / RARITIES[it.r].mult;
+      it.atk *= k; it.hp *= k; it.def *= k; it.r = o.r;
+    }
+    it.plus = Math.max(0, Math.min(MAX_PLUS, o.plus));
+    it.trade = o.trade;
+    return it;
+  }
+  gmAdd(it: Item) {
+    if (this.s.inv.length >= BAG_SIZE) return false;
+    this.s.inv.unshift(it);
+    this.emit();
+    return true;
+  }
+  gmEquip(h: HeroId, it: Item) {
+    const hero = this.s.heroes[h];
+    if (!hero?.owned) return false;
+    if (it.slot === "weapon") it.cls = h;
+    const cur = hero.eq[it.slot];
+    if (cur && this.s.inv.length < BAG_SIZE) this.s.inv.unshift(cur);
+    hero.eq[it.slot] = it;
+    this.emit();
+    return true;
+  }
+  gmGold(n: number) { this.s.gold += n; this.emit(); }
+  gmPotions(n: number) { this.s.potions += n; this.s.explore.bigPots += n; this.s.explore.elixirs += Math.ceil(n / 5); this.emit(); }
+  gmAllMounts() { for (const m of MOUNTS) if (!this.s.mounts.owned.includes(m.id)) this.s.mounts.owned.push(m.id); this.emit(); }
   addBossDmg(d: number) {
     this.s.explore.bossDmg += d;
   }

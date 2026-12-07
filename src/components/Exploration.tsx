@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import {
-  Anchor, Crown, Crosshair, Home, LogOut, Mail, Map as MapIcon, Moon, Shield, ShoppingCart, Skull, Store, Swords, UserRound, UserPlus, Users, Zap,
+  Anchor, Code2, Crown, Crosshair, Home, LogOut, Mail, Map as MapIcon, Moon, Shield, ShoppingCart, Skull, Store, Swords, UserRound, UserPlus, Users, Zap,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower,
+  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower, MOUNTS, mountById, SLOTS, NORMAL_MAX_R, MAX_PLUS, HERO_IDS, type Slot,
   useAdvStore, type ExploreSpot, type HeroId, type Item, type MonsterKind,
 } from "@/game/adventure";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
@@ -17,6 +17,8 @@ import { Avatar } from "@/components/Avatar";
 import { CowArt } from "@/components/LissAdventure";
 import { AbyssEmperor, ExploreDeco, ExploreGround, MERCHANT, MerchantArt } from "@/game/exploreArt";
 import { PetSprite } from "@/game/pets";
+import { MountList, MountSprite } from "@/game/mounts";
+import { useRoles } from "@/hooks/use-roles";
 import { FriendRowView, InspectModal, MarketModal, loadProfiles, profileName, useFriends } from "@/components/GameSocial";
 
 /* ------------------------------------------------------------------ */
@@ -27,7 +29,7 @@ type Mon = {
 const MON_NAME: Record<MonsterKind, string> = { slime: "Geleia", bat: "Morcego", mushroom: "Cogumelo", ghost: "Fantasma", eye: "Olho Maldito", golem: "Golem", skeleton: "Esqueleto", imp: "Diabrete", spider: "Aranha", plant: "Planta Carnívora", snake: "Serpente" };
 const LEADER_RESPAWN = 180000;
 type Float = { id: number; x: number; y: number; t: string; c: string; at: number; big?: boolean };
-type Other = { id: string; name: string; hero: HeroId; x: number; y: number; rx: number; ry: number; hp: number; mhp: number; dead: boolean; team: string | null; act: number; face: 1 | -1; at: number; mode?: PvpMode; pet?: string | null };
+type Other = { id: string; name: string; hero: HeroId; x: number; y: number; rx: number; ry: number; hp: number; mhp: number; dead: boolean; team: string | null; act: number; face: 1 | -1; at: number; mode?: PvpMode; pet?: string | null; mount?: string | null; gm?: boolean };
 type PvpMode = "paz" | "hostil" | "massacre";
 const MODE_INFO: Record<PvpMode, { label: string; icon: string; color: string; desc: string }> = {
   paz: { label: "Pacífico", icon: "🕊️", color: "#e5e7eb", desc: "Não ataca jogadores. Só quem está em Massacre pode te atacar." },
@@ -235,7 +237,26 @@ type Tele = { id: number; kind: "circle" | "line"; x: number; y: number; x2?: nu
 /* ------------------------------ mundo ------------------------------ */
 function World({ uid, myName, hero, store, onExit }: { uid: string; myName: string; hero: HeroId; store: ReturnType<typeof useAdvStore>; onExit: () => void }) {
   const s = store.s;
-  const st = useMemo(() => heroStats(s, hero), [store.ver, hero]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { topRole } = useRoles();
+  const isDev = ["owner", "gm"].includes(topRole(uid) ?? "");
+  const [gm, setGm] = useState<{ on: boolean; god: boolean; mult: number }>(() => {
+    try { return { on: false, god: false, mult: 20, ...JSON.parse(localStorage.getItem("xp-gm") ?? "{}") }; } catch { return { on: false, god: false, mult: 20 }; }
+  });
+  useEffect(() => { try { localStorage.setItem("xp-gm", JSON.stringify(gm)); } catch { /* */ } }, [gm]);
+  const gmOn = isDev && gm.on;
+  const gmRef = useRef({ on: gmOn, god: isDev && gm.god });
+  gmRef.current = { on: gmOn, god: isDev && gm.god };
+  const st = useMemo(() => {
+    const b = heroStats(s, hero);
+    if (!gmOn) return b;
+    const k = gm.mult;
+    return { ...b, atk: b.atk * k, hp: b.hp * k, def: b.def * k, crit: Math.min(75, b.crit + 30), dps: b.dps * k, power: b.power * k };
+  }, [store.ver, hero, gmOn, gm.mult]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mount = mountById(s.mounts.active);
+  const mountRef = useRef(mount);
+  mountRef.current = mount;
+  const [dev, setDev] = useState(false);
+  const [mountPick, setMountPick] = useState(false);
   const stRef = useRef(st);
   stRef.current = st;
   const lk = lookOf(s, hero);
@@ -257,7 +278,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     x: EXPLORE_CAMP.x, y: EXPLORE_CAMP.y, tx: null as number | null, ty: null as number | null, hp: st.hp, dead: 0, cd: 0, face: 1 as 1 | -1, act: 0, hurtAt: 0,
     target: null as number | "boss" | string | null, cds: [0, 0, 0, 0], shield: 0,
     buffs: [] as { until: number; atk?: number; aspd?: number; crit?: number; def?: number; regen?: number; icon: string; name: string }[],
-    potCd: 0, castAt: 0, castName: "",
+    potCd: 0, castAt: 0, castName: "", riding: false,
   });
   const mons = useRef<Mon[]>([]);
   const floats = useRef<Float[]>([]);
@@ -327,6 +348,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   };
   const damageMe = (d: number) => {
     const m = me.current;
+    if (gmRef.current.god) { m.hurtAt = performance.now(); return 0; }
     if (m.shield > 0) {
       const a = Math.min(m.shield, d);
       m.shield -= a; d -= a;
@@ -709,6 +731,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       float(mo.x, mo.y - 86, `+${fmt(r.xp)} XP · +${fmt(r.gold)} ouro`, "#a78bfa");
       addFx({ kind: "loot", x: mo.x, y: mo.y, r: 120, color: "#f3d98c", dur: 1400 });
       if (r.up) { float(me.current.x, me.current.y - 130, "SUBIU DE NÍVEL!", "#ffd34d", true); sfx("level"); }
+      if (r.mount) { sfx("legend"); toast.success(r.mount.isNew ? `🐎 MONTARIA NOVA: ${r.mount.m.name}!` : `Montaria repetida (${r.mount.m.name}) virou ouro`); }
       sfx("bossDie");
       toast.success(`Líder de ${EXPLORE_SPOTS[mo.spot].name} derrotado! Ganhou uma Caixa do Líder 📦 (pode vir item ⚖️ negociável)`);
       if (me.current.target === mo.id) me.current.target = null;
@@ -785,9 +808,12 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
           }
         }
         const len = Math.hypot(vx, vy);
+        const mt = mountRef.current;
+        m.riding = !!mt && !(tgt && dist(tgt, m) <= reach + 60);
+        const spd = SPEED * (m.riding && mt ? 1 + mt.speed / 100 : 1) * (gmRef.current.on ? 1.5 : 1);
         if (len > 0.01) {
-          m.x = Math.max(30, Math.min(EXPLORE_W - 30, m.x + (vx / len) * SPEED * dt));
-          m.y = Math.max(60, Math.min(EXPLORE_H - 20, m.y + (vy / len) * SPEED * dt));
+          m.x = Math.max(30, Math.min(EXPLORE_W - 30, m.x + (vx / len) * spd * dt));
+          m.y = Math.max(60, Math.min(EXPLORE_H - 20, m.y + (vy / len) * spd * dt));
           if (Math.abs(vx) > 0.5) m.face = vx > 0 ? 1 : -1;
         }
         // habilidades automáticas (como o auto do MIR4)
@@ -991,7 +1017,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
           lastSend = now;
           void chan.current?.send({
             type: "broadcast", event: "pos",
-            payload: { id: uid, name: nameRef.current, hero, x: Math.round(m.x), y: Math.round(m.y), hp: Math.round(m.hp), mhp: Math.round(stt.hp), dead: !!m.dead, team: myTeamRef.current, act: m.act, face: m.face, mode: modeRef.current, pet: petDefRef.current?.species ?? null },
+            payload: { id: uid, name: nameRef.current, hero, x: Math.round(m.x), y: Math.round(m.y), hp: Math.round(m.hp), mhp: Math.round(stt.hp), dead: !!m.dead, team: myTeamRef.current, act: m.act, face: m.face, mode: modeRef.current, pet: petDefRef.current?.species ?? null, mount: m.riding ? mountRef.current?.id ?? null : null, gm: gmRef.current.on },
           });
         }
       }
@@ -1082,11 +1108,12 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
             )}
 
             {[...others.current.values()].map((o) => (
-              <div key={o.id} className={`xp-player ${o.dead ? "is-dead" : ""}`} style={{ left: o.rx - 28, top: o.ry - 86 }}>
+              <div key={o.id} className={`xp-player ${o.dead ? "is-dead" : ""} ${o.gm ? "is-gm" : ""}`} style={{ left: o.rx - 28, top: o.ry - 86 - (o.mount && !o.dead ? 28 : 0) }}>
+                {o.mount && !o.dead && <span className="xp-mount xp-mount-o" style={{ transform: `scaleX(${o.face})` }}><MountSprite id={o.mount} moving /></span>}
                 {o.pet && <span className="xp-pet" style={{ left: -34, top: 52 }}><PetSprite species={o.pet as never} size={30} /></span>}
                 {m.target === `p:${o.id}` && <span className="xp-tgt" style={{ bottom: -4 }} />}
                 <span className={`xp-name ${o.team && o.team === myTeam ? "is-team" : fr.friends.includes(o.id) ? "is-friend" : ""}`} style={!(o.team && o.team === myTeam) && o.mode && o.mode !== "paz" ? { color: MODE_INFO[o.mode].color } : undefined}>
-                  {o.team && o.team === myTeam ? "🛡️ " : o.mode && o.mode !== "paz" ? `${MODE_INFO[o.mode].icon} ` : ""}{o.name}
+                  {o.gm && <b className="xp-gm-tag">GM</b>}{o.team && o.team === myTeam ? "🛡️ " : o.mode && o.mode !== "paz" ? `${MODE_INFO[o.mode].icon} ` : ""}{o.name}
                 </span>
                 <span className="xp-hp xp-hp-p"><i style={{ width: `${(o.hp / Math.max(1, o.mhp)) * 100}%` }} /></span>
                 <span className="xp-fig" style={{ transform: `scaleX(${o.face})` }}>
@@ -1095,8 +1122,13 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
               </div>
             ))}
 
-            <div className={`xp-player is-me ${m.dead ? "is-dead" : ""}`} style={{ left: m.x - 28, top: m.y - 86 }}>
-              <span className="xp-name is-me" style={mode !== "paz" ? { color: MODE_INFO[mode].color } : undefined}>{mode !== "paz" ? `${MODE_INFO[mode].icon} ` : ""}{myName}</span>
+            {m.riding && mount && !m.dead && (
+              <span className="xp-mount" style={{ left: m.x - 48, top: m.y - 58, transform: `scaleX(${m.face})` }}>
+                <MountSprite id={mount.id} moving={m.tx != null || keys.current.size > 0 || m.target != null} />
+              </span>
+            )}
+            <div className={`xp-player is-me ${m.dead ? "is-dead" : ""} ${gmOn ? "is-gm" : ""}`} style={{ left: m.x - 28, top: m.y - 86 - (m.riding && mount && !m.dead ? 28 : 0) }}>
+              <span className="xp-name is-me" style={mode !== "paz" ? { color: MODE_INFO[mode].color } : undefined}>{gmOn && <b className="xp-gm-tag">GM</b>}{mode !== "paz" ? `${MODE_INFO[mode].icon} ` : ""}{myName}</span>
               <span className="xp-hp xp-hp-p"><i style={{ width: `${(m.hp / st.hp) * 100}%` }} />{m.shield > 0 && <i className="xp-hp-shield" style={{ width: `${Math.min(100, (m.shield / st.hp) * 100)}%` }} />}</span>
               {m.shield > 0 && <span className="xp-shield-bubble" />}
               {m.buffs.length > 0 && <span className="xp-buff-aura" style={{ ["--c" as string]: HEROES[hero].color }} />}
@@ -1141,6 +1173,8 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
           {/* menu do topo (estilo MIR4) */}
           <div className="xp-topmenu" onPointerDown={(ev) => ev.stopPropagation()}>
             <button onClick={() => setInspect(uid)} title="Ver meu personagem"><UserRound className="h-4 w-4" /><span>Herói</span></button>
+            <button className={mount ? "is-on" : ""} onClick={() => setMountPick(true)} title="Montarias"><span className="text-base leading-none">🐎</span><span>Montar</span></button>
+            {isDev && <button className={gmOn ? "is-on is-dev" : "is-dev"} onClick={() => setDev(true)} title="Ferramentas do desenvolvedor (dono/GM)"><Code2 className="h-4 w-4" /><span>Dev</span></button>}
             <button className={s.explore.boxes.some((b2) => b2 > 0) ? "is-on" : ""} onClick={() => setBoxes(true)} title="Caixas do Líder"><span className="text-base leading-none">📦</span><span>Caixas {s.explore.boxes.reduce((a, b2) => a + b2, 0) || ""}</span></button>
             <button onClick={() => setShop(true)} title="Loja do mercador"><Store className="h-4 w-4" /><span>Loja</span></button>
             <button onClick={() => setMarket({ sellTo: null })} title="Mercado: comprar e vender itens com o pessoal"><ShoppingCart className="h-4 w-4" /><span>Mercado</span></button>
@@ -1350,6 +1384,8 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
 
       {shop && <ShopModal store={store} onClose={() => setShop(false)} />}
       {boxes && <BoxModal store={store} onClose={() => setBoxes(false)} />}
+      {mountPick && <MountModal store={store} onClose={() => setMountPick(false)} />}
+      {dev && isDev && <DevModal store={store} hero={hero} gm={gm} setGm={setGm} onClose={() => setDev(false)} />}
       {market && <MarketModal store={store} me={uid} sellTo={market.sellTo} onClose={() => setMarket(null)} />}
       {inspect && (() => {
         const o = others.current.get(inspect);
@@ -1388,6 +1424,12 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
                 </div>
               ))}
             </div>
+            {reward.mount && (
+              <div className="mb-3 flex flex-col items-center">
+                <MountSprite id={reward.mount.m.id} size={140} moving />
+                <b style={{ color: RARITIES[reward.mount.m.r].color }}>{reward.mount.isNew ? "MONTARIA NOVA: " : "Montaria repetida (virou ouro): "}{reward.mount.m.name}</b>
+              </div>
+            )}
             <p className="text-sm text-muted-foreground">+{fmt(reward.gold)} ouro · +{reward.tickets} pergaminhos · +{reward.chests} Baús de Diamante</p>
             <button className="xp-btn xp-btn-gold mt-4" onClick={() => setReward(null)}>Pegar prêmios</button>
           </div>
@@ -1543,6 +1585,99 @@ function BoxModal({ store, onClose }: { store: ReturnType<typeof useAdvStore>; o
             ))}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function MountModal({ store, onClose }: { store: ReturnType<typeof useAdvStore>; onClose: () => void }) {
+  return (
+    <div className="xp-reward" onClick={onClose}>
+      <div className="xm-card" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3">
+          <span className="text-3xl">🐎</span>
+          <div className="min-w-0 flex-1">
+            <p className="xp-eyebrow">Montarias</p>
+            <h3 className="font-display text-lg font-bold">Montarias caem do Chefe Mundial (top 1: 25%) e às vezes dos Líderes dos spots</h3>
+            <p className="text-[12px] text-muted-foreground">Na Exploração você anda mais rápido montado (desce sozinho para lutar). O bônus de ataque e vida vale também na Aventura e na Arena.</p>
+          </div>
+          <button className="xp-link" onClick={onClose}>Fechar</button>
+        </div>
+        <div className="mt-4"><MountList store={store} /></div>
+      </div>
+    </div>
+  );
+}
+
+/** Ferramentas do desenvolvedor: só aparece para o dono e GMs */
+function DevModal({ store, hero, gm, setGm, onClose }: {
+  store: ReturnType<typeof useAdvStore>; hero: HeroId; gm: { on: boolean; god: boolean; mult: number };
+  setGm: (g: { on: boolean; god: boolean; mult: number }) => void; onClose: () => void;
+}) {
+  const s = store.s;
+  const [slot, setSlot] = useState<Slot>("weapon");
+  const [r, setR] = useState(7);
+  const [lvl, setLvl] = useState(Math.max(10, s.best + 20));
+  const [plus, setPlus] = useState(15);
+  const [trade, setTrade] = useState(false);
+  const [ex, setEx] = useState(true);
+  const [cls, setCls] = useState<HeroId>(hero);
+  const [last, setLast] = useState<Item | null>(null);
+  const make = (sl: Slot = slot) => store.gmItem({ slot: sl, r, lvl, cls: sl === "weapon" ? cls : undefined, plus, trade, ex: ex || r > NORMAL_MAX_R });
+  return (
+    <div className="xp-reward" onClick={onClose}>
+      <div className="xm-card xdev" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3">
+          <Code2 className="h-7 w-7 text-[#22d3ee]" />
+          <div className="min-w-0 flex-1">
+            <p className="xp-eyebrow" style={{ color: "#22d3ee" }}>Modo desenvolvedor · só dono e GM</p>
+            <h3 className="font-display text-lg font-bold">Criar itens, equipar e ligar o personagem GM</h3>
+          </div>
+          <button className="xp-link" onClick={onClose}>Fechar</button>
+        </div>
+
+        <div className="xdev-box mt-4">
+          <p className="xp-eyebrow">Personagem GM</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button className={`xp-btn ${gm.on ? "xp-btn-gold" : "xp-btn-dark"}`} onClick={() => setGm({ ...gm, on: !gm.on })}>{gm.on ? "GM LIGADO" : "Ligar GM"}</button>
+            <label className="xdev-lbl">Força ×
+              <select className="xm-sel" value={gm.mult} onChange={(e) => setGm({ ...gm, mult: Number(e.target.value) })}>
+                {[5, 10, 20, 50, 100].map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+            </label>
+            <label className="xdev-lbl"><input type="checkbox" checked={gm.god} onChange={(e) => setGm({ ...gm, god: e.target.checked })} /> Invencível (não toma dano)</label>
+          </div>
+          <p className="mt-1 text-[11px] text-muted-foreground">Ataque, vida e defesa multiplicados, anda 50% mais rápido e aparece com a tag <b className="xp-gm-tag">GM</b> para todos. O dano no Chefe Mundial continua limitado pelo servidor (0,25% da vida por golpe), então dá para tankar sem matar ele sozinho.</p>
+        </div>
+
+        <div className="xdev-box mt-3">
+          <p className="xp-eyebrow">Criar item (qualquer item do jogo)</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <select className="xm-sel" value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>{SLOTS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+            {slot === "weapon" && <select className="xm-sel" value={cls} onChange={(e) => setCls(e.target.value as HeroId)}>{HERO_IDS.map((h) => <option key={h} value={h}>Arma de {HEROES[h].name}</option>)}</select>}
+            <select className="xm-sel" value={r} onChange={(e) => setR(Number(e.target.value))} style={{ color: RARITIES[r].color }}>{RARITIES.map((x, i) => <option key={i} value={i}>{x.name}</option>)}</select>
+            <label className="xdev-lbl">Nível <input className="xdev-num" type="number" min={1} max={999} value={lvl} onChange={(e) => setLvl(Math.max(1, Number(e.target.value) || 1))} /></label>
+            <label className="xdev-lbl">+ <input className="xdev-num" type="number" min={0} max={MAX_PLUS} value={plus} onChange={(e) => setPlus(Number(e.target.value) || 0)} /></label>
+            <label className="xdev-lbl"><input type="checkbox" checked={ex} onChange={(e) => setEx(e.target.checked)} /> Exclusivo</label>
+            <label className="xdev-lbl"><input type="checkbox" checked={trade} onChange={(e) => setTrade(e.target.checked)} /> ⚖️ Negociável</label>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button className="xp-btn xp-btn-gold" onClick={() => { const it = make(); if (store.gmEquip(hero, it)) { setLast(it); toast.success(`Equipado em ${HEROES[hero].name}: ${it.name}`); } }}>Criar e equipar em {HEROES[hero].name}</button>
+            <button className="xp-btn xp-btn-dark" onClick={() => { const it = make(); if (store.gmAdd(it)) { setLast(it); toast.success(`Na mochila: ${it.name}`); } else toast.error("Mochila cheia"); }}>Criar na mochila</button>
+            <button className="xp-btn xp-btn-dark" onClick={() => { for (const x of SLOTS) store.gmEquip(hero, make(x.id)); toast.success(`Conjunto completo ${RARITIES[r].name} +${plus} equipado em ${HEROES[hero].name}`); }}>Conjunto completo (7) e equipar</button>
+          </div>
+          {last && <div className="mt-2 flex items-center gap-2 text-[12px]"><ItemIcon it={last} size={30} /><span style={{ color: RARITIES[last.r].color }}>{last.name} +{last.plus}</span></div>}
+        </div>
+
+        <div className="xdev-box mt-3">
+          <p className="xp-eyebrow">Recursos</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button className="xp-btn xp-btn-dark" onClick={() => { store.gmGold(1_000_000); toast.success("+1M de ouro"); }}>+1M ouro</button>
+            <button className="xp-btn xp-btn-dark" onClick={() => { store.gmPotions(100); toast.success("+100 poções"); }}>+100 poções</button>
+            <button className="xp-btn xp-btn-dark" onClick={() => { store.gmAllMounts(); toast.success("Todas as montarias liberadas"); }}>Todas as montarias</button>
+            <button className="xp-btn xp-btn-dark" onClick={() => { s.explore.boxes = s.explore.boxes.map((b) => b + 5); store.emit(); toast.success("+5 Caixas do Líder de cada spot"); }}>+5 Caixas do Líder</button>
+          </div>
+        </div>
       </div>
     </div>
   );

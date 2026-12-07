@@ -16,6 +16,7 @@ import { ChestArt, CubeArt, ItemIcon } from "@/game/ItemArt";
 import { sfx } from "@/game/sfx";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 import { PetSprite } from "@/game/pets";
+import { MountList } from "@/game/mounts";
 import { SOURCE_LABEL, useFeed } from "@/game/feed";
 import { Avatar } from "@/components/Avatar";
 
@@ -175,6 +176,11 @@ function PetsTab({ store, onTab }: { store: AdvStore; onTab: (t: AdvTab | null) 
             </button>
           );
         })}
+      </div>
+      <div>
+        <p className="mir-sec mb-2">🐎 Montarias</p>
+        <p className="mb-2 text-[11.5px] text-muted-foreground">Conquiste na Exploração (Chefe Mundial e Líderes dos spots). A montaria ativa dá bônus de ataque e vida para todos os heróis, aqui e na Arena.</p>
+        <MountList store={store} />
       </div>
     </div>
   );
