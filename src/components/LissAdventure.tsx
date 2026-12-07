@@ -997,6 +997,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
         </div>
       )}
 
+      {!big && <div className="adv-feed-small"><FeedTicker /></div>}
       {!big && <LissAdventurePanel store={store} tab={panel} onTab={setPanel} />}
     </div>
   );
