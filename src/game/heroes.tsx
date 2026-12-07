@@ -346,9 +346,9 @@ function Grigri({ w, r, look }: { w: string; r: number; look: Look }) {
 /* ---------------- Samy (id interno "rubi") — espadachim cyber (personagem original) ----------------
  * cabelo rosa pastel longo com pontas em degradê roxo e franja lateral, olhos magenta,
  * presilha tecnológica de estrela, jaqueta curta vermelho-escura, shorts, meias assimétricas,
- * botas futuristas grandes e katana de energia rosa. */
+ * botas futuristas grandes com X rosa e duas pistolas pretas com brilho rosa. *
 export type RubiExpr = "confiante" | "seria" | "feliz" | "brava" | "surpresa" | "triste" | "sono" | "envergonhada";
-const RH = { light: "#ffd3e6", base: "#f7b2d2", shade: "#e48bb8", line: "#b85c8c", tip1: "#c084fc", tip2: "#7c3aed" };
+const RH = { light: "#ffd6e8", base: "#f9a8cf", shade: "#ec7fb4", line: "#b0507f", tip1: "#f48fc1", tip2: "#e46aa8" };
 const SKIN = "#fde2d3", SKIN_S = "#f3c3ad";
 
 function RubiDefs() {
@@ -447,12 +447,13 @@ function RubiHeadParts({ expr }: { expr: RubiExpr }) {
   return (
     <>
       <ellipse cx="50" cy="46" rx="20" ry="21" fill={SKIN} />
-      {/* franja lateral */}
-      <path d="M29 44 Q26 18 50 15 Q75 17 71 44 Q70 34 64 28 Q60 36 52 40 Q55 33 54 28 Q46 38 34 40 Q38 34 39 29 Q32 34 29 44 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
-      <path d="M30 44 Q27 58 30 70 Q33 62 33 50 Z M70 44 Q73 58 70 70 Q67 62 67 50 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".6" />
+      {/* franja reta */}
+      <path d="M29 46 Q26 17 50 15 Q74 17 71 46 Q70 40 68 38 L66 41 L64 37 L61 41 L58 37 L55 41 L52 37 L49 41 L46 37 L43 41 L40 37 L37 41 L35 38 L32 42 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
+      <path d="M30 44 Q27 60 30 72 Q34 62 33 48 Z M70 44 Q73 60 70 72 Q66 62 67 48 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".6" />
       <path d="M37 20 Q50 14 63 20" stroke="#fff" strokeWidth="1.4" fill="none" opacity=".6" />
       <RubiFace expr={expr} />
-      <StarClip x={65} y={26} />
+      <StarClip x={33} y={27} s={0.85} />
+      <StarClip x={67} y={27} s={0.85} />
     </>
   );
 }
@@ -462,7 +463,7 @@ export function RubiHead({ expr = "confiante" }: { expr?: RubiExpr }) {
     <svg viewBox="20 6 60 70" className="liss hero-rubi" aria-hidden>
       <RubiDefs />
       <path d="M30 32 Q22 50 24 76 L76 76 Q78 50 70 32 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
-      <path d="M38 66 Q50 72 62 66 L64 76 L36 76 Z" fill="#7f1d1d" />
+      <path d="M38 66 Q50 72 62 66 L64 76 L36 76 Z" fill="#141118" /><path d="M36 70 Q40 68 44 70 L42 76 L36 76Z M64 70 Q60 68 56 70 L58 76 L64 76Z" fill="#991b1b" />
       <RubiHeadParts expr={expr} />
     </svg>
   );
@@ -471,92 +472,101 @@ export function RubiHead({ expr = "confiante" }: { expr?: RubiExpr }) {
 function RubiBoot({ x, accent }: { x: number; accent: string }) {
   return (
     <g>
-      <path d={`M${x - 1} 120 h13 v8 h-13z`} fill="#1a1520" stroke="#000" strokeWidth=".7" />
-      <path d={`M${x - 4} 128 q0 -3 4 -3 h11 q6 0 7 5 v5 h-22z`} fill="#1e1a24" stroke="#000" strokeWidth=".8" />
-      <path d={`M${x - 4} 134 h22 v3.5 q0 2 -2 2 h-18 q-2 0 -2 -2z`} fill="#e5e7eb" stroke="#6b7280" strokeWidth=".6" />
-      <rect x={x} y={121.5} width={11} height={3} rx={1} fill="#9ca3af" />
-      <rect x={x - 1} y={128} width={7} height={3} rx={1} fill={accent} />
-      <circle cx={x + 13} cy={130} r={1.1} fill="#ff4fd8" className="rubi-led" />
+      <path d={`M${x - 1.5} 118 h14 v9 h-14z`} fill="#141118" stroke="#000" strokeWidth=".7" />
+      <path d={`M${x + 1.5} 120 l7 5 M${x + 8.5} 120 l-7 5`} stroke={accent} strokeWidth="1.3" strokeLinecap="round" />
+      <path d={`M${x - 4.5} 128 q0 -3.5 4 -3.5 h11.5 q6.5 0 7.5 5.5 v4.5 h-23z`} fill="#141118" stroke="#000" strokeWidth=".8" />
+      <path d={`M${x - 4.5} 134 h23 v3.8 q0 2 -2 2 h-19 q-2 0 -2 -2z`} fill="#f1f5f9" stroke="#64748b" strokeWidth=".6" />
+      <path d={`M${x - 4.5} 136.5 h23`} stroke="#141118" strokeWidth=".8" />
+      <rect x={x + 11} y={121} width={2} height={5} rx={.6} fill="#7f1d1d" />
     </g>
   );
 }
 
-function Katana({ w }: { w: string }) {
+/** pistola preta com faixa rosa brilhante */
+function Pistol({ x, y, flip = false, glow }: { x: number; y: number; flip?: boolean; glow: string }) {
   return (
-    <g>
-      <path d="M78 62 L84 32" stroke="url(#rubi-blade)" strokeWidth="3.2" strokeLinecap="round" className="rubi-blade" />
-      <path d="M78 62 L84 32" stroke={w} strokeWidth="6.5" strokeLinecap="round" opacity=".28" className="rubi-blade-glow" />
-      <path d="M76.6 63.5 l4.4 1.4" stroke="#cbd5e1" strokeWidth="2" strokeLinecap="round" />
-      <path d="M77.2 64.6 L75 76" stroke="#111" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M76.8 67 l1.4 .5 M76.3 70 l1.4 .5 M75.8 73 l1.4 .5" stroke="#be123c" strokeWidth=".8" />
+    <g transform={`translate(${x} ${y}) scale(${flip ? -1 : 1} 1)`}>
+      <path d="M-1 -4 h18 q2 0 2 2 v3.4 h-20z" fill="#16131a" stroke="#000" strokeWidth=".6" />
+      <path d="M1.5 -2.2 h14" stroke={glow} strokeWidth="1.3" className="rubi-gunglow" />
+      <path d="M8 -3.6 l2 2.4 m0 -2.4 l-2 2.4" stroke={glow} strokeWidth=".7" />
+      <path d="M0 1.4 l-2 7.5 h5 l2.2 -7.5z" fill="#1f1a24" stroke="#000" strokeWidth=".5" />
+      <path d="M0 3.5 l3 0 M-.5 5.5 l3 0" stroke="#7f1d1d" strokeWidth=".6" />
+      <path d="M5 1.4 q1 3.2 3.2 1.8" stroke="#000" strokeWidth=".6" fill="none" />
+      <circle className="l-muzzle" cx="21" cy="-.6" r="3.4" fill={glow} />
     </g>
   );
 }
 
 function Rubi({ w, r, look }: { w: string; r: number; look: Look }) {
-  const jacket = look.o1 ?? "#7f1d1d", accent = look.o2 ?? "#ff4fd8";
+  const jacket = look.o1 ?? "#991b1b", accent = look.o2 ?? "#ff4fb8";
   return (
     <g className="l-all">
       <RubiDefs />
       <BackAcc look={look} />
-      {/* cabelo longo (atrás) */}
       <g className="l-hair-back">
-        <path d="M31 32 Q23 52 25 80 Q25 98 29 110 Q33 105 35 112 Q38 100 38 88 L62 88 Q62 100 65 112 Q67 105 71 110 Q75 98 75 80 Q77 52 69 32 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
+        <path d="M31 32 Q20 52 22 82 Q22 104 27 116 Q32 110 35 118 Q38 104 38 90 L62 90 Q62 104 65 118 Q68 110 73 116 Q78 104 78 82 Q80 52 69 32 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
       </g>
       <g className="l-leg l-leg-l">
         <path d="M39 104 L48 104 L47.5 122 L38.5 122 Z" fill={SKIN} />
-        {/* meia longa (assimétrica) */}
-        <path d="M38.6 108 L47.8 108 L47.5 122 L38.5 122 Z" fill="#141018" />
-        <path d="M38.6 108 h9.2" stroke="#cbd5e1" strokeWidth="1.2" />
-        <path d="M38.6 110.5 h9.2" stroke={accent} strokeWidth=".7" />
-        <RubiBoot x={37} accent={jacket} />
+        {/* liga com coldre na coxa */}
+        <path d="M38.6 109 h9.2" stroke="#141118" strokeWidth="1.8" />
+        <rect x="36.5" y="107" width="5" height="7" rx="1" fill="#1f1a24" stroke="#000" strokeWidth=".5" />
+        <circle cx="39" cy="109.5" r=".7" fill="#cbd5e1" />
+        <RubiBoot x={37} accent={accent} />
         <GearBoot r={look.gear?.boots} x={33} />
       </g>
       <g className="l-leg l-leg-r">
         <path d="M52 104 L61 104 L61.5 122 L52.5 122 Z" fill={SKIN} />
-        {/* meia curta do outro lado + liga prateada na coxa */}
-        <path d="M52.4 116.5 L61.4 116.5 L61.5 122 L52.5 122 Z" fill="#141018" />
-        <path d="M52.2 107.5 h9.2" stroke="#9ca3af" strokeWidth="1.6" />
-        <rect x="55.4" y="106.4" width="3" height="2.2" rx=".4" fill="#e5e7eb" />
-        <RubiBoot x={51} accent={jacket} />
+        {/* meia 7/8 só nesta perna */}
+        <path d="M52.2 106.5 L61.3 106.5 L61.5 122 L52.5 122 Z" fill="#141118" />
+        <path d="M52.2 106.5 h9.1" stroke="#3b0a1e" strokeWidth="1" />
+        <RubiBoot x={51} accent={accent} />
         <GearBoot r={look.gear?.boots} x={47} />
       </g>
       <g className="l-torso">
-        {/* shorts e cinto prateado */}
-        <path d="M36 95 L64 95 L65 106 L53 106 L50 102 L47 106 L35 106 Z" fill="#17131c" stroke="#000" strokeWidth=".9" />
-        <rect x="35" y="94" width="30" height="3.4" rx="1" fill="#2a2430" />
-        <rect x="47" y="94.2" width="6" height="3" rx=".6" fill="#d1d5db" stroke="#6b7280" strokeWidth=".5" />
-        <path d="M37 97 l-2 8 M63 97 l2 8" stroke="#9ca3af" strokeWidth=".8" />
-        {/* top preto + barriga */}
-        <path d="M38 74 Q50 70 62 74 L61 88 Q50 90 39 88 Z" fill="#16121c" stroke="#000" strokeWidth=".8" />
-        <path d="M39 88 Q50 90 61 88 L61 94.5 L39 94.5 Z" fill={SKIN} />
-        <path d="M50 90 v3" stroke={SKIN_S} strokeWidth=".7" />
-        {/* jaqueta curta aberta */}
-        <path d="M32 74 Q37 70 44 70 L43 86 Q37 88 32 85 Z" fill={jacket} stroke="#1a0505" strokeWidth="1" />
-        <path d="M68 74 Q63 70 56 70 L57 86 Q63 88 68 85 Z" fill={jacket} stroke="#1a0505" strokeWidth="1" />
-        <path d="M32 85 Q37 88 43 86 M68 85 Q63 88 57 86" stroke="#111" strokeWidth="2" fill="none" />
-        <path d="M44 70 L43 86 M56 70 L57 86" stroke="#d1d5db" strokeWidth=".9" />
-        <path d="M35 78 h5 M60 78 h5" stroke="#d1d5db" strokeWidth="1.2" />
-        <path d="M44 70 Q50 74 56 70 L55 73 Q50 76 45 73 Z" fill="#111" />
-        <circle cx="50" cy="73.6" r="1" fill={accent} />
+        {/* saia preta, cinto e corrente */}
+        <path d="M36 94 L64 94 L67 107 Q50 110 33 107 Z" fill="#141118" stroke="#000" strokeWidth=".9" />
+        <path d="M58 95 L60 107" stroke="#f1f5f9" strokeWidth="2" />
+        <path d="M60.5 95 L62.6 107" stroke="#991b1b" strokeWidth="1" />
+        <rect x="35" y="93" width="30" height="3.4" rx="1" fill="#1f1a24" stroke="#000" strokeWidth=".4" />
+        <rect x="47" y="93.1" width="6" height="3.2" rx=".6" fill="none" stroke="#cbd5e1" strokeWidth=".9" />
+        <path d="M40 96.5 Q46 101 52 96.8" stroke="#9ca3af" strokeWidth=".7" fill="none" strokeDasharray="1 .8" />
+        {/* top cropped preto + barriga */}
+        <path d="M39 73 Q50 70 61 73 L60.5 86 Q50 88 39.5 86 Z" fill="#141118" stroke="#000" strokeWidth=".8" />
+        <path d="M39.5 86 Q50 88 60.5 86 L61 93 L39 93 Z" fill={SKIN} />
+        <path d="M50 88.5 v2.6" stroke={SKIN_S} strokeWidth=".7" />
+        <rect x="40" y="84" width="20" height="2.4" rx=".6" fill="#1f1a24" />
+        {/* gargantilha com faixa */}
+        <path d="M44 68.5 h12 v2.6 h-12z" fill="#141118" />
+        <path d="M50 71 l-3 5 M50 71 l3 5" stroke="#141118" strokeWidth="1.2" />
+        {/* jaqueta caída nos ombros (vermelha e preta) */}
+        <path d="M30 80 Q31 74 37 74 L39 90 Q34 92 31 90 Z" fill={jacket} stroke="#1a0505" strokeWidth="1" />
+        <path d="M70 80 Q69 74 63 74 L61 90 Q66 92 69 90 Z" fill={jacket} stroke="#1a0505" strokeWidth="1" />
+        <path d="M31 90 Q34 92 39 90 M69 90 Q66 92 61 90" stroke="#141118" strokeWidth="2.2" fill="none" />
+        <path d="M33 80 h4 M63 80 h4" stroke="#141118" strokeWidth="1.4" />
         <GearArmor r={look.gear?.armor} />
         <GearAmulet r={look.gear?.amulet} />
       </g>
       <g className="l-arm l-arm-l">
-        <path d="M34 76 Q26 85 28 94" stroke={jacket} strokeWidth="9" strokeLinecap="round" fill="none" />
-        <path d="M25 91 h6.5" stroke="#111" strokeWidth="2.6" strokeLinecap="round" />
-        <circle cx="28" cy="97" r="3.8" fill="#16121c" stroke="#000" strokeWidth=".5" />
-        <GearGlove r={look.gear?.gloves} cx={28} cy={97} />
+        <path d="M37 76 Q27 84 24 92" stroke={jacket} strokeWidth="9" strokeLinecap="round" fill="none" />
+        <path d="M33 80 q-3 3 -5 6" stroke="#141118" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+        <path d="M21 90.5 h6" stroke="#141118" strokeWidth="3" strokeLinecap="round" />
+        <g className={`l-weapon l-weapon-2 wr${r}`} style={{ ["--wc" as string]: w }}>
+          <Pistol x={20} y={96} flip glow={accent} />
+        </g>
+        <circle cx="23" cy="96" r="3.9" fill="#141118" stroke="#000" strokeWidth=".5" />
+        <GearGlove r={look.gear?.gloves} cx={23} cy={96} />
       </g>
       <g className="l-arm l-arm-r">
-        <path d="M66 76 Q74 85 72 94" stroke={jacket} strokeWidth="9" strokeLinecap="round" fill="none" />
-        <path d="M69 91 h6.5" stroke="#111" strokeWidth="2.6" strokeLinecap="round" />
-        <g className={`l-weapon wr${r}`} style={{ ["--wc" as string]: w }} transform="translate(-4 34)">
-          <Katana w={accent} />
-          {r >= 3 && <circle className="l-spark" cx="82" cy="40" r="2" fill={accent} />}
+        <path d="M63 76 Q73 84 76 92" stroke={jacket} strokeWidth="9" strokeLinecap="round" fill="none" />
+        <path d="M67 80 q3 3 5 6" stroke="#141118" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+        <path d="M73 90.5 h6" stroke="#141118" strokeWidth="3" strokeLinecap="round" />
+        <g className={`l-weapon wr${r}`} style={{ ["--wc" as string]: w }}>
+          <Pistol x={80} y={96} glow={accent} />
+          {r >= 3 && <circle className="l-spark" cx="92" cy="94" r="2" fill={accent} />}
         </g>
-        <circle cx="72" cy="97" r="3.8" fill="#16121c" stroke="#000" strokeWidth=".5" />
-        <GearGlove r={look.gear?.gloves} cx={72} cy={97} />
+        <circle cx="77" cy="96" r="3.9" fill="#141118" stroke="#000" strokeWidth=".5" />
+        <GearGlove r={look.gear?.gloves} cx={77} cy={96} />
       </g>
       <g className="l-head">
         <RubiHeadParts expr="confiante" />
@@ -569,60 +579,57 @@ function Rubi({ w, r, look }: { w: string; r: number; look: Look }) {
 
 /** visão de costas (folha de referência) */
 export function RubiBack({ look = {} as Look }: { look?: Look }) {
-  const jacket = look.o1 ?? "#7f1d1d", accent = look.o2 ?? "#ff4fd8";
+  const jacket = look.o1 ?? "#991b1b", accent = look.o2 ?? "#ff4fb8";
   return (
     <svg viewBox="0 0 100 150" className="liss hero-rubi" aria-hidden>
       <RubiDefs />
       <ellipse cx="50" cy="146" rx="20" ry="3.5" fill="#000" opacity=".25" />
       <path d="M39 104 L48 104 L47.5 122 L38.5 122 Z" fill={SKIN} />
-      <path d="M38.6 116.5 L47.8 116.5 L47.5 122 L38.5 122 Z" fill="#141018" />
+      <path d="M38.8 106.5 L47.8 106.5 L47.5 122 L38.5 122 Z" fill="#141118" />
       <path d="M52 104 L61 104 L61.5 122 L52.5 122 Z" fill={SKIN} />
-      <path d="M52.4 108 L61.4 108 L61.5 122 L52.5 122 Z" fill="#141018" />
-      <path d="M52.4 108 h9" stroke="#cbd5e1" strokeWidth="1.2" />
-      <RubiBoot x={37} accent={jacket} />
-      <RubiBoot x={51} accent={jacket} />
-      <path d="M36 95 L64 95 L65 106 L35 106 Z" fill="#17131c" stroke="#000" strokeWidth=".9" />
-      <path d="M32 74 Q50 68 68 74 L68 87 Q50 91 32 87 Z" fill={jacket} stroke="#1a0505" strokeWidth="1" />
-      <path d="M34 76 Q26 85 28 94 M66 76 Q74 85 72 94" stroke={jacket} strokeWidth="9" strokeLinecap="round" fill="none" />
-      {/* bainha da katana nas costas */}
-      <path d="M30 70 L72 100" stroke="#111" strokeWidth="3.4" strokeLinecap="round" />
-      <path d="M30 70 L36 74.3" stroke="#d1d5db" strokeWidth="3.4" strokeLinecap="round" />
-      <path d="M50 18 Q74 18 72 44 Q76 62 75 84 Q75 100 70 110 Q66 105 62 112 Q57 102 50 110 Q43 102 38 112 Q34 105 30 110 Q25 100 25 84 Q24 62 28 44 Q26 18 50 18 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
-      <path d="M42 30 Q46 70 44 110 M56 30 Q54 70 57 110 M50 24 Q50 70 50 112" stroke="#fff" strokeWidth=".8" fill="none" opacity=".35" />
-      <path d="M62 92 l3 -2 l1 3z" fill={accent} />
-      <StarClip x={35} y={26} />
+      <path d="M52.2 109 h9.2" stroke="#141118" strokeWidth="1.8" />
+      <RubiBoot x={37} accent={accent} />
+      <RubiBoot x={51} accent={accent} />
+      <path d="M36 94 L64 94 L67 107 Q50 110 33 107 Z" fill="#141118" stroke="#000" strokeWidth=".9" />
+      <path d="M30 80 Q50 72 70 80 L69 92 Q50 95 31 92 Z" fill={jacket} stroke="#1a0505" strokeWidth="1" />
+      <path d="M37 76 Q27 84 24 92 M63 76 Q73 84 76 92" stroke={jacket} strokeWidth="9" strokeLinecap="round" fill="none" />
+      <circle cx="23" cy="96" r="3.9" fill="#141118" /><circle cx="77" cy="96" r="3.9" fill="#141118" />
+      <path d="M50 18 Q74 18 72 44 Q76 62 75 84 Q75 100 70 112 Q66 106 62 114 Q57 104 50 112 Q43 104 38 114 Q34 106 30 112 Q25 100 25 84 Q24 62 28 44 Q26 18 50 18 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
+      <path d="M42 30 Q46 70 44 108 M56 30 Q54 70 57 108 M50 24 Q50 70 50 110" stroke="#fff" strokeWidth=".8" fill="none" opacity=".35" />
+      <StarClip x={33} y={27} s={0.85} />
+      <StarClip x={67} y={27} s={0.85} />
     </svg>
   );
 }
 
 /** visão de lado (folha de referência) */
 export function RubiSide({ look = {} as Look }: { look?: Look }) {
-  const jacket = look.o1 ?? "#7f1d1d";
+  const jacket = look.o1 ?? "#991b1b", accent = look.o2 ?? "#ff4fb8";
   return (
     <svg viewBox="0 0 100 150" className="liss hero-rubi" aria-hidden>
       <RubiDefs />
       <ellipse cx="50" cy="146" rx="20" ry="3.5" fill="#000" opacity=".25" />
-      <path d="M44 36 Q24 50 28 84 Q28 106 34 120 Q40 110 44 118 Q48 100 48 80 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
+      <path d="M44 36 Q22 50 26 86 Q26 106 32 118 Q38 110 42 118 Q48 100 48 80 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
       <path d="M45 104 L54 104 L54 122 L45 122 Z" fill={SKIN} />
-      <path d="M45 108 h9 v14 h-9z" fill="#141018" />
-      <RubiBoot x={44} accent={jacket} />
-      <path d="M42 95 L60 95 L61 106 L41 106 Z" fill="#17131c" stroke="#000" strokeWidth=".9" />
-      <path d="M44 74 Q56 70 62 76 L61 88 Q52 90 44 88 Z" fill="#16121c" />
-      <path d="M45 88 L61 88 L61 95 L45 95 Z" fill={SKIN} />
-      <path d="M41 73 Q48 69 54 72 L53 87 Q46 89 41 86 Z" fill={jacket} stroke="#1a0505" strokeWidth="1" />
-      <path d="M48 76 Q54 86 58 93" stroke={jacket} strokeWidth="9" strokeLinecap="round" fill="none" />
-      <circle cx="59" cy="96" r="3.8" fill="#16121c" />
-      <g transform="translate(-16 34)"><Katana w="#ff4fd8" /></g>
+      <path d="M45 106.5 h9 v15.5 h-9z" fill="#141118" />
+      <RubiBoot x={44} accent={accent} />
+      <path d="M42 94 L60 94 L63 107 Q52 110 40 107 Z" fill="#141118" stroke="#000" strokeWidth=".9" />
+      <path d="M45 73 Q56 70 61 74 L60.5 86 Q52 88 45 86 Z" fill="#141118" />
+      <path d="M45 86 L60.5 86 L61 94 L45 94 Z" fill={SKIN} />
+      <path d="M41 78 Q46 74 52 75 L53 90 Q47 92 42 90 Z" fill={jacket} stroke="#1a0505" strokeWidth="1" />
+      <path d="M49 77 Q60 82 70 82" stroke={jacket} strokeWidth="9" strokeLinecap="round" fill="none" />
+      <circle cx="71" cy="82" r="3.9" fill="#141118" />
+      <Pistol x={74} y={82} glow={accent} />
       <ellipse cx="49" cy="40" rx="21" ry="23" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
       <ellipse cx="54" cy="46" rx="18" ry="21" fill={SKIN} />
-      <path d="M36 44 Q34 18 56 16 Q74 20 72 36 Q66 30 62 34 Q56 30 50 34 Q44 34 40 44 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
-      <path d="M36 44 Q30 62 34 80 Q40 66 40 50 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".6" />
+      <path d="M36 44 Q34 18 56 16 Q74 20 72 38 L70 41 L68 37 L66 41 L64 37 L62 41 Q58 36 52 36 Q44 36 40 44 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
+      <path d="M36 44 Q30 62 34 82 Q40 66 40 50 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".6" />
       <ellipse cx="64" cy="49.5" rx="2.6" ry="3.8" fill="#c026d3" />
       <circle cx="65" cy="48" r="1" fill="#fff" />
       <path d="M60.5 46 Q64 44.5 67.5 46.5" stroke="#3b0a24" strokeWidth="1.5" fill="none" strokeLinecap="round" />
       <path d="M61 57.6 Q64 59.2 66.5 57.2" stroke="#9d174d" strokeWidth="1.1" fill="none" strokeLinecap="round" />
       <ellipse cx="62" cy="54.5" rx="3" ry="1.5" fill="#fb7bb4" opacity=".4" />
-      <StarClip x={47} y={27} />
+      <StarClip x={47} y={27} s={0.85} />
     </svg>
   );
 }

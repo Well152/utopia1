@@ -69,9 +69,9 @@ export const HEROES: Record<HeroId, HeroDef> = {
     skills: [{ name: "Chamas do Vazio", cd: 13, icon: "🔮", desc: "Chamas roxas causam 3,5× o ataque e amaldiçoam: o inimigo recebe +25% de dano por 6s." }],
   },
   rubi: {
-    id: "rubi", name: "Samy", cls: "Espadachim Cyber", role: "Cortes de energia à distância", color: "#f43f5e", order: 2.8, special: true,
+    id: "rubi", name: "Samy", cls: "Pistoleira Cyber", role: "Dano à distância · rajada", color: "#f43f5e", order: 2.8, special: true,
     base: { atk: 7.2, atkL: 2.8, hp: 44, hpL: 8.5, defL: 0.45, crit: 14, aspd: 1.45 }, ranged: true, unlock: 99, price: 0, req: { power: 0, gold: 0 },
-    skills: [{ name: "Tempestade de Cortes", cd: 11, icon: "🌸", desc: "Gira a katana de energia e lança 6 cortes rosa de 1,1× o ataque cada; o último sempre é crítico." }],
+    skills: [{ name: "Chuva de Balas", cd: 11, icon: "🔫", desc: "Dispara as duas pistolas sem parar: 6 tiros de 1,1× o ataque cada, e o último sempre é crítico." }],
   },
 };
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
@@ -139,7 +139,7 @@ const WEAPON_NAMES: Record<HeroId, string[]> = {
   sweet: ["Sininho", "Coleira", "Novelo", "Pingente de Patinha"],
   tome: ["Espadão", "Lâmina Serrilhada", "Montante", "Foice"],
   grigri: ["Orbe Sombrio", "Chama do Vazio", "Cetro", "Tomo Proibido"],
-  rubi: ["Katana de Energia", "Lâmina Neon", "Katana Rubra", "Lâmina Estelar"],
+  rubi: ["Pistolas Gêmeas", "Pistolas Neon", "Pistolas Rubras", "Pistolas Estelares"],
 };
 const BASE_NAMES: Record<Exclude<Slot, "weapon">, string[]> = {
   helm: ["Elmo", "Capuz", "Tiara", "Coroa", "Máscara"],
@@ -938,7 +938,7 @@ export const TREE: Record<HeroId, TreeNode[]> = {
     { id: "bless", name: "Bênção da Sakura", icon: "🌸", tier: 3, max: 1, desc: "Depois da cura, o grupo ganha +25% de ataque por 5s", mod: {}, flag: "bless" },
   ],
   kael: [
-    { id: "aim", name: "Olhar Afiado", icon: "🎯", tier: 1, max: 5, desc: "+3% de crítico por nível", mod: { crit: 3 } },
+    { id: "aim", name: "Mira Certeira", icon: "🎯", tier: 1, max: 5, desc: "+3% de crítico por nível", mod: { crit: 3 } },
     { id: "quick", name: "Dedos Ágeis", icon: "⚡", tier: 1, max: 5, desc: "+5% de velocidade de ataque por nível", mod: { aspdPct: 5 } },
     { id: "herb", name: "Erva Potente", icon: "🌿", tier: 2, max: 3, desc: "Erva Verde dura +1,5s por nível", mod: { buffTime: 1.5 } },
     { id: "heavy", name: "Flecha Pesada", icon: "🏹", tier: 2, max: 3, desc: "Flecha Perfurante +25% de dano por nível", mod: { skillPct: 25 } },
@@ -980,11 +980,11 @@ export const TREE: Record<HeroId, TreeNode[]> = {
     { id: "pact", name: "Pacto do Vazio", icon: "🕳️", tier: 3, max: 1, desc: "A maldição faz o inimigo receber +50% de dano (em vez de 25%)", mod: {}, flag: "pact" },
   ],
   rubi: [
-    { id: "aim", name: "Olhar Afiado", icon: "🎯", tier: 1, max: 5, desc: "+5% de crítico por nível", mod: { crit: 5 } },
-    { id: "trigger", name: "Lâmina Leve", icon: "⚡", tier: 1, max: 5, desc: "+6% de velocidade de ataque por nível", mod: { aspdPct: 6 } },
-    { id: "hollow", name: "Corte Rubro", icon: "💥", tier: 2, max: 3, desc: "Tempestade de Cortes +30% de dano por nível", mod: { skillPct: 30 } },
-    { id: "reload", name: "Respiração Neon", icon: "🔁", tier: 2, max: 3, desc: "-1s na recarga da Tempestade de Cortes por nível", mod: { cdr: 1 } },
-    { id: "storm", name: "Mil Pétalas de Aço", icon: "🌪️", tier: 3, max: 1, desc: "A Tempestade de Cortes lança 10 cortes em vez de 6", mod: {}, flag: "storm" },
+    { id: "aim", name: "Mira Certeira", icon: "🎯", tier: 1, max: 5, desc: "+5% de crítico por nível", mod: { crit: 5 } },
+    { id: "trigger", name: "Gatilho Leve", icon: "⚡", tier: 1, max: 5, desc: "+6% de velocidade de ataque por nível", mod: { aspdPct: 6 } },
+    { id: "hollow", name: "Bala Rubra", icon: "💥", tier: 2, max: 3, desc: "Chuva de Balas +30% de dano por nível", mod: { skillPct: 30 } },
+    { id: "reload", name: "Recarga Rápida", icon: "🔁", tier: 2, max: 3, desc: "-1s na recarga da Chuva de Balas por nível", mod: { cdr: 1 } },
+    { id: "storm", name: "Tempestade de Chumbo", icon: "🌪️", tier: 3, max: 1, desc: "A Chuva de Balas dispara 10 tiros em vez de 6", mod: {}, flag: "storm" },
   ],
 };
 
@@ -1056,8 +1056,8 @@ export const HERO_SKINS: HeroSkin[] = [
   SK("grigri", "vazio", "Rainha do Vazio", 5, 500, "#1a0a2a", "#b04aff", "h-coroa", ["#c084fc", "#1a0a2a"], "b-morcego", ["#1a0a2a", "#b04aff"], "#a855f7"),
   SK("grigri", "escarlate", "Bruxa Escarlate", 3, 180, "#450a0a", "#f43f5e", "h-chifre", ["#fecdd3", "#9f1239"], "b-capa", ["#9f1239", "#450a0a"]),
   SK("grigri", "oraculo", "Oráculo Celestial", 6, 900, "#f0f9ff", "#38bdf8", "h-aureola", ["#e0f2fe", "#ffffff"], "b-anjo", ["#ffffff", "#7dd3fc"], "#7dd3fc"),
-  SK("rubi", "noite", "Lâmina da Noite", 4, 300, "#0f172a", "#f43f5e", "h-faixa", ["#f43f5e", "#0f172a"], "b-capa", ["#1e293b", "#0f172a"], "#f43f5e"),
-  SK("rubi", "gelo", "Espadachim de Gelo", 3, 180, "#e0f2fe", "#38bdf8", "h-tiara", ["#bae6fd", "#ffffff"], "b-capa", ["#7dd3fc", "#0c4a6e"]),
+  SK("rubi", "noite", "Pistoleira da Noite", 4, 300, "#0f172a", "#f43f5e", "h-faixa", ["#f43f5e", "#0f172a"], "b-capa", ["#1e293b", "#0f172a"], "#f43f5e"),
+  SK("rubi", "gelo", "Atiradora de Gelo", 3, 180, "#e0f2fe", "#38bdf8", "h-tiara", ["#bae6fd", "#ffffff"], "b-capa", ["#7dd3fc", "#0c4a6e"]),
   SK("rubi", "estrela", "Estrela Cadente", 6, 900, "#fff7ed", "#fb7185", "h-aureola", ["#fff3a0", "#ffffff"], "b-anjo", ["#ffffff", "#fecdd3"], "#fb7185"),
   { ...SK("rubi", "apoiadora", "Samy Apoiadora 💖", 7, 0, "#1a0610", "#ff2d6f", "h-coroa", ["#ffd34d", "#ff2d6f"], "b-anjo", ["#ffe4ef", "#ff2d6f"], "#ff2d6f"), exclusive: true },
 ];
