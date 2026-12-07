@@ -22,8 +22,10 @@ import { FriendRowView, InspectModal, MarketModal, loadProfiles, profileName, us
 /* ------------------------------------------------------------------ */
 type Mon = {
   id: number; spot: number; x: number; y: number; hp: number; max: number; atk: number; lvl: number; elite: boolean;
-  kind: MonsterKind; c1: string; c2: string; dead: number; cd: number; aggro: boolean; hitAt: number; face: 1 | -1; stun: number; curse: number; atkAt: number;
+  kind: MonsterKind; c1: string; c2: string; dead: number; cd: number; aggro: boolean; hitAt: number; face: 1 | -1; stun: number; curse: number; atkAt: number; leader?: boolean;
 };
+const MON_NAME: Record<MonsterKind, string> = { slime: "Geleia", bat: "Morcego", mushroom: "Cogumelo", ghost: "Fantasma", eye: "Olho Maldito", golem: "Golem", skeleton: "Esqueleto", imp: "Diabrete", spider: "Aranha", plant: "Planta Carnívora", snake: "Serpente" };
+const LEADER_RESPAWN = 180000;
 type Float = { id: number; x: number; y: number; t: string; c: string; at: number; big?: boolean };
 type Other = { id: string; name: string; hero: HeroId; x: number; y: number; rx: number; ry: number; hp: number; mhp: number; dead: boolean; team: string | null; act: number; face: 1 | -1; at: number; mode?: PvpMode; pet?: string | null };
 type PvpMode = "paz" | "hostil" | "massacre";
@@ -304,6 +306,8 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   const [inspect, setInspect] = useState<string | null>(null);
   const [market, setMarket] = useState<{ sellTo: string | null } | null>(null);
   const fr = useFriends(uid);
+  const leaderAt = useRef<number[]>(EXPLORE_SPOTS.map(() => performance.now() + rnd(15000, 45000)));
+  const [boxes, setBoxes] = useState(false);
 
   const float = (x: number, y: number, t: string, c: string, big = false) => {
     floats.current.push({ id: ++fid.current, x, y, t, c, at: performance.now(), big });
@@ -696,6 +700,20 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     if (mo.hp <= 0) killMon(mo);
   };
   const killMon = (mo: Mon) => {
+    if (mo.leader) {
+      mo.dead = Infinity;
+      mons.current = mons.current.filter((x) => x.id !== mo.id);
+      leaderAt.current[mo.spot] = performance.now() + LEADER_RESPAWN;
+      const r = store.exploreLeaderKill(mo.spot, mo.lvl);
+      float(mo.x, mo.y - 110, "📦 CAIXA DO LÍDER!", "#f3d98c", true);
+      float(mo.x, mo.y - 86, `+${fmt(r.xp)} XP · +${fmt(r.gold)} ouro`, "#a78bfa");
+      addFx({ kind: "loot", x: mo.x, y: mo.y, r: 120, color: "#f3d98c", dur: 1400 });
+      if (r.up) { float(me.current.x, me.current.y - 130, "SUBIU DE NÍVEL!", "#ffd34d", true); sfx("level"); }
+      sfx("bossDie");
+      toast.success(`Líder de ${EXPLORE_SPOTS[mo.spot].name} derrotado! Ganhou uma Caixa do Líder 📦 (pode vir item ⚖️ negociável)`);
+      if (me.current.target === mo.id) me.current.target = null;
+      return;
+    }
     mo.dead = performance.now() + rnd(1200, 2200);
     const sp = EXPLORE_SPOTS[mo.spot];
     const teamNear = myTeamRef.current ? [...others.current.values()].filter((o) => o.team === myTeamRef.current && dist(o, me.current) < 500).length : 0;
@@ -921,6 +939,16 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
         }
       }
       if (bossAi.current.animUntil < now) bossAi.current.anim = "idle";
+      // líderes dos spots (mini chefes)
+      for (let i = 0; i < EXPLORE_SPOTS.length; i++) {
+        if (now < leaderAt.current[i] || mons.current.some((x) => x.leader && x.spot === i)) continue;
+        leaderAt.current[i] = Infinity;
+        const sp = EXPLORE_SPOTS[i];
+        const base = makeMon(900000 + i * 1000 + Math.floor(Math.random() * 999), i, sp, store.s.best);
+        const L: Mon = { ...base, x: sp.x, y: sp.y, leader: true, elite: false, hp: base.max * (base.elite ? 4 : 12), max: base.max * (base.elite ? 4 : 12), atk: base.atk * 2.2 };
+        mons.current.push(L);
+        if (inCircle(m, sp, 400)) { toast(`👑 Um Líder apareceu em ${sp.name}!`); sfx("roar"); }
+      }
       // monstros
       for (const mo of mons.current) {
         if (mo.dead) {
@@ -1042,10 +1070,11 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
 
             {mons.current.map((mo) =>
               mo.dead ? null : (
-                <div key={mo.id} className={`xp-mon ${mo.elite ? "is-elite" : ""} ${now - mo.hitAt < 150 ? "is-hit" : ""} ${now - mo.atkAt < 250 ? "is-atk" : ""} ${mo.stun > now ? "is-stun" : ""} ${mo.curse > now ? "is-curse" : ""}`} style={{ left: mo.x - (mo.elite ? 30 : 23), top: mo.y - (mo.elite ? 60 : 46) }}>
+                <div key={mo.id} className={`xp-mon ${mo.leader ? "is-leader" : ""} ${mo.elite ? "is-elite" : ""} ${now - mo.hitAt < 150 ? "is-hit" : ""} ${now - mo.atkAt < 250 ? "is-atk" : ""} ${mo.stun > now ? "is-stun" : ""} ${mo.curse > now ? "is-curse" : ""}`} style={{ left: mo.x - (mo.leader ? 45 : mo.elite ? 30 : 23), top: mo.y - (mo.leader ? 90 : mo.elite ? 60 : 46) }}>
+                  {mo.leader && <span className="xp-leader-name">👑 Líder {MON_NAME[mo.kind]} · Nv {mo.lvl}</span>}
                   <span className="xp-hp"><i style={{ width: `${(mo.hp / mo.max) * 100}%` }} /></span>
                   {mo.elite && <span className="xp-elite">ELITE</span>}
-                  <span className="xp-mon-fig" style={{ transform: `scaleX(${mo.face})` }}><MonsterSprite kind={mo.kind} c1={mo.c1} c2={mo.c2} elite={mo.elite} /></span>
+                  <span className="xp-mon-fig" style={{ transform: `scaleX(${mo.face})` }}><MonsterSprite kind={mo.kind} c1={mo.c1} c2={mo.c2} elite={mo.elite} boss={mo.leader} /></span>
                   {me.current.target === mo.id && <span className="xp-tgt" />}
                   {mo.stun > now && <span className="xp-stun">💫</span>}
                 </div>
@@ -1112,6 +1141,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
           {/* menu do topo (estilo MIR4) */}
           <div className="xp-topmenu" onPointerDown={(ev) => ev.stopPropagation()}>
             <button onClick={() => setInspect(uid)} title="Ver meu personagem"><UserRound className="h-4 w-4" /><span>Herói</span></button>
+            <button className={s.explore.boxes.some((b2) => b2 > 0) ? "is-on" : ""} onClick={() => setBoxes(true)} title="Caixas do Líder"><span className="text-base leading-none">📦</span><span>Caixas {s.explore.boxes.reduce((a, b2) => a + b2, 0) || ""}</span></button>
             <button onClick={() => setShop(true)} title="Loja do mercador"><Store className="h-4 w-4" /><span>Loja</span></button>
             <button onClick={() => setMarket({ sellTo: null })} title="Mercado: comprar e vender itens com o pessoal"><ShoppingCart className="h-4 w-4" /><span>Mercado</span></button>
             <button className={pin != null ? "is-on" : ""} onClick={() => {
@@ -1195,6 +1225,12 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
                 <span className="min-w-0 flex-1 truncate text-left">{sp.name}</span>
                 <small>Nv {Math.max(1, s.best + sp.dl)}</small>
                 <small className="text-[#a78bfa]">XP ×{sp.xpMul}</small>
+                <small className="xp-leader-st" title="Líder do spot (mini chefe)">{(() => {
+                  const i = EXPLORE_SPOTS.indexOf(sp);
+                  if (mons.current.some((x) => x.leader && x.spot === i)) return "👑 vivo";
+                  const t = Math.max(0, Math.round((leaderAt.current[i] - now) / 1000));
+                  return isFinite(t) ? `👑 ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}` : "👑";
+                })()}</small>
               </button>
             ))}
           </div>
@@ -1313,6 +1349,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       </aside>
 
       {shop && <ShopModal store={store} onClose={() => setShop(false)} />}
+      {boxes && <BoxModal store={store} onClose={() => setBoxes(false)} />}
       {market && <MarketModal store={store} me={uid} sellTo={market.sellTo} onClose={() => setMarket(null)} />}
       {inspect && (() => {
         const o = others.current.get(inspect);
@@ -1460,4 +1497,53 @@ function makeMon(id: number, spot: number, sp: ExploreSpot, best: number): Mon {
 function fmtDur(ms: number) {
   const m = Math.floor(ms / 60000);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
+}
+
+function BoxModal({ store, onClose }: { store: ReturnType<typeof useAdvStore>; onClose: () => void }) {
+  const s = store.s;
+  const [got, setGot] = useState<Item[]>([]);
+  const open = (i: number) => {
+    const r = store.openLeaderBox(i);
+    if (r === "full") return toast.error("Mochila cheia");
+    if (!r) return;
+    sfx(r.some((x) => x.r >= 5) ? "legend" : "chest");
+    setGot(r);
+  };
+  return (
+    <div className="xp-reward" onClick={onClose}>
+      <div className="xp-shop" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3">
+          <span className="text-4xl">📦</span>
+          <div className="min-w-0 flex-1">
+            <p className="xp-eyebrow">Caixas do Líder</p>
+            <h3 className="font-display text-lg font-bold">Cada caixa traz 2 itens — cada um com 50% de chance de vir com ⚖️ (negociável no Mercado)</h3>
+          </div>
+          <button className="xp-link" onClick={onClose}>Fechar</button>
+        </div>
+        <div className="mt-4 space-y-2">
+          {EXPLORE_SPOTS.map((sp, i) => (
+            <div key={sp.id} className="xp-shop-row" style={{ ["--g" as string]: sp.ground }}>
+              <span className="xp-box-ic" style={{ background: sp.ground }}>📦</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold">Caixa do Líder · {sp.name}</p>
+                <p className="text-[11.5px] text-muted-foreground">Você tem {s.explore.boxes[i] ?? 0} · spots mais difíceis dão itens melhores</p>
+              </div>
+              <button className="xp-btn xp-btn-gold" disabled={!s.explore.boxes[i]} onClick={() => open(i)}>Abrir</button>
+            </div>
+          ))}
+        </div>
+        {got.length > 0 && (
+          <div className="mt-4 flex flex-wrap justify-center gap-3">
+            {got.map((it) => (
+              <div key={it.id} className="xp-reward-item" style={{ ["--rc" as string]: RARITIES[it.r].color }}>
+                <ItemIcon it={it} size={52} />
+                <b style={{ color: RARITIES[it.r].color }}>{it.name}</b>
+                <small>{RARITIES[it.r].name}{it.trade ? " · ⚖️ negociável" : " · não negociável"}</small>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }

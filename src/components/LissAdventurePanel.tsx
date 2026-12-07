@@ -298,6 +298,7 @@ export function ItemTile({ it, onClick, active, empty }: { it?: Item | null; onC
       <ItemIcon it={it} size={32} />
       {it.plus > 0 && <span className="adv-tile-plus">+{it.plus}</span>}
       {it.lock && <span className="adv-tile-lock">🔒</span>}
+      {it.trade && <span className="adv-tile-trade" title="Negociável: pode vender no Mercado">⚖️</span>}
       <span className="adv-tile-lvl">{it.lvl}</span>
       <span className="adv-tile-grade">{ROMAN_GRADE[gradeOf(it.lvl)]}</span>
     </button>
@@ -350,7 +351,7 @@ export function ItemCard({ it, children, cmp, cmpLabel }: { it: Item; children?:
             {it.name} {it.plus > 0 && `+${it.plus}`}
           </p>
           <p className="text-[11px] text-muted-foreground">
-            {r.name} · Grau {ROMAN_GRADE[gradeOf(it.lvl)]} · {SLOTS.find((x) => x.id === it.slot)?.label}
+            {it.trade ? "⚖️ Negociável · " : ""}{r.name} · Grau {ROMAN_GRADE[gradeOf(it.lvl)]} · {SLOTS.find((x) => x.id === it.slot)?.label}
             {it.cls ? ` de ${HEROES[it.cls].cls}` : ""} · nível {it.lvl}
           </p>
         </div>

@@ -120,6 +120,7 @@ export type Item = {
   plus: number;
   lock?: boolean; // protegido: não vende nem vai para o cubo
   ex?: boolean; // item exclusivo da Exploração
+  trade?: boolean; // ⚖️ negociável: pode ser vendido no Mercado
 };
 
 const WEAPON_NAMES: Record<HeroId, string[]> = {
@@ -587,7 +588,7 @@ export type Save = {
   chests: Record<ChestKind, number>;
   shop: { items: Item[]; at: number };
   lastSeen: number;
-  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number; afk: { spot: number; since: number; hero: HeroId } | null; pk: number; deaths: number; mode: "paz" | "hostil" | "massacre" };
+  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number; afk: { spot: number; since: number; hero: HeroId } | null; pk: number; deaths: number; mode: "paz" | "hostil" | "massacre"; boxes: number[]; leaders: number };
 };
 
 function starter(cls: HeroId, name: string): Item {
@@ -622,7 +623,7 @@ function fresh(): Save {
     pets: { owned: {}, active: null, pity: 0, tickets: 3, pulls: 0 },
     stats2: { chests: 0, fusions: 0, bestR: 0, maxPlus: 0 },
     chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
-    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1, afk: null, pk: 0, deaths: 0, mode: "paz" },
+    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1, afk: null, pk: 0, deaths: 0, mode: "paz", boxes: [0, 0, 0, 0, 0, 0], leaders: 0 },
   };
 }
 
@@ -656,6 +657,7 @@ function migrate(raw: Record<string, unknown>): Save {
     if (!s.ach) s.ach = [];
     s.stats2 = { ...f.stats2, ...(s.stats2 ?? {}) };
     s.explore = { ...f.explore, ...(s.explore ?? {}), claimed: [...(s.explore?.claimed ?? [])].slice(-30) };
+    s.explore.boxes = [0, 1, 2, 3, 4, 5].map((i) => Number(s.explore.boxes?.[i] ?? 0));
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
     s.chests = { ...f.chests, ...(s.chests ?? {}) };
     s.tree = { ...f.tree, ...(s.tree ?? {}) };
@@ -1597,6 +1599,7 @@ export class AdvStore {
     const items: Item[] = [];
     for (let i = 0; i < n; i++) {
       const it = makeExploreItem(lvl, { classes: this.owned, luck, minR });
+      if (i === 0 && rank <= 3) it.trade = true;
       if (this.addItem(it, "mundial")) items.push(it);
     }
     const gold = Math.round(unit(lvl) * 400 * (1 + share * 4));
@@ -1702,6 +1705,40 @@ export class AdvStore {
     this.s.gold += n;
     this.emit();
     this.persist();
+  }
+  /* ---------- Líder do spot (mini chefe) ---------- */
+  exploreLeaderKill(spotIdx: number, lvl: number) {
+    const s = this.s;
+    const sp = EXPLORE_SPOTS[spotIdx];
+    const U = upMods(s);
+    const gold = Math.round(3 * Math.pow(1.12, lvl - 1) * 25 * (1 + U.gold / 100));
+    const xp = Math.round(5 * Math.pow(1.11, lvl - 1) * sp.xpMul * 15 * (1 + U.xp / 100));
+    s.gold += gold;
+    s.explore.leaders++;
+    s.explore.boxes[spotIdx] = (s.explore.boxes[spotIdx] ?? 0) + 1;
+    const up = this.gainXp(xp);
+    this.emit();
+    return { gold, xp, up };
+  }
+  /** abre a Caixa do Líder: 2 itens, cada um com 50% de chance de vir com ⚖️ (negociável) */
+  openLeaderBox(spotIdx: number) {
+    const s = this.s;
+    if ((s.explore.boxes[spotIdx] ?? 0) <= 0) return null;
+    if (s.inv.length >= BAG_SIZE - 1) return "full" as const;
+    s.explore.boxes[spotIdx]--;
+    const sp = EXPLORE_SPOTS[spotIdx];
+    const lvl = Math.max(1, s.best + sp.dl);
+    const out: Item[] = [];
+    for (let i = 0; i < 2; i++) {
+      const it = i === 0 || Math.random() < 0.35
+        ? makeExploreItem(lvl, { classes: this.owned, luck: sp.exLuck * 1.5 })
+        : makeItem(lvl, { classes: this.owned, luck: 4 + sp.exLuck, minR: 2 });
+      it.trade = Math.random() < 0.5;
+      if (it.ex) s.explore.exItems++;
+      if (this.addItem(it, it.r >= FEED_MIN_ITEM ? "exploracao" : null)) out.push(it);
+    }
+    this.emit();
+    return out;
   }
   addBossDmg(d: number) {
     this.s.explore.bossDmg += d;

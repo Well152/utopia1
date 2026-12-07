@@ -301,7 +301,7 @@ function SellPane({ store, sellTo, onDone }: { store: Store; sellTo: string | nu
   const [sel, setSel] = useState<string | null>(null);
   const it = s.inv.find((x) => x.id === sel) ?? null;
   const [price, setPrice] = useState("");
-  const items = [...s.inv].filter((x) => !x.lock).sort((a, b) => b.r - a.r || b.lvl - a.lvl);
+  const items = [...s.inv].filter((x) => !x.lock && x.trade).sort((a, b) => b.r - a.r || b.lvl - a.lvl);
   const suggest = it ? sellPrice(it) * (it.ex ? 12 : 6) : 0;
   const list = async () => {
     if (!it) return;
@@ -319,10 +319,11 @@ function SellPane({ store, sellTo, onDone }: { store: Store; sellTo: string | nu
   return (
     <div className="mt-3 grid gap-3 md:grid-cols-[1fr_260px]">
       <div>
+        <p className="mb-2 text-[12px] text-muted-foreground">Só itens com <b>⚖️ balança</b> (negociáveis) podem ser vendidos.</p>
         {sellTo && <p className="mb-2 text-[12px]">Venda direta: só <b>{profileName(sellTo)}</b> vai ver e poder comprar.</p>}
         <div className="xm-grid">
           {items.map((x) => <ItemTile key={x.id} it={x} active={sel === x.id} onClick={() => { setSel(x.id); setPrice(String(sellPrice(x) * (x.ex ? 12 : 6))); }} />)}
-          {!items.length && <p className="text-xs text-muted-foreground">Mochila vazia (itens trancados 🔒 não aparecem).</p>}
+          {!items.length && <p className="text-xs text-muted-foreground">Você não tem itens com ⚖️ balança. Eles vêm das <b>Caixas do Líder</b> dos spots da Exploração e do top 3 do Chefe Mundial.</p>}
         </div>
       </div>
       <div className="space-y-2">
