@@ -343,10 +343,10 @@ function Grigri({ w, r, look }: { w: string; r: number; look: Look }) {
   );
 }
 
-/* ---------------- Samy (id interno "rubi") — espadachim cyber (personagem original) ----------------
- * cabelo rosa pastel longo com pontas em degradê roxo e franja lateral, olhos magenta,
- * presilha tecnológica de estrela, jaqueta curta vermelho-escura, shorts, meias assimétricas,
- * botas futuristas grandes com X rosa e duas pistolas pretas com brilho rosa. *
+/* ---------------- Samy (id interno "rubi") — pistoleira cyber (personagem original) ----------------
+ * cabelo rosa pastel longo com franja reta, olhos magenta, duas presilhas tecnológicas de estrela,
+ * top cropped preto, jaqueta vermelha caída nos ombros, saia com cinto, coldre na coxa, meia 7/8,
+ * botas futuristas grandes com X rosa e duas pistolas pretas com brilho rosa. */
 export type RubiExpr = "confiante" | "seria" | "feliz" | "brava" | "surpresa" | "triste" | "sono" | "envergonhada";
 const RH = { light: "#ffd6e8", base: "#f9a8cf", shade: "#ec7fb4", line: "#b0507f", tip1: "#f48fc1", tip2: "#e46aa8" };
 const SKIN = "#fde2d3", SKIN_S = "#f3c3ad";
