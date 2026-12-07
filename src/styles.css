@@ -2243,3 +2243,15 @@ button.mhud-cur:active { transform: scale(.95); }
 .xdev-prev .mir-fig { min-height: 210px; }
 .xdev-prev-mount { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); }
 .xm-card.xdev { width: min(98vw, 1280px); }
+
+/* barra do chefe entre o retrato e o minimapa (não cobre mais o retrato) */
+.xp-bossbar { left: calc(min(330px, 46%) + 24px); right: 206px; width: auto; transform: none; top: 10px; }
+@keyframes xp-shake { 50% { transform: translateX(1px); } }
+@media (max-width: 760px) { .xp-bossbar { left: 10px; right: 10px; top: auto; bottom: 96px; } }
+/* avisos do chefe mais suaves (dá para ver o boneco por baixo) */
+.xp-tele { background: radial-gradient(closest-side, rgb(255 40 40 / calc(.08 + var(--p) * .22)) calc(var(--p) * 100%), rgb(255 40 40 / .05) calc(var(--p) * 100% + 1%), transparent); box-shadow: 0 0 14px rgb(255 40 40 / .3); }
+.xp-tele-line { background: linear-gradient(90deg, rgb(255 60 20 / .32) calc(var(--p) * 100%), rgb(255 60 20 / .07) calc(var(--p) * 100%)); }
+.xp-boss { z-index: 2; }
+.xp-player, .xp-mount, .xp-pet { z-index: 5; }
+.xp-player.is-me { z-index: 6; }
+.xp-float { z-index: 8; }

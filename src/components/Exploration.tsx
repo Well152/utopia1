@@ -437,7 +437,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
         setBoss(b);
         if (prev?.alive && !b.alive) setTimeout(() => void claimIfAny(b.kill_no), 1500);
       }
-    }, 1000);
+    }, 650);
     return () => clearInterval(t);
   }, [store, claimIfAny]);
 
