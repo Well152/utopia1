@@ -266,10 +266,10 @@ const KIT: Record<HeroId, XSkill[]> = {
     { name: "Pacto Sombrio", icon: "🌑", cd: 24, kind: "buff", buff: { atk: 0.55, dur: 10 }, selfCost: 0.1, fx: "buff", color: "#7c3aed", desc: "Gasta 10% da vida: +55% de ataque por 10s." },
   ],
   rubi: [
-    { name: "Tiro Duplo", icon: "🔫", cd: 3, kind: "strike", mult: 2.8, fx: "beam", color: "#fb7185", desc: "Dispara as duas pistolas: 2,8× o ataque." },
-    { name: "Chuva de Balas", icon: "💥", cd: 10, kind: "aoe", mult: 3.4, radius: 210, fx: "rain", color: "#f43f5e", desc: "Gira atirando para todo lado: 3,4× em área." },
-    { name: "Adrenalina", icon: "⚡", cd: 20, kind: "buff", buff: { aspd: 0.8, crit: 20, dur: 8 }, fx: "buff", color: "#fda4af", desc: "Por 8s: +80% de velocidade de tiro e +20% de crítico." },
-    { name: "Tiro Rubro", icon: "❤️‍🔥", cd: 14, kind: "drain", mult: 4.2, heal: 0.15, fx: "beam", color: "#be123c", desc: "Bala carregada: 4,2× o ataque e recupera 15% da vida." },
+    { name: "Corte Neon", icon: "🗡️", cd: 3, kind: "strike", mult: 2.8, fx: "beam", color: "#ff4fd8", desc: "Lança um corte de energia rosa: 2,8× o ataque." },
+    { name: "Tempestade de Cortes", icon: "🌸", cd: 10, kind: "aoe", mult: 3.4, radius: 210, fx: "storm", color: "#ff4fd8", desc: "Gira a katana e espalha cortes: 3,4× em área." },
+    { name: "Foco da Estrela", icon: "⭐", cd: 20, kind: "buff", buff: { aspd: 0.8, crit: 20, dur: 8 }, fx: "buff", color: "#f5d0fe", desc: "A presilha brilha: +80% de velocidade e +20% de crítico por 8s." },
+    { name: "Lâmina Rubra", icon: "❤️‍🔥", cd: 14, kind: "drain", mult: 4.2, heal: 0.15, fx: "beam", color: "#be123c", desc: "Corte carregado: 4,2× o ataque e recupera 15% da vida." },
   ],
 };
 

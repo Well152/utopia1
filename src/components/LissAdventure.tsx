@@ -406,8 +406,8 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
                 }
               } else if (h === "rubi") {
                 pose(h, r.pose === "shoot" ? "shoot2" : "shoot", 200);
-                effect("arrow arrow-bullet", hx + 30, 58, 160, cc.mx - hx - 20);
-                setTimeout(() => effect("arrow arrow-bullet", hx + 26, 62, 160, c.current.mx - hx - 16), 90);
+                effect("arrow arrow-slashwave", hx + 30, 58, 160, cc.mx - hx - 20);
+                setTimeout(() => effect("arrow arrow-slashwave", hx + 26, 62, 160, c.current.mx - hx - 16), 90);
               } else if (h === "nyra" || h === "grigri") {
                 pose(h, "cast", 320);
                 effect(h === "grigri" ? "orb orb-void" : "orb", hx + 30, 52, 260, cc.mx - hx - 20);
@@ -421,7 +421,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
               hit(m, dmg, mxC, 18, isCrit ? "adv-f-crit" : buffed ? "adv-f-poison" : "adv-f-dmg", multi ? `🌧️ ${fmt(dmg)}` : isCrit ? `${fmt(dmg)}!` : undefined, h);
               const melee = h !== "kael" && h !== "nyra" && h !== "grigri" && h !== "rubi";
               if (melee) sfx("swing");
-              sfx(isCrit ? "crit" : h === "kael" ? "arrow" : h === "rubi" ? "shot" : h === "nyra" || h === "grigri" ? "magic" : "hit");
+              sfx(isCrit ? "crit" : h === "kael" ? "arrow" : h === "rubi" ? "swing" : h === "nyra" || h === "grigri" ? "magic" : "hit");
             }
 
             const sk = HEROES[h].skills;
@@ -498,20 +498,20 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
                   c.current.stun = Math.max(c.current.stun, performance.now() + 1000);
                 }, 520);
               } else if (h === "rubi") {
-                // Chuva de Balas: gira e dispara as duas pistolas
+                // Tempestade de Cortes: gira a katana e lança cortes de energia
                 const shots = mods.flags.includes("storm") ? 10 : 6;
                 pose(h, "cast", 160 * shots);
-                float(hx + 6, 0, "Chuva de Balas! 🔫", "adv-f-skill");
+                float(hx + 6, 0, "Tempestade de Cortes! 🌸", "adv-f-skill");
                 const per = atk * 1.1 * (1 + mods.skillPct / 100);
                 for (let k = 0; k < shots; k++) {
                   setTimeout(() => {
                     const mm = c.current.m;
                     if (!mm || mm !== m || mm.hp <= 0) return;
-                    sfx("shot");
-                    effect("arrow arrow-bullet", hx + 28, 50 + (k % 3) * 7, 150, c.current.mx - hx - 18);
+                    sfx("swing");
+                    effect("arrow arrow-slashwave", hx + 28, 50 + (k % 3) * 7, 150, c.current.mx - hx - 18);
                     const last = k === shots - 1;
                     const bd = Math.round(per * (last ? 2 : 1));
-                    hit(mm, bd, c.current.mx + 10 + (k % 2) * 8, 6 + (k % 3) * 6, last ? "adv-f-crit" : "adv-f-skill", last ? `💥 ${fmt(bd)}!` : `🔫 ${fmt(bd)}`, h);
+                    hit(mm, bd, c.current.mx + 10 + (k % 2) * 8, 6 + (k % 3) * 6, last ? "adv-f-crit" : "adv-f-skill", last ? `💥 ${fmt(bd)}!` : `🌸 ${fmt(bd)}`, h);
                   }, 120 + k * 130);
                 }
               } else if (h === "grigri") {

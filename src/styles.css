@@ -2609,3 +2609,8 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 .xp-portal span { position: relative; padding: .1rem .5rem; border-radius: 99px; font-size: 11px; font-weight: 800; color: #fff; background: rgb(59 7 100 / .85); border: 1px solid #e879f9; white-space: nowrap; }
 .xp-portal:hover i { box-shadow: 0 0 40px #f0abfc, 0 0 80px -6px #e879f9; }
 @keyframes xp-portal-spin { 0% { transform: scale(1) rotate(0); } 50% { transform: scale(1.06, .96) rotate(180deg); } 100% { transform: scale(1) rotate(360deg); } }
+.fx-arrow.arrow-slashwave { width: 18px; height: 18px; margin-top: -8px; background: none; border-radius: 50%; border-right: 3px solid #ff4fd8; box-shadow: 6px 0 10px -4px #ff4fd8; filter: drop-shadow(0 0 4px #ff9ff0); }
+.fx-arrow.arrow-slashwave::after { display: none; }
+.hero-rubi .rubi-blade-glow { animation: rubi-glow 1.2s ease-in-out infinite; }
+@keyframes rubi-glow { 50% { opacity: .55; } }
+.hero-rubi .rubi-led { animation: rubi-glow 1.6s ease-in-out infinite; }

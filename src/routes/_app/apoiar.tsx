@@ -19,7 +19,7 @@ const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency"
 function RubiShow({ skin }: { skin?: string }) {
   const k = skinById(skin);
   const look = k ? { o1: k.o1, o2: k.o2, head: k.head, hc1: k.hc1, hc2: k.hc2, back: k.back, bc1: k.bc1, bc2: k.bc2, aura: k.aura } : {};
-  return <HeroSprite id="rubi" pose="idle" look={look} weapon="#ff2d6f" wr={7} />;
+  return <HeroSprite id="rubi" pose="idle" look={look} weapon="#ff4fd8" wr={7} />;
 }
 
 function ApoiarPage() {
@@ -48,8 +48,8 @@ function ApoiarPage() {
         <div className="sup-fig"><RubiShow skin="sk-rubi-apoiadora" /></div>
         <div className="min-w-0">
           <span className="sup-tag">Heroína especial</span>
-          <h2 className="sup-title">Rubi, a Pistoleira</h2>
-          <p className="sup-sub">Dano à distância com <b>duas pistolas</b>. Habilidade <b>Chuva de Balas</b>: 6 tiros seguidos (10 com a árvore), e o último sempre é crítico. Joga na Aventura, na Exploração e na Arena.</p>
+          <h2 className="sup-title">Rubi, a Espadachim Cyber</h2>
+          <p className="sup-sub">Lança <b>cortes de energia</b> com a <b>katana rosa</b>. Habilidade <b>Tempestade de Cortes</b>: 6 cortes seguidos (10 com a árvore), e o último sempre é crítico. Joga na Aventura, na Exploração e na Arena.</p>
           <ul className="sup-pack">
             <li>💖 <b>Rubi</b> liberada para sempre</li>
             <li>✨ Skin exclusiva <b>Rubi Apoiadora</b> (com aura)</li>
