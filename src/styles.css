@@ -2237,3 +2237,9 @@ button.mhud-cur:active { transform: scale(.95); }
 .xdev-pet:hover { transform: translateY(-2px); }
 .xdev-pet.is-on { box-shadow: 0 0 0 2px var(--rc, #22d3ee), 0 8px 20px -10px var(--rc, #22d3ee); }
 .xdev-pet small { color: var(--color-muted-foreground); }
+.xdev-wrap { display: grid; gap: .8rem; }
+@media (min-width: 1000px) { .xdev-wrap { grid-template-columns: auto 300px; align-items: start; } }
+.xdev-prev { position: sticky; top: 0; }
+.xdev-prev .mir-fig { min-height: 210px; }
+.xdev-prev-mount { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); }
+.xm-card.xdev { width: min(98vw, 1280px); }

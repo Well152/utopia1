@@ -1771,7 +1771,8 @@ function DevCatalog({ store, defHero }: { store: ReturnType<typeof useAdvStore>;
         </div>
         <button className="xp-link" onClick={() => setSeed((x) => x + 1)}>🎲 outros modelos</button>
       </div>
-      <div className="xdev-cat mt-2">
+      <div className="xdev-wrap mt-2">
+      <div className="xdev-cat">
         <div className="xdev-cat-row xdev-cat-head">
           <span />
           {RARITIES.map((r, i) => <b key={i} style={{ color: r.color }} title={r.name}>{r.name.slice(0, 4)}</b>)}
@@ -1787,7 +1788,53 @@ function DevCatalog({ store, defHero }: { store: ReturnType<typeof useAdvStore>;
           </div>
         ))}
       </div>
-      <p className="mt-1 text-[10.5px] text-muted-foreground">Equipado em {HEROES[h].name}: Poder {fmt(heroStats(s, h).power)}. Para arrumar a mochila, pets e montarias use os botões Herói / Mochila / Pets do mapa.</p>
+      </div>
+      <DevPreview store={store} h={h} />
+      </div>
+      <p className="mt-1 text-[10.5px] text-muted-foreground">Para arrumar a mochila use os botões Herói / Mochila / Pets do mapa.</p>
+    </div>
+  );
+}
+
+/** boneco do herói com o que está equipado agora (atualiza na hora) */
+function DevPreview({ store, h }: { store: ReturnType<typeof useAdvStore>; h: HeroId }) {
+  const s = store.s;
+  const st = heroStats(s, h);
+  const lk = lookOf(s, h);
+  const pet = petById(s.pets.active);
+  const mt = mountById(s.mounts.active);
+  const slot = (x: (typeof SLOTS)[number]) => (
+    <div key={x.id} className="mir-slot">
+      <ItemTile it={s.heroes[h].eq[x.id]} empty={x.id} onClick={() => { if (s.heroes[h].eq[x.id] && store.unequip(h, x.id)) toast("Tirado para a mochila"); }} />
+      <span className="mir-slot-lbl">{x.label}</span>
+    </div>
+  );
+  return (
+    <div className="mir-char xdev-prev" style={{ ["--hc" as string]: HEROES[h].color }}>
+      <div className="mir-char-head">
+        <div className="min-w-0">
+          <p className="mir-name" style={{ color: HEROES[h].color }}>{HEROES[h].name}</p>
+          <p className="mir-cls">{HEROES[h].cls} · Nv {s.lvl}</p>
+        </div>
+        <div className="mir-cp"><small>Poder de Combate</small><b>{fmt(st.power)}</b></div>
+      </div>
+      <div className="mir-doll">
+        <div className="mir-col">{SLOTS.slice(0, 4).map(slot)}</div>
+        <div className="mir-fig">
+          <span className="mir-aura" />
+          {mt && <span className="xdev-prev-mount"><MountSprite id={mt.id} size={120} /></span>}
+          <div className="mir-fig-in" style={mt ? { marginBottom: 46 } : undefined}><HeroSprite id={h} pose="idle" weapon={lk.weapon} wr={lk.wr} look={lk.look} /></div>
+          {pet && <span className="xi-pet" title={pet.name}><PetSprite species={pet.species} size={36} /></span>}
+        </div>
+        <div className="mir-col">{SLOTS.slice(4).map(slot)}</div>
+      </div>
+      <div className="mir-stats">
+        <span>⚔ Ataque <b>{fmt(st.atk)}</b></span>
+        <span>❤ Vida <b>{fmt(st.hp)}</b></span>
+        <span>🛡 Defesa <b>{fmt(st.def)}</b></span>
+        <span>✦ Crítico <b>{st.crit.toFixed(0)}%</b></span>
+      </div>
+      <p className="text-center text-[10.5px] text-muted-foreground">{pet ? `Pet: ${pet.name}` : "Sem pet"} · {mt ? `Montaria: ${mt.name}` : "A pé"} · clique num item para tirar</p>
     </div>
   );
 }
