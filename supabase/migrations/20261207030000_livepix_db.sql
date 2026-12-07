@@ -73,3 +73,12 @@ end $$;
 grant execute on function public.support_check() to anon, authenticated;
 
 select public.support_check();
+
+-- o endereço do LivePix diferencia maiúsculas: guarda sempre em minúsculas
+update public.support_config set livepix_user = lower(livepix_user) where id = 1;
+create or replace function public.support_set_config(p_min_cents int, p_livepix_user text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from user_roles where user_id = auth.uid() and role::text = 'owner') then raise exception 'sem_permissao'; end if;
+  update support_config set min_cents = greatest(100, p_min_cents), livepix_user = lower(coalesce(trim(p_livepix_user), '')) where id = 1;
+end $$;

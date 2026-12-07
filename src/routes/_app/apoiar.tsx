@@ -37,7 +37,7 @@ function ApoiarPage() {
     void supabase.from("hero_grants" as never).select("source,created_at").eq("user_id", user.id).then(({ data }) => setMine((data ?? []) as never));
   }, [user]);
 
-  const link = info?.livepix_user ? `https://livepix.gg/${info.livepix_user}` : null;
+  const link = info?.livepix_user ? `https://livepix.gg/${info.livepix_user.toLowerCase()}` : null;
   const has = mine.length > 0;
 
   return (
