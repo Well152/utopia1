@@ -43,6 +43,20 @@ export const Route = createFileRoute("/api/public/livepix")({
     handlers: {
       GET: async ({ request }) => {
         const u = new URL(request.url);
+        if (u.searchParams.get("status") === "1") {
+          // diagnóstico: diz o que está configurado, sem mostrar nenhum valor
+          const has = { LIVEPIX_CLIENT_ID: !!env("LIVEPIX_CLIENT_ID"), LIVEPIX_CLIENT_SECRET: !!env("LIVEPIX_CLIENT_SECRET"), SUPPORT_HOOK_KEY: !!env("SUPPORT_HOOK_KEY") };
+          let livepix = "sem credenciais";
+          if (has.LIVEPIX_CLIENT_ID && has.LIVEPIX_CLIENT_SECRET) {
+            try { await livepixToken("messages:read"); livepix = "ok"; } catch (e) { livepix = `recusou: ${String(e)}`; }
+          }
+          let banco = "sem chave";
+          if (has.SUPPORT_HOOK_KEY) {
+            const r = await grant({ ref: "teste-config", code: "UTP-00000", amount: 0, username: "", message: "" }).catch((e) => String(e));
+            banco = r.includes("chave_invalida") ? "chave diferente da do site" : r.includes("codigo_nao_encontrado") ? "ok" : r;
+          }
+          return json({ ok: livepix === "ok" && banco === "ok", segredos: has, livepix, banco });
+        }
         if (u.searchParams.get("setup") !== "1") return json({ ok: true, info: "webhook de apoio da Utopia" });
         if (!env("SUPPORT_HOOK_KEY") || u.searchParams.get("key") !== env("SUPPORT_HOOK_KEY")) return json({ ok: false, error: "chave inválida ou SUPPORT_HOOK_KEY não configurada" }, 403);
         if (!env("LIVEPIX_CLIENT_ID") || !env("LIVEPIX_CLIENT_SECRET")) return json({ ok: false, error: "configure LIVEPIX_CLIENT_ID e LIVEPIX_CLIENT_SECRET no Cloudflare" }, 400);
