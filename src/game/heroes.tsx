@@ -348,7 +348,7 @@ function Grigri({ w, r, look }: { w: string; r: number; look: Look }) {
  * top cropped preto, jaqueta vermelha caída nos ombros, saia com cinto, coldre na coxa, meia 7/8,
  * botas futuristas grandes com X rosa e duas pistolas pretas com brilho rosa. */
 export type RubiExpr = "confiante" | "seria" | "feliz" | "brava" | "surpresa" | "triste" | "sono" | "envergonhada";
-const RH = { light: "#ffd6e8", base: "#f9a8cf", shade: "#ec7fb4", line: "#b0507f", tip1: "#f48fc1", tip2: "#e46aa8" };
+const RH = { light: "#c2552c", base: "#a8401f", shade: "#8a3018", line: "#3a1208", tip1: "#9c3a1c", tip2: "#7d2a12" };
 const SKIN = "#fde2d3", SKIN_S = "#f3c3ad";
 
 function RubiDefs() {
@@ -370,6 +370,24 @@ function RubiDefs() {
 }
 
 /** presilha tecnológica de estrela */
+/** touca amarela */
+function Beanie({ side = false }: { side?: boolean }) {
+  return side ? (
+    <g>
+      <path d="M30 34 Q28 10 52 8 Q74 9 74 30 Q60 26 46 28 Q36 30 30 34 Z" fill="#e9cf6a" stroke="#3a2a08" strokeWidth=".9" />
+      <path d="M29 34 Q46 26 74 30 L74 35 Q52 31 30 39 Z" fill="#d9b94a" stroke="#3a2a08" strokeWidth=".8" />
+      <path d="M38 16 q8 -6 18 -5" stroke="#fff6c8" strokeWidth="1.6" fill="none" opacity=".7" strokeLinecap="round" />
+    </g>
+  ) : (
+    <g>
+      <path d="M26 33 Q22 12 48 10 Q72 9 76 26 Q78 30 74 33 Q50 27 26 33 Z" fill="#e9cf6a" stroke="#3a2a08" strokeWidth=".9" />
+      <path d="M26 31 Q50 24 74 31 L74 37 Q50 30 26 37 Z" fill="#d9b94a" stroke="#3a2a08" strokeWidth=".8" />
+      <path d="M30 33 v4 M35 31.5 v4 M40 30.5 v4 M45 30 v4 M50 29.8 v4 M55 30 v4 M60 30.5 v4 M65 31.5 v4 M70 33 v4" stroke="#b8962e" strokeWidth=".5" />
+      <path d="M32 19 q8 -6 18 -6" stroke="#fff6c8" strokeWidth="1.6" fill="none" opacity=".7" strokeLinecap="round" />
+    </g>
+  );
+}
+
 function StarClip({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -393,9 +411,9 @@ export function RubiFace({ expr = "confiante" }: { expr?: RubiExpr }) {
         const ry = expr === "surpresa" ? 4.6 : expr === "seria" || expr === "brava" ? 3.3 : 4;
         return (
           <g>
-            <ellipse cx={cx} cy={49.5} rx={3.2} ry={ry} fill="#c026d3" />
-            <ellipse cx={cx} cy={50.4} rx={2.1} ry={ry * 0.62} fill="#701a75" />
-            <ellipse cx={cx} cy={51.8} rx={2.2} ry={1.3} fill="#f0abfc" opacity=".55" />
+            <ellipse cx={cx} cy={49.5} rx={3.2} ry={ry} fill="#4b5563" />
+            <ellipse cx={cx} cy={50.4} rx={2.1} ry={ry * 0.62} fill="#1f2430" />
+            <ellipse cx={cx} cy={51.8} rx={2.2} ry={1.3} fill="#9ca3af" opacity=".5" />
             <circle cx={cx + 1} cy={47.8} r={1.2} fill="#fff" />
             <circle cx={cx - 1.2} cy={51.3} r={.55} fill="#fff" />
             {/* pálpebra superior: confiante/séria fica meio fechada */}
@@ -408,10 +426,10 @@ export function RubiFace({ expr = "confiante" }: { expr?: RubiExpr }) {
   };
   const brow = (cx: number, flip: boolean) => {
     const d = flip ? -1 : 1;
-    if (expr === "brava") return <path d={`M${cx - 3.5 * d} 41 L${cx + 3.5 * d} 43`} stroke="#c4709a" strokeWidth="1.2" strokeLinecap="round" />;
-    if (expr === "triste") return <path d={`M${cx - 3.5 * d} 43 L${cx + 3.5 * d} 41.2`} stroke="#c4709a" strokeWidth="1.2" strokeLinecap="round" />;
-    if (expr === "surpresa") return <path d={`M${cx - 3.5} 40.6 Q${cx} 39.2 ${cx + 3.5} 40.6`} stroke="#c4709a" strokeWidth="1.1" fill="none" />;
-    return <path d={`M${cx - 3.5} 42 Q${cx} 41 ${cx + 3.5} 42`} stroke="#c4709a" strokeWidth="1.1" fill="none" />;
+    if (expr === "brava") return <path d={`M${cx - 3.5 * d} 41 L${cx + 3.5 * d} 43`} stroke="#5a2a18" strokeWidth="1.2" strokeLinecap="round" />;
+    if (expr === "triste") return <path d={`M${cx - 3.5 * d} 43 L${cx + 3.5 * d} 41.2`} stroke="#5a2a18" strokeWidth="1.2" strokeLinecap="round" />;
+    if (expr === "surpresa") return <path d={`M${cx - 3.5} 40.6 Q${cx} 39.2 ${cx + 3.5} 40.6`} stroke="#5a2a18" strokeWidth="1.1" fill="none" />;
+    return <path d={`M${cx - 3.5} 42 Q${cx} 41 ${cx + 3.5} 42`} stroke="#5a2a18" strokeWidth="1.1" fill="none" />;
   };
   const mouth = {
     confiante: <path d="M46.5 58.3 Q50.5 60.6 54 57.6" stroke="#9d174d" strokeWidth="1.2" fill="none" strokeLinecap="round" />,
@@ -447,13 +465,14 @@ function RubiHeadParts({ expr }: { expr: RubiExpr }) {
   return (
     <>
       <ellipse cx="50" cy="46" rx="20" ry="21" fill={SKIN} />
-      {/* franja reta */}
-      <path d="M29 46 Q26 17 50 15 Q74 17 71 46 Q70 40 68 38 L66 41 L64 37 L61 41 L58 37 L55 41 L52 37 L49 41 L46 37 L43 41 L40 37 L37 41 L35 38 L32 42 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
-      <path d="M30 44 Q27 60 30 72 Q34 62 33 48 Z M70 44 Q73 60 70 72 Q66 62 67 48 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".6" />
-      <path d="M37 20 Q50 14 63 20" stroke="#fff" strokeWidth="1.4" fill="none" opacity=".6" />
       <RubiFace expr={expr} />
-      <StarClip x={33} y={27} s={0.85} />
-      <StarClip x={67} y={27} s={0.85} />
+      {/* cruz pintada embaixo do olho */}
+      <path d="M36.5 54.5 v4 M34.6 56 h3.8" stroke="#1a1014" strokeWidth=".9" strokeLinecap="round" />
+      {/* franja ondulada e bagunçada caindo nos olhos */}
+      <path d="M28 48 Q24 26 50 24 Q76 26 72 48 Q70 41 66 38 Q66 44 62 47 Q61 40 57 36 Q55 43 50 46 Q50 39 47 35 Q44 42 39 44 Q41 38 39 35 Q34 40 32 46 Q30 46 28 48 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".8" />
+      <path d="M29 46 Q24 62 28 74 Q33 64 33 50 Z M71 46 Q76 62 72 74 Q67 64 67 50 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
+      <path d="M40 30 q5 -2 10 -2" stroke="#e07a4e" strokeWidth="1.2" fill="none" opacity=".7" strokeLinecap="round" />
+      <Beanie />
     </>
   );
 }
@@ -472,9 +491,9 @@ export function RubiHead({ expr = "confiante" }: { expr?: RubiExpr }) {
 function RubiBoot({ x, accent }: { x: number; accent: string }) {
   return (
     <g>
-      <path d={`M${x - 1.5} 118 h14 v9 h-14z`} fill="#141118" stroke="#000" strokeWidth=".7" />
+      <path d={`M${x - 1.5} 118 h14 v9 h-14z`} fill="#5a1220" stroke="#000" strokeWidth=".7" />
       <path d={`M${x + 1.5} 120 l7 5 M${x + 8.5} 120 l-7 5`} stroke={accent} strokeWidth="1.3" strokeLinecap="round" />
-      <path d={`M${x - 4.5} 128 q0 -3.5 4 -3.5 h11.5 q6.5 0 7.5 5.5 v4.5 h-23z`} fill="#141118" stroke="#000" strokeWidth=".8" />
+      <path d={`M${x - 4.5} 128 q0 -3.5 4 -3.5 h11.5 q6.5 0 7.5 5.5 v4.5 h-23z`} fill="#3a0c16" stroke="#000" strokeWidth=".8" />
       <path d={`M${x - 4.5} 134 h23 v3.8 q0 2 -2 2 h-19 q-2 0 -2 -2z`} fill="#f1f5f9" stroke="#64748b" strokeWidth=".6" />
       <path d={`M${x - 4.5} 136.5 h23`} stroke="#141118" strokeWidth=".8" />
       <rect x={x + 11} y={121} width={2} height={5} rx={.6} fill="#7f1d1d" />
@@ -486,25 +505,26 @@ function RubiBoot({ x, accent }: { x: number; accent: string }) {
 function Pistol({ x, y, flip = false, glow }: { x: number; y: number; flip?: boolean; glow: string }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${flip ? -1 : 1} 1)`}>
-      <path d="M-1 -4 h18 q2 0 2 2 v3.4 h-20z" fill="#16131a" stroke="#000" strokeWidth=".6" />
+      <path d="M-1 -4 h18 q2 0 2 2 v3.4 h-20z" fill="#4a1220" stroke="#000" strokeWidth=".6" />
       <path d="M1.5 -2.2 h14" stroke={glow} strokeWidth="1.3" className="rubi-gunglow" />
       <path d="M8 -3.6 l2 2.4 m0 -2.4 l-2 2.4" stroke={glow} strokeWidth=".7" />
-      <path d="M0 1.4 l-2 7.5 h5 l2.2 -7.5z" fill="#1f1a24" stroke="#000" strokeWidth=".5" />
+      <path d="M0 1.4 l-2 7.5 h5 l2.2 -7.5z" fill="#1a1216" stroke="#000" strokeWidth=".5" />
       <path d="M0 3.5 l3 0 M-.5 5.5 l3 0" stroke="#7f1d1d" strokeWidth=".6" />
       <path d="M5 1.4 q1 3.2 3.2 1.8" stroke="#000" strokeWidth=".6" fill="none" />
-      <circle className="l-muzzle" cx="21" cy="-.6" r="3.4" fill={glow} />
+      <circle className="l-muzzle" cx="21" cy="-.6" r="3.4" fill="#ff3d6e" />
     </g>
   );
 }
 
 function Rubi({ w, r, look }: { w: string; r: number; look: Look }) {
-  const jacket = look.o1 ?? "#991b1b", accent = look.o2 ?? "#ff4fb8";
+  const jacket = look.o1 ?? "#6b1426", accent = look.o2 ?? "#f3e8e8";
   return (
     <g className="l-all">
       <RubiDefs />
       <BackAcc look={look} />
       <g className="l-hair-back">
-        <path d="M31 32 Q20 52 22 82 Q22 104 27 116 Q32 110 35 118 Q38 104 38 90 L62 90 Q62 104 65 118 Q68 110 73 116 Q78 104 78 82 Q80 52 69 32 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
+        <path d="M30 32 Q16 48 20 66 Q14 78 20 90 Q16 102 24 110 Q30 106 33 112 Q38 102 38 90 L62 90 Q62 102 67 112 Q70 106 76 110 Q84 102 80 90 Q86 78 80 66 Q84 48 70 32 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".8" />
+        <path d="M22 70 q4 4 2 10 M78 70 q-4 4 -2 10 M24 92 q4 4 3 10 M76 92 q-4 4 -3 10" stroke={RH.line} strokeWidth=".6" fill="none" opacity=".6" />
       </g>
       <g className="l-leg l-leg-l">
         <path d="M39 104 L48 104 L47.5 122 L38.5 122 Z" fill={SKIN} />
@@ -569,7 +589,7 @@ function Rubi({ w, r, look }: { w: string; r: number; look: Look }) {
         <GearGlove r={look.gear?.gloves} cx={77} cy={96} />
       </g>
       <g className="l-head">
-        <RubiHeadParts expr="confiante" />
+        <RubiHeadParts expr="seria" />
         {!look.head && <GearHelm r={look.gear?.helm} y={27} />}
         <HeadAcc look={look} y={4} />
       </g>
@@ -579,7 +599,7 @@ function Rubi({ w, r, look }: { w: string; r: number; look: Look }) {
 
 /** visão de costas (folha de referência) */
 export function RubiBack({ look = {} as Look }: { look?: Look }) {
-  const jacket = look.o1 ?? "#991b1b", accent = look.o2 ?? "#ff4fb8";
+  const jacket = look.o1 ?? "#6b1426", accent = look.o2 ?? "#f3e8e8";
   return (
     <svg viewBox="0 0 100 150" className="liss hero-rubi" aria-hidden>
       <RubiDefs />
@@ -596,15 +616,15 @@ export function RubiBack({ look = {} as Look }: { look?: Look }) {
       <circle cx="23" cy="96" r="3.9" fill="#141118" /><circle cx="77" cy="96" r="3.9" fill="#141118" />
       <path d="M50 18 Q74 18 72 44 Q76 62 75 84 Q75 100 70 112 Q66 106 62 114 Q57 104 50 112 Q43 104 38 114 Q34 106 30 112 Q25 100 25 84 Q24 62 28 44 Q26 18 50 18 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
       <path d="M42 30 Q46 70 44 108 M56 30 Q54 70 57 108 M50 24 Q50 70 50 110" stroke="#fff" strokeWidth=".8" fill="none" opacity=".35" />
-      <StarClip x={33} y={27} s={0.85} />
-      <StarClip x={67} y={27} s={0.85} />
+      <path d="M26 33 Q22 12 48 10 Q72 9 76 26 Q78 30 74 33 Q50 30 26 33 Z" fill="#e9cf6a" stroke="#3a2a08" strokeWidth=".9" />
+      <path d="M26 31 Q50 28 74 31 L74 37 Q50 34 26 37 Z" fill="#d9b94a" stroke="#3a2a08" strokeWidth=".8" />
     </svg>
   );
 }
 
 /** visão de lado (folha de referência) */
 export function RubiSide({ look = {} as Look }: { look?: Look }) {
-  const jacket = look.o1 ?? "#991b1b", accent = look.o2 ?? "#ff4fb8";
+  const jacket = look.o1 ?? "#6b1426", accent = look.o2 ?? "#f3e8e8";
   return (
     <svg viewBox="0 0 100 150" className="liss hero-rubi" aria-hidden>
       <RubiDefs />
@@ -624,12 +644,12 @@ export function RubiSide({ look = {} as Look }: { look?: Look }) {
       <ellipse cx="54" cy="46" rx="18" ry="21" fill={SKIN} />
       <path d="M36 44 Q34 18 56 16 Q74 20 72 38 L70 41 L68 37 L66 41 L64 37 L62 41 Q58 36 52 36 Q44 36 40 44 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".7" />
       <path d="M36 44 Q30 62 34 82 Q40 66 40 50 Z" fill="url(#rubi-hair)" stroke={RH.line} strokeWidth=".6" />
-      <ellipse cx="64" cy="49.5" rx="2.6" ry="3.8" fill="#c026d3" />
+      <ellipse cx="64" cy="49.5" rx="2.6" ry="3.8" fill="#4b5563" />
       <circle cx="65" cy="48" r="1" fill="#fff" />
       <path d="M60.5 46 Q64 44.5 67.5 46.5" stroke="#3b0a24" strokeWidth="1.5" fill="none" strokeLinecap="round" />
       <path d="M61 57.6 Q64 59.2 66.5 57.2" stroke="#9d174d" strokeWidth="1.1" fill="none" strokeLinecap="round" />
       <ellipse cx="62" cy="54.5" rx="3" ry="1.5" fill="#fb7bb4" opacity=".4" />
-      <StarClip x={47} y={27} s={0.85} />
+      <Beanie side />
     </svg>
   );
 }
