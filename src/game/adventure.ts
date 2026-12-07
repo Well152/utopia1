@@ -589,7 +589,7 @@ export type Save = {
   shop: { items: Item[]; at: number };
   lastSeen: number;
   mounts: { owned: string[]; active: string | null };
-  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number; afk: { spot: number; since: number; hero: HeroId } | null; pk: number; deaths: number; mode: "paz" | "hostil" | "massacre"; boxes: number[]; leaders: number; mats: Record<MatKind, number>; gathered: number };
+  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number; afk: { spot: number; since: number; hero: HeroId; map?: number } | null; pk: number; deaths: number; mode: "paz" | "hostil" | "massacre"; boxes: number[]; leaders: number; mats: Record<MatKind, number>; gathered: number };
 };
 
 function starter(cls: HeroId, name: string): Item {
@@ -625,7 +625,7 @@ function fresh(): Save {
     stats2: { chests: 0, fusions: 0, bestR: 0, maxPlus: 0 },
     chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
     mounts: { owned: [], active: null },
-    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1, afk: null, pk: 0, deaths: 0, mode: "paz", boxes: [0, 0, 0, 0, 0, 0], leaders: 0, mats: { herb: 0, ore: 0, crystal: 0, ember: 0 }, gathered: 0 },
+    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1, afk: null, pk: 0, deaths: 0, mode: "paz", boxes: Array(18).fill(0), leaders: 0, mats: { herb: 0, ore: 0, crystal: 0, ember: 0 }, gathered: 0 },
   };
 }
 
@@ -659,7 +659,7 @@ function migrate(raw: Record<string, unknown>): Save {
     if (!s.ach) s.ach = [];
     s.stats2 = { ...f.stats2, ...(s.stats2 ?? {}) };
     s.explore = { ...f.explore, ...(s.explore ?? {}), claimed: [...(s.explore?.claimed ?? [])].slice(-30) };
-    s.explore.boxes = [0, 1, 2, 3, 4, 5].map((i) => Number(s.explore.boxes?.[i] ?? 0));
+    s.explore.boxes = Array.from({ length: 18 }, (_, i) => Number(s.explore.boxes?.[i] ?? 0));
     s.mounts = { owned: [...(s.mounts?.owned ?? [])], active: s.mounts?.active ?? null };
     s.explore.mats = { herb: 0, ore: 0, crystal: 0, ember: 0, ...(s.explore.mats ?? {}) };
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
@@ -754,6 +754,39 @@ export const EXPLORE_SPOTS: ExploreSpot[] = [
   { id: "s5", name: "Templo do Vazio", x: 1350, y: 430, r: 185, dl: 15, xpMul: 5, exChance: 0.038, exLuck: 3, kinds: ["imp", "ghost", "eye"], ground: "#4a2f5c" },
   { id: "s6", name: "Cratera Vulcânica", x: 1900, y: 1000, r: 190, dl: 22, xpMul: 6, exChance: 0.05, exLuck: 4, kinds: ["imp", "golem", "spider"], ground: "#5c2e22" },
 ];
+/* ---------- mapas da Exploração (o mesmo desenho, cada vez mais forte) ---------- */
+export type ExploreMap = {
+  id: number; name: string; icon: string; desc: string; minLvl: number;
+  dl: number; xp: number; ex: number; luck: number; theme: string;
+  boss: string; spots: { name: string; kinds: MonsterKind[] }[];
+};
+export const EXPLORE_MAPS: ExploreMap[] = [
+  { id: 1, name: "Vale Esquecido", icon: "🌲", desc: "Florestas, ruínas e a cratera do Imperador.", minLvl: 1, dl: 0, xp: 1, ex: 1, luck: 1, theme: "vale",
+    boss: "Imperador do Abismo", spots: [] },
+  { id: 2, name: "Terras Congeladas", icon: "❄️", desc: "Neve eterna, monstros 25 níveis acima, XP ×1,8 e itens melhores.", minLvl: 50, dl: 25, xp: 1.8, ex: 1.5, luck: 2.2, theme: "gelo",
+    boss: "Rainha do Gelo Eterno", spots: [
+      { name: "Bosque Nevado", kinds: ["slime", "bat", "plant"] }, { name: "Lago Congelado", kinds: ["snake", "ghost", "spider"] },
+      { name: "Fortaleza de Gelo", kinds: ["skeleton", "golem", "ghost"] }, { name: "Gruta Azul", kinds: ["bat", "eye", "golem"] },
+      { name: "Pico das Nevascas", kinds: ["imp", "ghost", "eye"] }, { name: "Trono de Cristal", kinds: ["golem", "spider", "imp"] },
+    ] },
+  { id: 3, name: "Reino Infernal", icon: "🔥", desc: "O lugar mais perigoso: monstros 55 níveis acima, XP ×3 e as raridades mais altas.", minLvl: 80, dl: 55, xp: 3, ex: 2.2, luck: 4, theme: "inferno",
+    boss: "Senhor das Chamas Eternas", spots: [
+      { name: "Campos de Cinzas", kinds: ["imp", "skeleton", "plant"] }, { name: "Rio de Sangue", kinds: ["snake", "spider", "ghost"] },
+      { name: "Cidadela Negra", kinds: ["skeleton", "golem", "imp"] }, { name: "Fornalha Demoníaca", kinds: ["golem", "eye", "imp"] },
+      { name: "Portão do Caos", kinds: ["ghost", "eye", "spider"] }, { name: "Coração do Inferno", kinds: ["imp", "golem", "eye"] },
+    ] },
+];
+export const mapById = (id?: number | null) => EXPLORE_MAPS.find((m) => m.id === id) ?? EXPLORE_MAPS[0];
+/** spots de um mapa (mesmas posições, mais fortes nos mapas seguintes) */
+export function spotsFor(mapId = 1): ExploreSpot[] {
+  const M = mapById(mapId);
+  if (M.id === 1) return EXPLORE_SPOTS;
+  return EXPLORE_SPOTS.map((sp, i) => ({
+    ...sp, name: M.spots[i]?.name ?? sp.name, kinds: M.spots[i]?.kinds ?? sp.kinds,
+    dl: sp.dl + M.dl, xpMul: Math.round(sp.xpMul * M.xp * 10) / 10, exChance: sp.exChance * M.ex, exLuck: sp.exLuck * M.luck,
+  }));
+}
+
 /** chances de raridade dos itens exclusivos (Lendário em diante) */
 const EX_RARITY_W = [0, 0, 0, 0, 50, 28, 13, 6, 2.4, 0.5, 0.1];
 export function rollExRarity(luck = 1, minR = 4) {
@@ -1637,14 +1670,15 @@ export class AdvStore {
     return { gold, xp, up, item };
   }
   /** prêmio do Chefe Mundial pela posição no ranking de dano */
-  exploreBossReward(kill: number, rank: number, players: number, share: number) {
+  exploreBossReward(kill: number, rank: number, players: number, share: number, map = 1) {
     const s = this.s;
     if (s.explore.claimed.includes(kill) || rank <= 0) return null;
     s.explore.claimed = [...s.explore.claimed, kill].slice(-30);
     s.explore.bossKills++;
-    const lvl = Math.max(s.best, 10) + 10;
+    const M = mapById(map);
+    const lvl = Math.max(s.best, 10) + 10 + M.dl;
     const n = rank === 1 ? 3 : rank <= 3 ? 2 : 1;
-    const luck = (rank === 1 ? 6 : rank <= 3 ? 4 : rank <= 10 ? 3 : 2) * (1 + Math.min(1, share * 3));
+    const luck = (rank === 1 ? 6 : rank <= 3 ? 4 : rank <= 10 ? 3 : 2) * (1 + Math.min(1, share * 3)) * M.luck;
     const minR = rank === 1 ? 6 : rank <= 3 ? 5 : 4;
     const items: Item[] = [];
     for (let i = 0; i < n; i++) {
@@ -1656,8 +1690,8 @@ export class AdvStore {
     s.gold += gold;
     s.pets.tickets += rank <= 3 ? 5 : 2;
     s.chests.d += rank <= 10 ? 2 : 1;
-    const mChance = rank === 1 ? 0.25 : rank <= 3 ? 0.12 : 0.05;
-    const mount = Math.random() < mChance ? this.giveMount(rollMount(rank === 1 ? 3 : rank <= 3 ? 2 : 1)) : null;
+    const mChance = (rank === 1 ? 0.25 : rank <= 3 ? 0.12 : 0.05) * (1 + (map - 1) * 0.5);
+    const mount = Math.random() < mChance ? this.giveMount(rollMount((rank === 1 ? 3 : rank <= 3 ? 2 : 1) * M.luck)) : null;
     this.emit();
     return { items, gold, tickets: rank <= 3 ? 5 : 2, chests: rank <= 10 ? 2 : 1, rank, players, mount };
   }
@@ -1677,8 +1711,8 @@ export class AdvStore {
     return true;
   }
   /* ---------- caça parada no spot (continua mesmo fora do jogo) ---------- */
-  startAfk(spot: number, hero: HeroId) {
-    this.s.explore.afk = { spot, since: Date.now(), hero };
+  startAfk(spot: number, hero: HeroId, map = 1) {
+    this.s.explore.afk = { spot, since: Date.now(), hero, map };
     this.emit();
   }
   /** recolhe o que o herói caçou enquanto você estava fora (até 8h, 60% do ritmo normal) */
@@ -1688,7 +1722,7 @@ export class AdvStore {
     if (!a) return null;
     s.explore.afk = null;
     const secs = Math.min(8 * 3600, (Date.now() - a.since) / 1000);
-    const sp = EXPLORE_SPOTS[a.spot];
+    const sp = spotsFor(a.map ?? 1)[a.spot];
     if (!sp || secs < 60 || !s.heroes[a.hero]?.owned) { this.emit(); return null; }
     const st = heroStats(s, a.hero);
     const mon = exploreMonster(sp, s.best);
@@ -1759,27 +1793,27 @@ export class AdvStore {
     this.persist();
   }
   /* ---------- Líder do spot (mini chefe) ---------- */
-  exploreLeaderKill(spotIdx: number, lvl: number) {
+  exploreLeaderKill(spotIdx: number, lvl: number, map = 1) {
     const s = this.s;
-    const sp = EXPLORE_SPOTS[spotIdx];
+    const sp = spotsFor(map)[spotIdx];
     const U = upMods(s);
     const gold = Math.round(3 * Math.pow(1.12, lvl - 1) * 25 * (1 + U.gold / 100));
     const xp = Math.round(5 * Math.pow(1.11, lvl - 1) * sp.xpMul * 15 * (1 + U.xp / 100));
     s.gold += gold;
     s.explore.leaders++;
-    s.explore.boxes[spotIdx] = (s.explore.boxes[spotIdx] ?? 0) + 1;
+    s.explore.boxes[(map - 1) * 6 + spotIdx] = (s.explore.boxes[(map - 1) * 6 + spotIdx] ?? 0) + 1;
     const up = this.gainXp(xp);
     const mount = Math.random() < 0.015 + spotIdx * 0.003 ? this.giveMount(rollMount(1 + spotIdx * 0.2)) : null;
     this.emit();
     return { gold, xp, up, mount };
   }
   /** abre a Caixa do Líder: 2 itens, cada um com 50% de chance de vir com ⚖️ (negociável) */
-  openLeaderBox(spotIdx: number) {
+  openLeaderBox(boxIdx: number) {
     const s = this.s;
-    if ((s.explore.boxes[spotIdx] ?? 0) <= 0) return null;
+    if ((s.explore.boxes[boxIdx] ?? 0) <= 0) return null;
     if (s.inv.length >= BAG_SIZE - 1) return "full" as const;
-    s.explore.boxes[spotIdx]--;
-    const sp = EXPLORE_SPOTS[spotIdx];
+    s.explore.boxes[boxIdx]--;
+    const sp = spotsFor(Math.floor(boxIdx / 6) + 1)[boxIdx % 6];
     const lvl = Math.max(1, s.best + sp.dl);
     const out: Item[] = [];
     for (let i = 0; i < 2; i++) {

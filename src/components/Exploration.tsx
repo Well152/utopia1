@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower, MATS, SPOT_MAT, RECIPES, ALTAR_COST, unit, type MatKind, PETS, PET_RARITIES, MOUNTS, mountById, SLOTS, NORMAL_MAX_R, MAX_PLUS, HERO_IDS, type Slot,
+  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower, EXPLORE_MAPS, mapById, spotsFor, MATS, SPOT_MAT, RECIPES, ALTAR_COST, unit, type MatKind, PETS, PET_RARITIES, MOUNTS, mountById, SLOTS, NORMAL_MAX_R, MAX_PLUS, HERO_IDS, type Slot,
   useAdvStore, type ExploreSpot, type HeroId, type Item, type MonsterKind,
 } from "@/game/adventure";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
@@ -29,12 +29,15 @@ type Mon = {
 };
 const MON_NAME: Record<MonsterKind, string> = { slime: "Geleia", bat: "Morcego", mushroom: "Cogumelo", ghost: "Fantasma", eye: "Olho Maldito", golem: "Golem", skeleton: "Esqueleto", imp: "Diabrete", spider: "Aranha", plant: "Planta Carnívora", snake: "Serpente" };
 const LEADER_RESPAWN = 180000;
+/** mapa atual (só existe um mundo aberto por vez) */
+let CUR_MAP = 1;
+const XS = () => spotsFor(CUR_MAP);
 const INV_PERIOD = 360000, INV_LEN = 90000;
 /** invasão: a cada 6 min um spot (o mesmo para todos) fica com XP ×2 por 1min30 */
-const invasionNow = (t = Date.now()) => ({ spot: Math.floor(t / INV_PERIOD) % EXPLORE_SPOTS.length, active: t % INV_PERIOD < INV_LEN, left: INV_LEN - (t % INV_PERIOD), next: INV_PERIOD - (t % INV_PERIOD) });
+const invasionNow = (t = Date.now()) => ({ spot: Math.floor(t / INV_PERIOD) % XS().length, active: t % INV_PERIOD < INV_LEN, left: INV_LEN - (t % INV_PERIOD), next: INV_PERIOD - (t % INV_PERIOD) });
 type Node = { spot: number; kind: MatKind; x: number; y: number; readyAt: number };
-const NODES0: Node[] = EXPLORE_SPOTS.flatMap((sp, i) => [0.6, 2.7, 4.6].map((a) => ({ spot: i, kind: SPOT_MAT[i], x: sp.x + Math.cos(a) * sp.r * 0.72, y: sp.y + Math.sin(a) * sp.r * 0.72, readyAt: 0 })));
-const altarPos = (i: number) => ({ x: EXPLORE_SPOTS[i].x + EXPLORE_SPOTS[i].r * 0.6, y: EXPLORE_SPOTS[i].y - EXPLORE_SPOTS[i].r * 0.58 });
+const NODES0: Node[] = XS().flatMap((sp, i) => [0.6, 2.7, 4.6].map((a) => ({ spot: i, kind: SPOT_MAT[i], x: sp.x + Math.cos(a) * sp.r * 0.72, y: sp.y + Math.sin(a) * sp.r * 0.72, readyAt: 0 })));
+const altarPos = (i: number) => ({ x: XS()[i].x + XS()[i].r * 0.6, y: XS()[i].y - XS()[i].r * 0.58 });
 type Float = { id: number; x: number; y: number; t: string; c: string; at: number; big?: boolean };
 type Other = { id: string; name: string; hero: HeroId; x: number; y: number; rx: number; ry: number; hp: number; mhp: number; dead: boolean; team: string | null; act: number; face: 1 | -1; at: number; mode?: PvpMode; pet?: string | null; mount?: string | null; gm?: boolean };
 type PvpMode = "paz" | "hostil" | "massacre";
@@ -96,6 +99,8 @@ function ExplorationInner({ uid }: { uid: string }) {
     void loadNames([uid]).then(() => setMyName(nameOf(uid)));
   }, [uid]);
   const [playing, setPlaying] = useState(false);
+  const [mapId, setMapId] = useState<number>(() => { try { return Number(localStorage.getItem("xp-map")) || 1; } catch { return 1; } });
+  useEffect(() => { try { localStorage.setItem("xp-map", String(mapId)); } catch { /* */ } }, [mapId]);
   const hero = s.explore.hero && s.heroes[s.explore.hero]?.owned ? s.explore.hero : null;
 
   if (store.taken) {
@@ -106,13 +111,15 @@ function ExplorationInner({ uid }: { uid: string }) {
       </div>
     );
   }
-  if (!playing || !hero) return <HeroPick uid={uid} store={store} hero={hero} onEnter={(h) => { store.setExploreHero(h); unlockAudio(); setPlaying(true); }} />;
-  return <World uid={uid} myName={myName} hero={hero} store={store} onExit={() => setPlaying(false)} />;
+  if (!playing || !hero) return <HeroPick uid={uid} store={store} hero={hero} mapId={mapId} setMapId={setMapId} onEnter={(h) => { store.setExploreHero(h); unlockAudio(); setPlaying(true); }} />;
+  return <World key={mapId} uid={uid} myName={myName} hero={hero} store={store} mapId={mapId} onExit={() => setPlaying(false)} />;
 }
 
 /* ------------------------------ escolher herói ------------------------------ */
-function HeroPick({ uid, store, hero, onEnter }: { uid: string; store: ReturnType<typeof useAdvStore>; hero: HeroId | null; onEnter: (h: HeroId) => void }) {
+function HeroPick({ uid, store, hero, onEnter, mapId, setMapId }: { uid: string; store: ReturnType<typeof useAdvStore>; hero: HeroId | null; onEnter: (h: HeroId) => void; mapId: number; setMapId: (m: number) => void }) {
   const s = store.s;
+  const { topRole } = useRoles();
+  const isDev = ["owner", "gm"].includes(topRole(uid) ?? "");
   const [sel, setSel] = useState<HeroId | null>(hero ?? store.lineup[0] ?? "liss");
   const [afk, setAfk] = useState<ReturnType<typeof store.collectAfk>>(null);
   const [market, setMarket] = useState(false);
@@ -133,6 +140,24 @@ function HeroPick({ uid, store, hero, onEnter }: { uid: string; store: ReturnTyp
           No canto do mapa vive o <b>{BOSS_NAME}</b>, um chefe mundial com vida compartilhada: junte a guilda e monte uma equipe para derrubá-lo.
         </p>
       </div>
+      <p className="xp-eyebrow">1. Escolha o mapa</p>
+      <div className="grid gap-2 md:grid-cols-3">
+        {EXPLORE_MAPS.map((M) => {
+          const locked = s.lvl < M.minLvl && !isDev;
+          return (
+            <button key={M.id} className={`xp-mapcard xp-mapcard-${M.theme} ${mapId === M.id ? "is-on" : ""} ${locked ? "is-locked" : ""}`} disabled={locked} onClick={() => setMapId(M.id)}>
+              <span className="text-3xl">{M.icon}</span>
+              <span className="min-w-0 text-left">
+                <b className="block">{M.name}</b>
+                <small className="block text-white/70">{M.desc}</small>
+                <small className="block font-bold text-[#ffb3b3]">👑 {M.boss}</small>
+                <small className={`block font-bold ${locked ? "text-rose-300" : "text-emerald-300"}`}>{locked ? `🔒 Libera no Nv ${M.minLvl} (você: ${s.lvl})` : M.id === 1 ? "Aberto" : `Aberto · monstros +${M.dl} níveis`}</small>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="xp-eyebrow">2. Escolha o herói</p>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {store.owned.map((h) => {
           const st = heroStats(s, h);
@@ -154,7 +179,7 @@ function HeroPick({ uid, store, hero, onEnter }: { uid: string; store: ReturnTyp
         <div className="xp-afk">
           <Moon className="h-5 w-5 text-[#a78bfa]" />
           <div className="min-w-0 flex-1 text-sm">
-            <b>{HEROES[afkRun.hero].name}</b> está caçando sozinho em <b>{EXPLORE_SPOTS[afkRun.spot]?.name}</b> há {fmtDur(Date.now() - afkRun.since)} (máx. 8h).
+            <b>{HEROES[afkRun.hero].name}</b> está caçando sozinho em <b>{XS()[afkRun.spot]?.name}</b> há {fmtDur(Date.now() - afkRun.since)} (máx. 8h).
           </div>
           <button className="xp-btn xp-btn-gold" onClick={collect}>Recolher caça</button>
         </div>
@@ -242,7 +267,11 @@ type Fx = { id: number; kind: string; x: number; y: number; x2?: number; y2?: nu
 type Tele = { id: number; kind: "circle" | "line"; x: number; y: number; x2?: number; y2?: number; r: number; at: number; start: number; dmg: number; name: string };
 
 /* ------------------------------ mundo ------------------------------ */
-function World({ uid, myName, hero, store, onExit }: { uid: string; myName: string; hero: HeroId; store: ReturnType<typeof useAdvStore>; onExit: () => void }) {
+function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myName: string; hero: HeroId; store: ReturnType<typeof useAdvStore>; onExit: () => void; mapId: number }) {
+  CUR_MAP = mapId;
+  const MAP = mapById(mapId);
+  const BOSS_NAME = MAP.boss;
+  const BOSS_POW = 1 + (mapId - 1) * 0.3;
   const s = store.s;
   const { topRole } = useRoles();
   const isDev = ["owner", "gm"].includes(topRole(uid) ?? "");
@@ -336,11 +365,11 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   const [inspect, setInspect] = useState<string | null>(null);
   const [market, setMarket] = useState<{ sellTo: string | null } | null>(null);
   const fr = useFriends(uid);
-  const leaderAt = useRef<number[]>(EXPLORE_SPOTS.map(() => performance.now() + rnd(15000, 45000)));
+  const leaderAt = useRef<number[]>(XS().map(() => performance.now() + rnd(15000, 45000)));
   const [boxes, setBoxes] = useState(false);
   const nodes = useRef<Node[]>(NODES0.map((n) => ({ ...n })));
   const gatherRef = useRef<{ node: number; start: number; end: number } | null>(null);
-  const altarUntil = useRef<number[]>(EXPLORE_SPOTS.map(() => 0));
+  const altarUntil = useRef<number[]>(XS().map(() => 0));
   const [shopTab, setShopTab] = useState<"shop" | "alchemy">("shop");
   const lastInv = useRef(-1);
 
@@ -377,7 +406,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   useEffect(() => {
     const list: Mon[] = [];
     let id = 0;
-    EXPLORE_SPOTS.forEach((sp, i) => {
+    XS().forEach((sp, i) => {
       for (let k = 0; k < 10; k++) list.push(makeMon(++id, i, sp, s.best));
     });
     mons.current = list;
@@ -385,15 +414,16 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
 
   // ---- chefe mundial ----
   const loadBoss = useCallback(async () => {
-    const { data } = await supabase.rpc("explore_boss_state" as never);
+    const { data } = await supabase.rpc("explore_boss_state" as never, { p_map: mapId } as never);
     if (data) { bossRef.current = data as Boss; setBoss(data as Boss); }
   }, []);
   const claimIfAny = useCallback(async (kill: number) => {
-    if (store.s.explore.claimed.includes(kill)) return;
-    const { data } = await supabase.rpc("explore_boss_rank" as never, { p_kill: kill } as never);
+    const key = mapId === 1 ? kill : mapId * 100000 + kill;
+    if (store.s.explore.claimed.includes(key)) return;
+    const { data } = await supabase.rpc("explore_boss_rank" as never, { p_kill: kill, p_map: mapId } as never);
     const r = ((data ?? []) as { dmg: number; rank: number; players: number; total: number }[])[0];
     if (!r || r.rank <= 0) return;
-    const out = store.exploreBossReward(kill, r.rank, r.players, r.total ? Number(r.dmg) / Number(r.total) : 0);
+    const out = store.exploreBossReward(key, r.rank, r.players, r.total ? Number(r.dmg) / Number(r.total) : 0, mapId);
     if (out) { sfx("victory"); setReward(out); }
   }, [store]);
   useEffect(() => {
@@ -404,7 +434,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     const t = setInterval(loadBoss, 15000);
     const ch = supabase
       .channel(`xb-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "explore_boss" }, (p) => {
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "explore_boss", filter: `id=eq.${mapId}` }, (p) => {
         const prev = bossRef.current;
         const b = p.new as Boss;
         bossRef.current = b;
@@ -424,7 +454,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     const load = async () => {
       const b = bossRef.current;
       if (!b) return;
-      const { data } = await supabase.from("explore_boss_dmg" as never).select("user_id,dmg").eq("kill_no", b.kill_no).order("dmg", { ascending: false }).limit(8);
+      const { data } = await supabase.from("explore_boss_dmg" as never).select("user_id,dmg").eq("map", mapId).eq("kill_no", b.kill_no).order("dmg", { ascending: false }).limit(8);
       const rows = ((data ?? []) as unknown) as { user_id: string; dmg: number }[];
       await loadNames(rows.map((r) => r.user_id));
       setRank(rows);
@@ -439,7 +469,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       const d = Math.round(pendingBoss.current);
       if (d <= 0) return;
       pendingBoss.current = 0;
-      const { data } = await supabase.rpc("explore_boss_hit" as never, { p_dmg: d } as never);
+      const { data } = await supabase.rpc("explore_boss_hit" as never, { p_dmg: d, p_map: mapId } as never);
       if (data) {
         const b = data as Boss;
         store.addBossDmg(d);
@@ -496,7 +526,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
 
   // ---- multiplayer ----
   useEffect(() => {
-    const ch = supabase.channel("explore-world", { config: { presence: { key: uid }, broadcast: { self: false } } });
+    const ch = supabase.channel(`explore-world-${mapId}`, { config: { presence: { key: uid }, broadcast: { self: false } } });
     chan.current = ch;
     ch.on("broadcast", { event: "pos" }, ({ payload }) => {
       const p = payload as Omit<Other, "rx" | "ry" | "at">;
@@ -740,19 +770,19 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       mo.dead = Infinity;
       mons.current = mons.current.filter((x) => x.id !== mo.id);
       leaderAt.current[mo.spot] = performance.now() + LEADER_RESPAWN;
-      const r = store.exploreLeaderKill(mo.spot, mo.lvl);
+      const r = store.exploreLeaderKill(mo.spot, mo.lvl, mapId);
       float(mo.x, mo.y - 110, "📦 CAIXA DO LÍDER!", "#f3d98c", true);
       float(mo.x, mo.y - 86, `+${fmt(r.xp)} XP · +${fmt(r.gold)} ouro`, "#a78bfa");
       addFx({ kind: "loot", x: mo.x, y: mo.y, r: 120, color: "#f3d98c", dur: 1400 });
       if (r.up) { float(me.current.x, me.current.y - 130, "SUBIU DE NÍVEL!", "#ffd34d", true); sfx("level"); }
       if (r.mount) { sfx("legend"); toast.success(r.mount.isNew ? `🐎 MONTARIA NOVA: ${r.mount.m.name}!` : `Montaria repetida (${r.mount.m.name}) virou ouro`); }
       sfx("bossDie");
-      toast.success(`Líder de ${EXPLORE_SPOTS[mo.spot].name} derrotado! Ganhou uma Caixa do Líder 📦 (pode vir item ⚖️ negociável)`);
+      toast.success(`Líder de ${XS()[mo.spot].name} derrotado! Ganhou uma Caixa do Líder 📦 (pode vir item ⚖️ negociável)`);
       if (me.current.target === mo.id) me.current.target = null;
       return;
     }
     mo.dead = performance.now() + rnd(1200, 2200);
-    const sp = EXPLORE_SPOTS[mo.spot];
+    const sp = XS()[mo.spot];
     const teamNear = myTeamRef.current ? [...others.current.values()].filter((o) => o.team === myTeamRef.current && dist(o, me.current) < 500).length : 0;
     const r = store.exploreKill(sp, mo.lvl, mo.elite);
     if (teamNear) store.gainXp(Math.round(r.xp * 0.1 * teamNear));
@@ -810,7 +840,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
         const invKey = inv.active ? Math.floor(Date.now() / INV_PERIOD) : -1;
         if (invKey !== lastInv.current) {
           lastInv.current = invKey;
-          if (inv.active) { toast(`⚔️ INVASÃO em ${EXPLORE_SPOTS[inv.spot].name}! XP ×2 e monstros sem parar por 1min30`, { duration: 8000 }); sfx("roar"); }
+          if (inv.active) { toast(`⚔️ INVASÃO em ${XS()[inv.spot].name}! XP ×2 e monstros sem parar por 1min30`, { duration: 8000 }); sfx("roar"); }
         }
         let vx = 0, vy = 0;
         const k = keys.current;
@@ -824,7 +854,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
             const pinned = pinRef.current;
             const n = nearest(m, pinned != null ? 900 : 520, pinned);
             if (n) m.target = n.id;
-            else if (pinned != null && !inCircle(m, EXPLORE_SPOTS[pinned], -40)) { m.tx = EXPLORE_SPOTS[pinned].x; m.ty = EXPLORE_SPOTS[pinned].y; }
+            else if (pinned != null && !inCircle(m, XS()[pinned], -40)) { m.tx = XS()[pinned].x; m.ty = XS()[pinned].y; }
           }
         }
         let tgt: { x: number; y: number } | null = null;
@@ -902,7 +932,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
           if (ai.claw <= 0) {
             ai.claw = 2.4;
             ai.anim = "atk"; ai.animUntil = now + 450;
-            const d = damageMe(base * 0.08 + b.lvl * 40);
+            const d = damageMe((base * 0.08 + b.lvl * 40) * BOSS_POW);
             float(m.x, m.y - 96, `-${fmt(Math.round(d))}`, "#ff4a5a");
             addFx({ kind: "claw", x: m.x, y: m.y - 30, color: "#ff3b3b", dur: 350 });
           }
@@ -939,7 +969,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
           }
           addFx({ kind: t.kind === "line" ? "breath" : "boom", x: t.x, y: t.y, x2: t.x2, y2: t.y2, r: t.r, color: "#ff3b3b", dur: 500 });
           if (hit && !m.dead) {
-            const d = damageMe(stt.hp * t.dmg);
+            const d = damageMe(stt.hp * t.dmg * BOSS_POW);
             float(m.x, m.y - 115, `${t.name} -${fmt(Math.round(d))}`, "#ff2a2a", true);
           }
           sfx(t.kind === "line" ? "roar" : "meteor");
@@ -1007,10 +1037,10 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       }
       if (bossAi.current.animUntil < now) bossAi.current.anim = "idle";
       // líderes dos spots (mini chefes)
-      for (let i = 0; i < EXPLORE_SPOTS.length; i++) {
+      for (let i = 0; i < XS().length; i++) {
         if (now < leaderAt.current[i] || mons.current.some((x) => x.leader && x.spot === i)) continue;
         leaderAt.current[i] = Infinity;
-        const sp = EXPLORE_SPOTS[i];
+        const sp = XS()[i];
         const base = makeMon(900000 + i * 1000 + Math.floor(Math.random() * 999), i, sp, store.s.best);
         const L: Mon = { ...base, x: sp.x, y: sp.y, leader: true, elite: false, hp: base.max * (base.elite ? 4 : 12), max: base.max * (base.elite ? 4 : 12), atk: base.atk * 2.2 };
         mons.current.push(L);
@@ -1019,11 +1049,11 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
       // monstros
       for (const mo of mons.current) {
         if (mo.dead) {
-          if (now >= mo.dead) Object.assign(mo, makeMon(mo.id, mo.spot, EXPLORE_SPOTS[mo.spot], store.s.best));
+          if (now >= mo.dead) Object.assign(mo, makeMon(mo.id, mo.spot, XS()[mo.spot], store.s.best));
           continue;
         }
         if (mo.stun > now) continue;
-        const sp = EXPLORE_SPOTS[mo.spot];
+        const sp = XS()[mo.spot];
         const dme = dist(mo, m);
         if (!m.dead && dme < 210) mo.aggro = true;
         if (m.dead || !inCircle(m, sp, 120)) mo.aggro = false;
@@ -1082,7 +1112,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     if (dist({ x: wx, y: wy }, { x: ALCHEMIST.x, y: ALCHEMIST.y - 40 }) < 45) { setShopTab("alchemy"); setShop(true); return; }
     const ni = nodes.current.findIndex((n) => dist(n, { x: wx, y: wy + 10 }) < 34);
     if (ni >= 0) { startGather(ni); return; }
-    const ai = EXPLORE_SPOTS.findIndex((_, i) => dist(altarPos(i), { x: wx, y: wy + 30 }) < 36);
+    const ai = XS().findIndex((_, i) => dist(altarPos(i), { x: wx, y: wy + 30 }) < 36);
     if (ai >= 0) { useAltar(ai); return; }
     const pl = [...others.current.values()].find((o) => dist({ x: o.rx, y: o.ry - 40 }, { x: wx, y: wy }) < 40);
     if (pl) { setInspect(pl.id); return; }
@@ -1113,7 +1143,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     altarUntil.current[i] = now + 600000;
     addFx({ kind: "buff", x: altarPos(i).x, y: altarPos(i).y, r: 120, color: MATS[k].color, dur: 1200 });
     sfx("buff");
-    toast.success(`Altar de ${EXPLORE_SPOTS[i].name} ativado: +25% XP e ouro aqui por 10 min!`);
+    toast.success(`Altar de ${XS()[i].name} ativado: +25% XP e ouro aqui por 10 min!`);
   };
   const teleport = (x: number, y: number, name: string) => {
     const m = me.current;
@@ -1132,7 +1162,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
   const now = performance.now();
   const e = eff();
   const inArena = inCircle(m, EXPLORE_BOSS_AREA);
-  const curSpot = EXPLORE_SPOTS.find((sp) => inCircle(m, sp));
+  const curSpot = XS().find((sp) => inCircle(m, sp));
   const team = teams.find((t) => t.id === myTeam);
   const teamMembers = members.filter((x) => x.team_id === myTeam);
   const respawnIn = boss && !boss.alive ? Math.max(0, Math.round((new Date(boss.spawn_at).getTime() - Date.now()) / 1000)) : 0;
@@ -1144,15 +1174,15 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
     <div className="xp-wrap">
       <div className="xp-main">
         <div ref={vp} className="xp-vp" onPointerDown={onMapClick}>
-          <div className="xp-world" style={{ width: EXPLORE_W, height: EXPLORE_H, transform: `translate(${-cam.x}px, ${-cam.y}px)` }}>
+          <div className={`xp-world xp-map-${MAP.theme}`} style={{ width: EXPLORE_W, height: EXPLORE_H, transform: `translate(${-cam.x}px, ${-cam.y}px)` }}>
             <ExploreGround />
             <span className="xp-zone-lbl" style={{ left: EXPLORE_CAMP.x, top: EXPLORE_CAMP.y - EXPLORE_CAMP.r + 8 }}>🏕️ Acampamento · zona segura</span>
-            {EXPLORE_SPOTS.map((sp) => (
+            {XS().map((sp) => (
               <span key={sp.id} className="xp-zone-lbl" style={{ left: sp.x, top: sp.y - sp.r + 8 }}>{sp.name} · Nv {Math.max(1, s.best + sp.dl)} · XP ×{sp.xpMul}</span>
             ))}
             <span className="xp-zone-lbl xp-zone-boss" style={{ left: EXPLORE_BOSS_AREA.x, top: EXPLORE_BOSS_AREA.y + EXPLORE_BOSS_AREA.r - 34 }}>☠️ Covil do {BOSS_NAME}</span>
 
-            {(() => { const inv = invasionNow(); if (!inv.active) return null; const sp2 = EXPLORE_SPOTS[inv.spot]; return <div className="xp-inv-ring" style={{ left: sp2.x - sp2.r - 10, top: sp2.y - sp2.r - 10, width: (sp2.r + 10) * 2, height: (sp2.r + 10) * 2 }} />; })()}
+            {(() => { const inv = invasionNow(); if (!inv.active) return null; const sp2 = XS()[inv.spot]; return <div className="xp-inv-ring" style={{ left: sp2.x - sp2.r - 10, top: sp2.y - sp2.r - 10, width: (sp2.r + 10) * 2, height: (sp2.r + 10) * 2 }} />; })()}
             {tele.current.map((t) =>
               t.kind === "circle" ? (
                 <div key={t.id} className="xp-tele" style={{ left: t.x - t.r, top: t.y - t.r, width: t.r * 2, height: t.r * 2, ["--p" as string]: Math.min(1, (now - t.start) / (t.at - t.start)) }} />
@@ -1173,7 +1203,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
                 </span>
               );
             })}
-            {EXPLORE_SPOTS.map((sp, i) => {
+            {XS().map((sp, i) => {
               const p2 = altarPos(i);
               const on = altarUntil.current[i] > now;
               return (
@@ -1196,7 +1226,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
             {boss && (
               <div className={`xp-boss ${boss.alive ? "" : "is-dead"} ${rage ? "is-rage" : ""}`} style={{ left: EXPLORE_BOSS_AREA.x - 120, top: EXPLORE_BOSS_AREA.y - 210 }}>
                 <span className="xp-name xp-name-boss">👑 {BOSS_NAME} · Nv {boss.lvl}{rage ? " · FÚRIA" : ""}</span>
-                <AbyssEmperor state={bossState as "idle"} />
+                <span className={`xp-boss-skin xp-boss-${MAP.theme}`}><AbyssEmperor state={bossState as "idle"} /></span>
               </div>
             )}
 
@@ -1264,12 +1294,14 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
               {boss.alive && <small className="text-[10px] text-white/70">Fuja das áreas vermelhas no chão! · Bônus de equipe: +{tia * 15}% {tia ? `(${tia} aqui)` : "— traga sua equipe"}</small>}
             </div>
           )}
-          {curSpot && !inArena && <div className="xp-where">{curSpot.name} · XP ×{curSpot.xpMul}{altarUntil.current[EXPLORE_SPOTS.indexOf(curSpot)] > now ? " · 🔮 altar +25%" : ""}</div>}
+          {MAP.theme !== "vale" && <div className={`xp-weather xp-weather-${MAP.theme}`} />}
+          <div className="xp-mapname">{MAP.icon} {MAP.name}</div>
+          {curSpot && !inArena && <div className="xp-where">{curSpot.name} · XP ×{curSpot.xpMul}{altarUntil.current[XS().indexOf(curSpot)] > now ? " · 🔮 altar +25%" : ""}</div>}
           {(() => {
             const inv = invasionNow();
             return inv.active ? (
-              <button className="xp-inv" onPointerDown={(ev) => ev.stopPropagation()} onClick={() => goTo(EXPLORE_SPOTS[inv.spot].x, EXPLORE_SPOTS[inv.spot].y)}>
-                ⚔️ INVASÃO em <b>{EXPLORE_SPOTS[inv.spot].name}</b> · XP ×2 · {Math.ceil(inv.left / 1000)}s
+              <button className="xp-inv" onPointerDown={(ev) => ev.stopPropagation()} onClick={() => goTo(XS()[inv.spot].x, XS()[inv.spot].y)}>
+                ⚔️ INVASÃO em <b>{XS()[inv.spot].name}</b> · XP ×2 · {Math.ceil(inv.left / 1000)}s
               </button>
             ) : null;
           })()}
@@ -1277,7 +1309,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
 
           <div className="xp-mini" onPointerDown={(ev) => { ev.stopPropagation(); const r = (ev.currentTarget as HTMLDivElement).getBoundingClientRect(); goTo(((ev.clientX - r.left) / r.width) * EXPLORE_W, ((ev.clientY - r.top) / r.height) * EXPLORE_H); }}>
             <i className="xp-mini-camp" style={{ left: `${(EXPLORE_CAMP.x / EXPLORE_W) * 100}%`, top: `${(EXPLORE_CAMP.y / EXPLORE_H) * 100}%` }} />
-            {EXPLORE_SPOTS.map((sp) => <i key={sp.id} className="xp-mini-spot" style={{ left: `${(sp.x / EXPLORE_W) * 100}%`, top: `${(sp.y / EXPLORE_H) * 100}%`, background: sp.ground }} />)}
+            {XS().map((sp) => <i key={sp.id} className="xp-mini-spot" style={{ left: `${(sp.x / EXPLORE_W) * 100}%`, top: `${(sp.y / EXPLORE_H) * 100}%`, background: sp.ground }} />)}
             <i className="xp-mini-boss" style={{ left: `${(EXPLORE_BOSS_AREA.x / EXPLORE_W) * 100}%`, top: `${(EXPLORE_BOSS_AREA.y / EXPLORE_H) * 100}%` }} />
             {[...others.current.values()].map((o) => <i key={o.id} className={`xp-mini-p ${o.team && o.team === myTeam ? "is-team" : ""}`} style={{ left: `${(o.x / EXPLORE_W) * 100}%`, top: `${(o.y / EXPLORE_H) * 100}%` }} />)}
             <i className="xp-mini-me" style={{ left: `${(m.x / EXPLORE_W) * 100}%`, top: `${(m.y / EXPLORE_H) * 100}%` }} />
@@ -1296,20 +1328,20 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
             <button onClick={() => setMarket({ sellTo: null })} title="Mercado: comprar e vender itens com o pessoal"><ShoppingCart className="h-4 w-4" /><span>Mercado</span></button>
             <button className={pin != null ? "is-on" : ""} onClick={() => {
               if (pin != null) { setPin(null); toast("Herói solto: caça em qualquer lugar"); return; }
-              const i = EXPLORE_SPOTS.findIndex((sp) => inCircle(me.current, sp));
+              const i = XS().findIndex((sp) => inCircle(me.current, sp));
               if (i < 0) return toast.error("Entre num spot de caça para fixar");
-              setPin(i); setAuto(true); toast.success(`Fixado em ${EXPLORE_SPOTS[i].name}: só caça aqui e volta sozinho`);
+              setPin(i); setAuto(true); toast.success(`Fixado em ${XS()[i].name}: só caça aqui e volta sozinho`);
             }} title="Fixar o herói neste spot"><Anchor className="h-4 w-4" /><span>{pin != null ? "Fixo" : "Fixar"}</span></button>
             <button onClick={() => {
-              const i = pin ?? EXPLORE_SPOTS.findIndex((sp) => inCircle(me.current, sp));
+              const i = pin ?? XS().findIndex((sp) => inCircle(me.current, sp));
               if (i < 0) return toast.error("Vá até um spot de caça primeiro");
-              store.startAfk(i, hero);
-              toast.success(`${HEROES[hero].name} vai ficar caçando em ${EXPLORE_SPOTS[i].name}, mesmo com você fora (até 8h). Volte para recolher!`);
+              store.startAfk(i, hero, mapId);
+              toast.success(`${HEROES[hero].name} vai ficar caçando em ${XS()[i].name}, mesmo com você fora (até 8h). Volte para recolher!`);
               onExit();
             }} title="Deixar caçando com o jogo fechado"><Moon className="h-4 w-4 text-[#a78bfa]" /><span>Offline</span></button>
             <button onClick={() => goTo(EXPLORE_CAMP.x, EXPLORE_CAMP.y)} title="Voltar ao acampamento"><Home className="h-4 w-4" /><span>Base</span></button>
             <button onClick={() => goTo(EXPLORE_BOSS_AREA.x - 170, EXPLORE_BOSS_AREA.y + 130)} title="Ir até o chefe mundial"><Skull className="h-4 w-4 text-[#ff6b6b]" /><span>Chefe</span></button>
-            <button onClick={onExit} title="Trocar herói"><LogOut className="h-4 w-4" /><span>Sair</span></button>
+            <button onClick={onExit} title="Trocar de mapa ou de herói"><MapIcon className="h-4 w-4" /><span>Mapas</span></button>
           </div>
 
           {/* status + buffs */}
@@ -1369,7 +1401,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
         <div className="xp-panel p-3">
           <p className="xp-eyebrow">Spots de caça</p>
           <div className="mt-2 space-y-1">
-            {EXPLORE_SPOTS.map((sp) => (
+            {XS().map((sp) => (
               <button key={sp.id} className={`xp-spotrow ${curSpot?.id === sp.id ? "is-on" : ""}`} onClick={() => goTo(sp.x, sp.y)} style={{ ["--g" as string]: sp.ground }}>
                 <i />
                 <span className="min-w-0 flex-1 truncate text-left">{sp.name}</span>
@@ -1377,7 +1409,7 @@ function World({ uid, myName, hero, store, onExit }: { uid: string; myName: stri
                 <small className="text-[#a78bfa]">XP ×{sp.xpMul}</small>
                 <span className="xp-tp" role="button" title={`Teleportar (${fmt(unit(s.best) * 3)} ouro)`} onClick={(ev) => { ev.stopPropagation(); teleport(sp.x, sp.y + 40, sp.name); }}>⚡</span>
                 <small className="xp-leader-st" title="Líder do spot (mini chefe)">{(() => {
-                  const i = EXPLORE_SPOTS.indexOf(sp);
+                  const i = XS().indexOf(sp);
                   if (mons.current.some((x) => x.leader && x.spot === i)) return "👑 vivo";
                   const t = Math.max(0, Math.round((leaderAt.current[i] - now) / 1000));
                   return isFinite(t) ? `👑 ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}` : "👑";
@@ -1700,14 +1732,14 @@ function BoxModal({ store, onClose }: { store: ReturnType<typeof useAdvStore>; o
           <button className="xp-link" onClick={onClose}>Fechar</button>
         </div>
         <div className="mt-4 space-y-2">
-          {EXPLORE_SPOTS.map((sp, i) => (
-            <div key={sp.id} className="xp-shop-row" style={{ ["--g" as string]: sp.ground }}>
+          {EXPLORE_MAPS.flatMap((M) => spotsFor(M.id).map((sp, i) => ({ M, sp, idx: (M.id - 1) * 6 + i }))).filter((x) => x.M.id === 1 || (s.explore.boxes[x.idx] ?? 0) > 0).map(({ M, sp, idx }) => (
+            <div key={idx} className="xp-shop-row" style={{ ["--g" as string]: sp.ground }}>
               <span className="xp-box-ic" style={{ background: sp.ground }}>📦</span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold">Caixa do Líder · {sp.name}</p>
-                <p className="text-[11.5px] text-muted-foreground">Você tem {s.explore.boxes[i] ?? 0} · spots mais difíceis dão itens melhores</p>
+                <p className="text-sm font-bold">Caixa do Líder · {sp.name} <small className="text-muted-foreground">({M.icon} {M.name})</small></p>
+                <p className="text-[11.5px] text-muted-foreground">Você tem {s.explore.boxes[idx] ?? 0} · mapas e spots mais difíceis dão itens melhores</p>
               </div>
-              <button className="xp-btn xp-btn-gold" disabled={!s.explore.boxes[i]} onClick={() => open(i)}>Abrir</button>
+              <button className="xp-btn xp-btn-gold" disabled={!s.explore.boxes[idx]} onClick={() => open(idx)}>Abrir</button>
             </div>
           ))}
         </div>
