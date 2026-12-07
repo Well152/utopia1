@@ -101,7 +101,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
   const openChestHere = useCallback(
     (k: ChestKind) => {
       unlockAudio();
-      if (store.s.inv.length >= BAG_SIZE) {
+      if (store.s.inv.length >= store.bagMax) {
         toast.error("Mochila cheia! Venda alguns itens antes de abrir baús.");
         return false;
       }
@@ -347,7 +347,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
                 if (d.kind === "gold") continue;
                 else {
                   if (d.kind === "chest") effect("chestopen", g.front + 8, 40, 700);
-                  const full = d.kind === "item" && store.s.inv.length >= BAG_SIZE;
+                  const full = d.kind === "item" && store.s.inv.length >= store.bagMax;
                   setPickups((p) => [...p.slice(-2), { id: pid, it: d.it, chest: d.chest, full }]);
                   setTimeout(() => setPickups((p) => p.filter((x) => x.id !== pid)), 3200);
                 }
@@ -817,7 +817,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
             <Users className="h-3.5 w-3.5" />
             {HERO_IDS.some((h) => store.canRecruit(h)) ? <span className="adv-dot">!</span> : pointsLeft(s) > 0 && <span className="adv-dot adv-dot-sp">{pointsLeft(s)}</span>}
           </button>
-          <button className={`adv-btn ${s.inv.length >= BAG_SIZE - 5 ? "adv-bagfull" : ""}`} onClick={() => setPanel("bag")} title={s.inv.length >= BAG_SIZE - 5 ? "Mochila quase cheia! Venda ou equipe itens" : "Mochila"}>
+          <button className={`adv-btn ${s.inv.length >= store.bagMax - 5 ? "adv-bagfull" : ""}`} onClick={() => setPanel("bag")} title={s.inv.length >= store.bagMax - 5 ? "Mochila quase cheia! Venda ou equipe itens" : "Mochila"}>
             <Backpack className="h-3.5 w-3.5" />
             {chests > 0 && <span className="adv-dot">{chests}</span>}
           </button>
@@ -1012,7 +1012,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
   const recBoss = recPower(Math.ceil(s.stage / 5) * 5);
   const bigMenu: { t: AdvTab; label: string; icon: typeof Users; dot?: number | string; warn?: boolean }[] = [
     { t: "gear", label: "Heróis", icon: Users, dot: HERO_IDS.some((h) => store.canRecruit(h)) ? "!" : pointsLeft(s) || undefined },
-    { t: "bag", label: "Mochila", icon: Backpack, dot: chests || undefined, warn: s.inv.length >= BAG_SIZE - 5 },
+    { t: "bag", label: "Mochila", icon: Backpack, dot: chests || undefined, warn: s.inv.length >= store.bagMax - 5 },
     { t: "pets", label: "Pets", icon: PawPrint },
     { t: "summon", label: "Invocar", icon: Sparkles },
     { t: "daily", label: "Missões", icon: ScrollText, dot: store.dailyReady + store.achReady || undefined },

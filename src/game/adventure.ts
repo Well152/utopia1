@@ -574,6 +574,7 @@ export type Save = {
   party: HeroId[];
   tree: Record<HeroId, Record<string, number>>;
   cos: { owned: string[]; eq: Record<HeroId, Partial<Record<CosKind, string>>> };
+  bagExtra: number;
   rec: { dmg: Record<HeroId, number>; best: Record<HeroId, number>; wipes: number; mapBosses: number; time: number; elites: number };
   inv: Item[];
   potions: number;
@@ -615,6 +616,7 @@ function fresh(): Save {
     party: ["liss"],
     tree: { liss: {}, kael: {}, nyra: {}, tora: {}, sweet: {}, tome: {}, grigri: {} },
     cos: { owned: [], eq: { liss: {}, kael: {}, nyra: {}, tora: {}, sweet: {}, tome: {}, grigri: {} } },
+    bagExtra: 0,
     rec: {
       dmg: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0 },
       best: { liss: 0, kael: 0, nyra: 0, tora: 0, sweet: 0, tome: 0, grigri: 0 },
@@ -663,6 +665,7 @@ function migrate(raw: Record<string, unknown>): Save {
     s.mounts = { owned: [...(s.mounts?.owned ?? [])], active: s.mounts?.active ?? null };
     s.explore.mats = { herb: 0, ore: 0, crystal: 0, ember: 0, ...(s.explore.mats ?? {}) };
     s.explore.loot = [...(s.explore.loot ?? [])].slice(0, 40);
+    if (typeof s.bagExtra !== "number") s.bagExtra = 0;
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
     s.chests = { ...f.chests, ...(s.chests ?? {}) };
     s.tree = { ...f.tree, ...(s.tree ?? {}) };
@@ -976,7 +979,7 @@ export const pointsLeft = (s: Save) => pointsTotal(s) - HERO_IDS.reduce((a, h) =
 /* ------------------------------------------------------------------ */
 /* Visual: roupas e acessórios                                         */
 /* ------------------------------------------------------------------ */
-export type CosKind = "outfit" | "head" | "back";
+export type CosKind = "outfit" | "head" | "back" | "skin";
 export type Cosmetic = { id: string; kind: CosKind; name: string; price: number; r: number; c1: string; c2: string };
 export const COSMETICS: Cosmetic[] = [
   { id: "o-noite", kind: "outfit", name: "Traje Noturno", price: 20, r: 1, c1: "#2a2f4a", c2: "#121528" },
@@ -999,6 +1002,40 @@ export const COSMETICS: Cosmetic[] = [
   { id: "b-anjo", kind: "back", name: "Asas de Anjo", price: 350, r: 5, c1: "#ffffff", c2: "#ffe27a" },
 ];
 export const cosById = (id?: string) => COSMETICS.find((c) => c.id === id);
+
+/* ---------- skins exclusivas de cada herói (visual completo) ---------- */
+export type HeroSkin = { id: string; hero: HeroId; name: string; r: number; price: number; o1: string; o2: string; head?: string; hc1?: string; hc2?: string; back?: string; bc1?: string; bc2?: string; aura?: string };
+const SK = (hero: HeroId, id: string, name: string, r: number, price: number, o1: string, o2: string, head?: string, hc: [string, string] = ["#ffcf3d", "#ffffff"], back?: string, bc: [string, string] = ["#c4302a", "#7a1a10"], aura?: string): HeroSkin =>
+  ({ id: `sk-${hero}-${id}`, hero, name, r, price, o1, o2, head, hc1: hc[0], hc2: hc[1], back, bc1: bc[0], bc2: bc[1], aura });
+export const HERO_SKINS: HeroSkin[] = [
+  SK("liss", "sakura", "Sakura Imperial", 4, 300, "#fff0f6", "#ff5fae", "h-coroa", ["#ffcf3d", "#ff5fae"], "b-fada", ["#ffd1e8", "#ff8fc4"], "#ff8fc4"),
+  SK("liss", "lua", "Lâmina Lunar", 3, 180, "#1e1b4b", "#a5b4fc", "h-faixa", ["#c7d2fe", "#6366f1"], "b-capa", ["#312e81", "#1e1b4b"]),
+  SK("liss", "sol", "Deusa Solar", 6, 900, "#fde68a", "#f59e0b", "h-aureola", ["#fff3a0", "#ffffff"], "b-anjo", ["#ffffff", "#ffe27a"], "#fde047"),
+  SK("kael", "sombra", "Caçador das Sombras", 4, 300, "#111827", "#4ade80", "h-faixa", ["#16a34a", "#052e16"], "b-capa", ["#111827", "#052e16"], "#22c55e"),
+  SK("kael", "real", "Arqueiro Real", 3, 180, "#1e3a8a", "#fbbf24", "h-coroa", ["#fbbf24", "#60a5fa"], "b-capa", ["#1e40af", "#172554"]),
+  SK("kael", "floresta", "Guardião da Floresta", 5, 500, "#14532d", "#bef264", "h-flor", ["#bef264", "#f0abfc"], "b-fada", ["#bef264", "#4ade80"], "#a3e635"),
+  SK("nyra", "fogo", "Arquimaga do Fogo", 4, 300, "#7f1d1d", "#fb923c", "h-chifre", ["#fde68a", "#ef4444"], "b-morcego", ["#7f1d1d", "#fb923c"], "#f97316"),
+  SK("nyra", "gelo", "Feiticeira Glacial", 3, 180, "#e0f2fe", "#38bdf8", "h-aureola", ["#e0f2fe", "#ffffff"], "b-fada", ["#bae6fd", "#7dd3fc"]),
+  SK("nyra", "cosmo", "Estrela Cósmica", 6, 900, "#1e1b4b", "#22d3ee", "h-coroa", ["#22d3ee", "#c084fc"], "b-anjo", ["#a5f3fc", "#c084fc"], "#22d3ee"),
+  SK("tora", "ouro", "Muralha de Ouro", 4, 300, "#fbbf24", "#78350f", "h-coroa", ["#fde047", "#ef4444"], "b-capa", ["#dc2626", "#7f1d1d"], "#fde047"),
+  SK("tora", "ferro", "Titã de Ferro", 3, 180, "#475569", "#0f172a", "h-chifre", ["#e2e8f0", "#475569"], "b-capa", ["#334155", "#0f172a"]),
+  SK("tora", "paladino", "Paladino Sagrado", 6, 900, "#f8fafc", "#eab308", "h-aureola", ["#fff3a0", "#ffffff"], "b-anjo", ["#ffffff", "#fde68a"], "#fef08a"),
+  SK("sweet", "real", "Gatinha Real", 4, 300, "#fdf2f8", "#f472b6", "h-coroa", ["#fbbf24", "#f472b6"], "b-fada", ["#fbcfe8", "#f9a8d4"], "#f9a8d4"),
+  SK("sweet", "ninja", "Gata Ninja", 3, 180, "#111827", "#ef4444", "h-faixa", ["#ef4444", "#111827"], "b-capa", ["#111827", "#450a0a"]),
+  SK("sweet", "estrela", "Gata Estelar", 6, 900, "#312e81", "#c4b5fd", "h-gato", ["#312e81", "#c4b5fd"], "b-anjo", ["#e0e7ff", "#c4b5fd"], "#c4b5fd"),
+  SK("tome", "guerra", "Senhor da Guerra", 4, 300, "#7f1d1d", "#111827", "h-chifre", ["#e8e0d0", "#7f1d1d"], "b-capa", ["#991b1b", "#450a0a"], "#ef4444"),
+  SK("tome", "dourado", "Cavaleiro Dourado", 3, 180, "#fbbf24", "#1f2937", "h-coroa", ["#fbbf24", "#1f2937"], "b-capa", ["#fbbf24", "#92400e"]),
+  SK("tome", "demonio", "Demônio Roxo", 6, 900, "#3b0764", "#a855f7", "h-chifre", ["#e9d5ff", "#7e22ce"], "b-morcego", ["#3b0764", "#a855f7"], "#a855f7"),
+  SK("grigri", "vazio", "Rainha do Vazio", 5, 500, "#1a0a2a", "#b04aff", "h-coroa", ["#c084fc", "#1a0a2a"], "b-morcego", ["#1a0a2a", "#b04aff"], "#a855f7"),
+  SK("grigri", "escarlate", "Bruxa Escarlate", 3, 180, "#450a0a", "#f43f5e", "h-chifre", ["#fecdd3", "#9f1239"], "b-capa", ["#9f1239", "#450a0a"]),
+  SK("grigri", "oraculo", "Oráculo Celestial", 6, 900, "#f0f9ff", "#38bdf8", "h-aureola", ["#e0f2fe", "#ffffff"], "b-anjo", ["#ffffff", "#7dd3fc"], "#7dd3fc"),
+];
+export const skinById = (id?: string) => HERO_SKINS.find((k) => k.id === id);
+export const skinPrice = (k: HeroSkin) => k.price * 60;
+/** loja: mochila maior */
+export const BAG_STEP = 25;
+export const BAG_MAX_EXTRA = 10;
+export const bagCost = (extra: number, best: number) => Math.round(unit(best) * 120 * Math.pow(1.6, extra));
 export const cosPrice = (c: Cosmetic) => c.price * 50;
 export type Stats = ReturnType<typeof heroStats>;
 
@@ -1151,6 +1188,67 @@ export class AdvStore {
   stats(h: HeroId) {
     return heroStats(this.s, h);
   }
+  /** espaço da mochila (compra +25 na Loja) */
+  get bagMax() {
+    return BAG_SIZE + (this.s.bagExtra ?? 0) * BAG_STEP;
+  }
+  buyBag() {
+    const s = this.s;
+    if ((s.bagExtra ?? 0) >= BAG_MAX_EXTRA) return "max" as const;
+    const c = bagCost(s.bagExtra ?? 0, s.best);
+    if (s.gold < c) return "gold" as const;
+    s.gold -= c;
+    s.bagExtra = (s.bagExtra ?? 0) + 1;
+    this.emit();
+    return "ok" as const;
+  }
+  buySkin(id: string) {
+    const k = skinById(id);
+    const s = this.s;
+    if (!k || s.cos.owned.includes(id)) return false;
+    const p = skinPrice(k);
+    if (s.gold < p) return false;
+    s.gold -= p;
+    s.cos.owned.push(id);
+    s.cos.eq[k.hero] = { ...s.cos.eq[k.hero], skin: id };
+    this.emit();
+    return true;
+  }
+  /** itens especiais da loja */
+  specialPrice(k: "tickets" | "xp" | "mats") {
+    const u = unit(this.s.best);
+    return k === "tickets" ? u * 150 : k === "xp" ? u * 80 : u * 60;
+  }
+  buySpecial(k: "tickets" | "xp" | "mats") {
+    const s = this.s;
+    const c = this.specialPrice(k);
+    if (s.gold < c) return false;
+    s.gold -= c;
+    if (k === "tickets") s.pets.tickets += 10;
+    else if (k === "xp") this.gainXp(Math.round(xpReq(s.lvl) * 0.5));
+    else for (const m of ["herb", "ore", "crystal", "ember"] as MatKind[]) s.explore.mats[m] = (s.explore.mats[m] ?? 0) + 5;
+    this.emit();
+    return true;
+  }
+  /** tenta aprimorar uma vez cada peça equipada */
+  enhanceAll(h: HeroId) {
+    let ok = 0, fail = 0, spent = 0;
+    for (const { id } of SLOTS) {
+      const it = this.s.heroes[h].eq[id];
+      if (!it || it.plus >= MAX_PLUS) continue;
+      const c = enhanceCost(it);
+      if (this.s.gold < c) break;
+      spent += c;
+      const r = this.enhance(h, id);
+      if (r === "ok") ok++; else if (r === "fail") fail++;
+    }
+    return { ok, fail, spent };
+  }
+  unequipAll(h: HeroId) {
+    let n = 0;
+    for (const { id } of SLOTS) if (this.s.heroes[h].eq[id] && this.unequip(h, id)) n++;
+    return n;
+  }
   get owned() {
     return HERO_IDS.filter((h) => this.s.heroes[h].owned);
   }
@@ -1210,7 +1308,7 @@ export class AdvStore {
     if (source) this.announce("item", it.r, it.name, source, it.slot);
     this.tickDaily({ items: 1 });
     const auto = this.s.autoSell >= 0 && it.r <= this.s.autoSell && it.plus === 0 && itemScore(it) <= this.worstEquippedPublic(it);
-    if (auto || this.s.inv.length >= BAG_SIZE) {
+    if (auto || this.s.inv.length >= this.bagMax) {
       this.s.gold += sellPrice(it);
       return false;
     }
@@ -1478,7 +1576,7 @@ export class AdvStore {
     const s = this.s;
     const hero = s.heroes[h];
     const cur = hero.eq[slot];
-    if (!cur || s.inv.length >= BAG_SIZE) return false;
+    if (!cur || s.inv.length >= this.bagMax) return false;
     delete hero.eq[slot];
     s.inv.unshift(cur);
     hero.hp = Math.min(hero.hp, this.stats(h).hp);
@@ -1713,7 +1811,7 @@ export class AdvStore {
     const s = this.s;
     const c = s.explore.loot.find((x) => x.id === id);
     if (!c) return null;
-    if (s.inv.length >= BAG_SIZE) return "full" as const;
+    if (s.inv.length >= this.bagMax) return "full" as const;
     s.explore.loot = s.explore.loot.filter((x) => x.id !== id);
     const T = LOOT_TIERS[c.tier];
     const M = mapById(c.map);
@@ -1804,7 +1902,7 @@ export class AdvStore {
     return it;
   }
   receiveItem(it: Item) {
-    if (this.s.inv.length >= BAG_SIZE) return false;
+    if (this.s.inv.length >= this.bagMax) return false;
     it.id = uid();
     it.lock = false;
     this.s.inv.unshift(it);
@@ -1843,7 +1941,7 @@ export class AdvStore {
   openLeaderBox(boxIdx: number) {
     const s = this.s;
     if ((s.explore.boxes[boxIdx] ?? 0) <= 0) return null;
-    if (s.inv.length >= BAG_SIZE - 1) return "full" as const;
+    if (s.inv.length >= this.bagMax - 1) return "full" as const;
     s.explore.boxes[boxIdx]--;
     const sp = spotsFor(Math.floor(boxIdx / 6) + 1)[boxIdx % 6];
     const lvl = Math.max(1, s.best + sp.dl);
@@ -1890,7 +1988,7 @@ export class AdvStore {
     return it;
   }
   gmAdd(it: Item) {
-    if (this.s.inv.length >= BAG_SIZE) return false;
+    if (this.s.inv.length >= this.bagMax) return false;
     this.s.inv.unshift(it);
     this.emit();
     return true;
@@ -1900,7 +1998,7 @@ export class AdvStore {
     if (!hero?.owned) return false;
     if (it.slot === "weapon") it.cls = h;
     const cur = hero.eq[it.slot];
-    if (cur && this.s.inv.length < BAG_SIZE) this.s.inv.unshift(cur);
+    if (cur && this.s.inv.length < this.bagMax) this.s.inv.unshift(cur);
     hero.eq[it.slot] = it;
     this.emit();
     return true;
@@ -1964,7 +2062,7 @@ export class AdvStore {
     const it = s.shop.items.find((x) => x.id === id);
     if (!it) return false;
     const p = this.offerPrice(it);
-    if (s.gold < p || s.inv.length >= BAG_SIZE) return false;
+    if (s.gold < p || s.inv.length >= this.bagMax) return false;
     s.gold -= p;
     s.shop.items = s.shop.items.filter((x) => x.id !== id);
     s.inv.unshift(it);
@@ -2015,7 +2113,7 @@ export class AdvStore {
   }
   openChest(k: ChestKind) {
     const s = this.s;
-    if (s.chests[k] <= 0 || s.inv.length >= BAG_SIZE) return null;
+    if (s.chests[k] <= 0 || s.inv.length >= this.bagMax) return null;
     s.chests[k]--;
     this.tickDaily({ chests: 1 });
     const c = CHESTS[k];

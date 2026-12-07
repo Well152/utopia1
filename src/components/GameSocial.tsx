@@ -202,7 +202,7 @@ export function MarketModal({ store, me, onClose, sellTo }: { store: Store; me: 
   const mine = rows.filter((r) => r.seller === me);
 
   const buy = async (l: Listing) => {
-    if (s.inv.length >= 150) return toast.error("Mochila cheia");
+    if (s.inv.length >= store.bagMax) return toast.error("Mochila cheia");
     if (!store.spendGold(l.price)) return toast.error("Ouro insuficiente");
     const { data } = await supabase.rpc("market_buy" as never, { p_id: l.id } as never);
     const res = data as unknown as { item: Item; price: number } | null;

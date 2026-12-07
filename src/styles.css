@@ -2348,3 +2348,40 @@ button.mhud-cur:active { transform: scale(.95); }
 .adv-feed-small .mfeed { top: 0; left: 50%; width: 100%; height: 22px; }
 .adv-feed-small .mfeed-text { font-size: 10.5px; }
 .adv-feed-small .mfeed-tag { width: 1.1rem; height: 1.1rem; font-size: .65rem; }
+
+/* ===================== Skins por herói, loja e ficha mais caprichada ===================== */
+.hero-aura { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 6px var(--aura)) drop-shadow(0 0 14px color-mix(in oklab, var(--aura) 60%, transparent)); animation: hero-aura 2.4s ease-in-out infinite; }
+.hero-aura > svg { width: 100%; height: 100%; overflow: visible; }
+@keyframes hero-aura { 50% { filter: drop-shadow(0 0 9px var(--aura)) drop-shadow(0 0 22px color-mix(in oklab, var(--aura) 70%, transparent)); } }
+.shop-skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6rem; }
+.shop-skin { position: relative; display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .8rem .6rem .7rem; border-radius: 1rem; text-align: center; font-size: 12px;
+  background: radial-gradient(circle at 50% 30%, color-mix(in oklab, var(--rc) 22%, transparent), transparent 70%), linear-gradient(180deg, #17151f, #0d0d13);
+  border: 1px solid color-mix(in oklab, var(--rc) 45%, transparent); transition: transform .15s, box-shadow .2s; }
+.shop-skin:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -18px var(--rc); }
+.shop-skin.is-on { box-shadow: 0 0 0 2px var(--rc), 0 14px 30px -16px var(--rc); }
+.shop-skin-r { position: absolute; top: 8px; left: 8px; padding: .05rem .45rem; border-radius: 999px; font-size: 9.5px; font-weight: 800; color: #0c0d13; background: var(--rc); }
+.shop-skin-fig { width: 92px; height: 132px; }
+.shop-skin-fig > * { width: 100%; height: 100%; }
+.mir-skins { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; justify-content: center; }
+.mir-skins-lbl { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: rgb(243 217 140 / .75); margin-right: .2rem; }
+.mir-skin { display: inline-flex; align-items: center; gap: .2rem; height: 26px; padding: 0 .45rem; border-radius: .5rem; font-size: 10.5px; font-weight: 700; color: rgb(255 255 255 / .75);
+  background: rgb(255 255 255 / .04); border: 1px solid color-mix(in oklab, var(--rc, #888) 45%, transparent); transition: transform .12s; }
+.mir-skin i { display: block; width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .3); }
+.mir-skin:hover { transform: translateY(-1px); }
+.mir-skin.is-on { color: #0c0d13; background: var(--rc, #f3d98c); border-color: var(--rc, #f3d98c); }
+.mir-skin.is-locked { opacity: .5; }
+/* ficha: mais acabamento */
+.mir-char { background:
+    radial-gradient(120% 70% at 50% 38%, color-mix(in oklab, var(--hc) 22%, transparent), transparent 62%),
+    repeating-linear-gradient(135deg, rgb(255 255 255 / .015) 0 10px, transparent 10px 20px),
+    linear-gradient(180deg, #17151f, #0b0c12); }
+.mir-fig::after { content: ""; position: absolute; left: 50%; bottom: 14px; width: 150px; height: 34px; transform: translateX(-50%); border-radius: 50%; z-index: -1;
+  background: radial-gradient(closest-side, rgb(243 217 140 / .25), transparent); box-shadow: 0 0 0 2px rgb(243 217 140 / .18); }
+.mir-fig { isolation: isolate; }
+.mir-slot .adv-tile { transition: transform .15s, box-shadow .2s; }
+.mir-slot .adv-tile:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 8px 18px -8px var(--rc, #f3d98c); }
+.mir-slot-lbl { padding: 0 .35rem; border-radius: 999px; background: rgb(0 0 0 / .35); }
+.mir-stats > span svg { color: #f3d98c; }
+.mir-stats > span:nth-child(1) svg { color: #fb7185; } .mir-stats > span:nth-child(2) svg { color: #4ade80; } .mir-stats > span:nth-child(3) svg { color: #60a5fa; }
+.mir-stats > span:nth-child(4) svg { color: #fbbf24; } .mir-stats > span:nth-child(5) svg { color: #22d3ee; }
+.adv-seg button { transition: background .15s, color .15s; }

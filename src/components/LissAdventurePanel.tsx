@@ -8,7 +8,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   BAG_SIZE, CHESTS, COSMETICS, DAILY, ACHIEVEMENTS, PETS, PET_RARITIES, PET_MAX_STARS, PITY_LEGEND, petById, petPower, summonCost, type PetDef, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, cubeCost, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
-  chestOdds, chestPrice, setInfo, NORMAL_MAX_R, RARITY_SET, PLUS_SET, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
+  chestOdds, chestPrice, setInfo, NORMAL_MAX_R, HERO_SKINS, skinPrice, bagCost, BAG_STEP, BAG_MAX_EXTRA, RARITY_SET, PLUS_SET, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
 import { SLOT_ICON } from "@/game/sprites";
@@ -506,6 +506,22 @@ function CharSheet({ store, hero, sel, onSel }: { store: AdvStore; hero: HeroId;
         <div className="mir-col">{right.map(slot)}</div>
       </div>
 
+      {owned && (
+        <div className="mir-skins">
+          <span className="mir-skins-lbl">Skin</span>
+          <button className={`mir-skin ${!s.cos.eq[hero]?.skin ? "is-on" : ""}`} onClick={() => store.wearCos(hero, null, "skin")} title="Visual padrão">Padrão</button>
+          {HERO_SKINS.filter((k) => k.hero === hero).map((k) => {
+            const have = s.cos.owned.includes(k.id);
+            return (
+              <button key={k.id} className={`mir-skin ${s.cos.eq[hero]?.skin === k.id ? "is-on" : ""} ${have ? "" : "is-locked"}`} style={{ ["--rc" as string]: RARITIES[k.r].color }}
+                onClick={() => (have ? store.wearCos(hero, k.id, "skin") : toast(`${k.name}: compre na Loja → Skins`))} title={have ? k.name : `${k.name} (Loja → Skins)`}>
+                <i style={{ background: `linear-gradient(135deg, ${k.o1}, ${k.o2})` }} />{have ? "" : "🔒"}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {owned ? (
         <>
           <div className="mir-stats">
@@ -517,6 +533,15 @@ function CharSheet({ store, hero, sel, onSel }: { store: AdvStore; hero: HeroId;
             <span className="text-[#ff8a3d]"><Flame className="h-3 w-3" /> DPS <b>{fmt(st.dps)}</b></span>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
+            <button className={`${btnS} justify-center`} onClick={() => {
+              const r = store.enhanceAll(hero);
+              if (!r.ok && !r.fail) return toast.error("Sem ouro ou tudo no máximo");
+              sfx(r.ok ? "level" : "click");
+              toast(`Aprimorar tudo: ${r.ok} subiram, ${r.fail} falharam (gastou ${fmt(r.spent)})`);
+            }} title="Tenta aprimorar uma vez cada peça equipada"><Hammer className="h-3.5 w-3.5" /> Aprimorar tudo</button>
+            <button className={`${btnS} justify-center`} onClick={() => { const n = store.unequipAll(hero); toast(n ? `${n} peças voltaram para a mochila` : "Nada para tirar (ou mochila cheia)"); }} title="Tira todos os equipamentos deste herói">
+              <X className="h-3.5 w-3.5" /> Tirar tudo
+            </button>
             <button
               className={`${btnP} justify-center`}
               disabled={!upgradable}
@@ -1117,7 +1142,14 @@ function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =>
       <div className="grid gap-4 md:grid-cols-[1fr_270px]">
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>{s.inv.length}/{BAG_SIZE} itens</span>
+            <span className="flex items-center gap-2">
+              <span className={s.inv.length >= store.bagMax - 5 ? "font-bold text-rose-400" : ""}>{s.inv.length}/{store.bagMax} itens</span>
+              {(s.bagExtra ?? 0) < BAG_MAX_EXTRA && (
+                <button className={btnS} disabled={s.gold < bagCost(s.bagExtra ?? 0, s.best)} onClick={() => { const r = store.buyBag(); if (r === "ok") { sfx("coin"); toast.success(`Mochila maior: agora cabem ${store.bagMax} itens`); } else toast.error("Ouro insuficiente"); }} title="Comprar mais espaço na mochila">
+                  <Backpack className="h-3.5 w-3.5" /> +{BAG_STEP} espaços · {fmt(bagCost(s.bagExtra ?? 0, s.best))}
+                </button>
+              )}
+            </span>
             <span className="flex gap-1.5">
               <button className={btnS} onClick={() => { const n = store.autoEquip(); toast.success(n ? `${n} item(ns) melhores equipados` : "Todos já estão com o melhor"); }}>
                 <Wand2 className="h-3.5 w-3.5" /> Equipar melhores
@@ -1217,7 +1249,8 @@ function Odds({ k }: { k: ChestKind }) {
 function ShopTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) => void }) {
   const s = store.s;
   const [sel, setSel] = useState<string | null>(null);
-  const [part, setPart] = useState<"items" | "boxes" | "look">("boxes");
+  const [part, setPart] = useState<"items" | "boxes" | "look" | "skins" | "special">("boxes");
+  const [skinHero, setSkinHero] = useState<HeroId>(store.lineup[0] ?? "liss");
   const it = s.shop.items.find((x) => x.id === sel) ?? null;
   const pp = potionPrice(s.best);
   const left = Math.max(0, 10 * 60 * 1000 - (Date.now() - s.shop.at));
@@ -1236,8 +1269,72 @@ function ShopTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =
       <div className="adv-seg">
         <button className={part === "boxes" ? "on" : ""} onClick={() => setPart("boxes")}>Caixas</button>
         <button className={part === "items" ? "on" : ""} onClick={() => setPart("items")}>Ferreiro</button>
-        <button className={part === "look" ? "on" : ""} onClick={() => setPart("look")}>Visual</button>
+        <button className={part === "skins" ? "on" : ""} onClick={() => setPart("skins")}>✨ Skins</button>
+        <button className={part === "look" ? "on" : ""} onClick={() => setPart("look")}>Acessórios</button>
+        <button className={part === "special" ? "on" : ""} onClick={() => setPart("special")}>Especiais</button>
       </div>
+
+      {part === "skins" && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            {HERO_IDS.map((h) => (
+              <button key={h} className={`xi-hero ${skinHero === h ? "is-on" : ""}`} style={{ ["--hc" as string]: HEROES[h].color }} onClick={() => setSkinHero(h)}>
+                {HEROES[h].name}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11.5px] text-muted-foreground">Cada herói tem skins próprias: muda a roupa, o acessório da cabeça, as costas e algumas têm aura brilhante. Ao comprar, já veste.</p>
+          <div className="shop-skins">
+            {HERO_SKINS.filter((k) => k.hero === skinHero).map((k) => {
+              const have = s.cos.owned.includes(k.id);
+              const on = s.cos.eq[k.hero]?.skin === k.id;
+              const price = skinPrice(k);
+              return (
+                <div key={k.id} className={`shop-skin ${on ? "is-on" : ""}`} style={{ ["--rc" as string]: RARITIES[k.r].color }}>
+                  <span className="shop-skin-r">{RARITIES[k.r].name}</span>
+                  <span className="shop-skin-fig">
+                    <HeroSprite id={k.hero} pose="idle" look={{ o1: k.o1, o2: k.o2, head: k.head, hc1: k.hc1, hc2: k.hc2, back: k.back, bc1: k.bc1, bc2: k.bc2, aura: k.aura }} weapon={RARITIES[k.r].color} wr={k.r} />
+                  </span>
+                  <b style={{ color: RARITIES[k.r].color }}>{k.name}</b>
+                  <small className="text-muted-foreground">{HEROES[k.hero].name}{k.aura ? " · com aura" : ""}</small>
+                  {have ? (
+                    <button className={on ? btnS : btnP} onClick={() => { store.wearCos(k.hero, on ? null : k.id, "skin"); sfx("item"); }}>
+                      {on ? "Tirar skin" : "Vestir"}
+                    </button>
+                  ) : (
+                    <button className={btnP} disabled={s.gold < price || !s.heroes[k.hero].owned} onClick={() => { if (store.buySkin(k.id)) { sfx("legend"); toast.success(`${k.name} comprada e vestida!`); } else toast.error("Ouro insuficiente"); }}>
+                      <Coins className="h-3 w-3" /> {fmt(price)}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {part === "special" && (
+        <section className="space-y-2">
+          <div className="adv-shop-row">
+            <span>🎒 Mochila maior <small>+{BAG_STEP} espaços ({store.bagMax} agora{(s.bagExtra ?? 0) >= BAG_MAX_EXTRA ? " · máximo" : ""})</small></span>
+            <button className={btnP} disabled={(s.bagExtra ?? 0) >= BAG_MAX_EXTRA || s.gold < bagCost(s.bagExtra ?? 0, s.best)} onClick={() => { const r = store.buyBag(); if (r === "ok") { sfx("coin"); toast.success(`Agora cabem ${store.bagMax} itens`); } else toast.error(r === "max" ? "Mochila no máximo" : "Ouro insuficiente"); }}>
+              <Coins className="h-3 w-3" /> {(s.bagExtra ?? 0) >= BAG_MAX_EXTRA ? "Máximo" : fmt(bagCost(s.bagExtra ?? 0, s.best))}
+            </button>
+          </div>
+          {([
+            ["tickets", "📜 10 Pergaminhos de Invocação", "para invocar pets"],
+            ["xp", "✨ Poção de Experiência", "ganha metade de um nível na hora"],
+            ["mats", "🧺 Cesta de Materiais", "5 de cada material da Exploração"],
+          ] as const).map(([k, name, desc]) => (
+            <div key={k} className="adv-shop-row">
+              <span>{name} <small>{desc}</small></span>
+              <button className={btnP} disabled={s.gold < store.specialPrice(k)} onClick={() => { if (store.buySpecial(k)) { sfx("coin"); toast.success("Comprado!"); } else toast.error("Ouro insuficiente"); }}>
+                <Coins className="h-3 w-3" /> {fmt(store.specialPrice(k))}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       {part === "boxes" && (
         <section className="space-y-2">

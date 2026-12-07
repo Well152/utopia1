@@ -1,5 +1,5 @@
 import { LissCharacter, HeadAcc, BackAcc, weaponAngle, type LissPose, type Look } from "@/components/LissCharacter";
-import { RARITIES, cosById, type HeroId, type Save } from "./adventure";
+import { RARITIES, cosById, skinById, type HeroId, type Save } from "./adventure";
 import { GearArmor, GearAmulet, GearBoot, GearGlove, GearHelm } from "./ItemArt";
 
 /**
@@ -10,10 +10,15 @@ import { GearArmor, GearAmulet, GearBoot, GearGlove, GearHelm } from "./ItemArt"
 export function lookOf(s: Save, h: HeroId): { look: Look; weapon: string | null; wr: number } {
   const e = s.cos?.eq?.[h] ?? {};
   const o = cosById(e.outfit), hd = cosById(e.head), bk = cosById(e.back);
+  const sk = skinById(e.skin);
   const w = s.heroes[h].eq.weapon;
+  // skin do herói substitui roupa, cabeça e costas
+  const base = sk
+    ? { o1: sk.o1, o2: sk.o2, head: sk.head, hc1: sk.hc1, hc2: sk.hc2, back: sk.back, bc1: sk.bc1, bc2: sk.bc2, aura: sk.aura }
+    : { o1: o?.c1, o2: o?.c2, head: hd?.id, hc1: hd?.c1, hc2: hd?.c2, back: bk?.id, bc1: bk?.c1, bc2: bk?.c2 };
   return {
     look: {
-      o1: o?.c1, o2: o?.c2, head: hd?.id, hc1: hd?.c1, hc2: hd?.c2, back: bk?.id, bc1: bk?.c1, bc2: bk?.c2,
+      ...base,
       gear: {
         helm: s.heroes[h].eq.helm?.r, armor: s.heroes[h].eq.armor?.r, gloves: s.heroes[h].eq.gloves?.r,
         boots: s.heroes[h].eq.boots?.r, amulet: s.heroes[h].eq.amulet?.r, ring: s.heroes[h].eq.ring?.r,
@@ -24,7 +29,17 @@ export function lookOf(s: Save, h: HeroId): { look: Look; weapon: string | null;
   };
 }
 
-export function HeroSprite({ id, pose, weapon, wr = 0, look, talking = false }: { id: HeroId; pose: LissPose; weapon?: string | null; wr?: number; look?: Look; talking?: boolean }) {
+export function HeroSprite(props: { id: HeroId; pose: LissPose; weapon?: string | null; wr?: number; look?: Look; talking?: boolean }) {
+  const aura = props.look?.aura;
+  if (!aura) return <HeroSpriteInner {...props} />;
+  return (
+    <span className="hero-aura" style={{ ["--aura" as string]: aura }}>
+      <HeroSpriteInner {...props} />
+    </span>
+  );
+}
+
+function HeroSpriteInner({ id, pose, weapon, wr = 0, look, talking = false }: { id: HeroId; pose: LissPose; weapon?: string | null; wr?: number; look?: Look; talking?: boolean }) {
   if (id === "liss") return <LissCharacter pose={pose} talking={talking} weapon={weapon} wr={wr} look={look} />;
   const Body = { kael: Kael, nyra: Nyra, tora: Tora, grigri: Grigri, tome: Tome, sweet: Sweet }[id];
   return (
