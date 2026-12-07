@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower, MOUNTS, mountById, SLOTS, NORMAL_MAX_R, MAX_PLUS, HERO_IDS, type Slot,
+  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower, PETS, PET_RARITIES, MOUNTS, mountById, SLOTS, NORMAL_MAX_R, MAX_PLUS, HERO_IDS, type Slot,
   useAdvStore, type ExploreSpot, type HeroId, type Item, type MonsterKind,
 } from "@/game/adventure";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
@@ -1677,6 +1677,38 @@ function DevModal({ store, hero, gm, setGm, onClose }: {
         </div>
 
         <DevCatalog store={store} defHero={hero} />
+
+        <div className="xdev-box mt-3">
+          <p className="xp-eyebrow">Pets — clique para equipar (já com 5 estrelas)</p>
+          <div className="xdev-pets mt-2">
+            {PETS.map((p) => (
+              <button key={p.id} className={`xdev-pet ${s.pets.active === p.id ? "is-on" : ""}`} style={{ ["--rc" as string]: PET_RARITIES[p.r].color }} onClick={() => { store.gmPet(p.id); sfx("buff"); toast.success(`Pet equipado: ${p.name}`); }} title={p.desc}>
+                <PetSprite species={p.species} size={46} />
+                <b style={{ color: PET_RARITIES[p.r].color }}>{p.name}</b>
+                <small>{PET_RARITIES[p.r].name}{p.special ? " · especial" : ""}</small>
+              </button>
+            ))}
+            <button className={`xdev-pet ${!s.pets.active ? "is-on" : ""}`} onClick={() => { store.setPet(null); toast("Sem pet"); }}>
+              <span className="text-2xl">✖</span><b>Sem pet</b>
+            </button>
+          </div>
+        </div>
+
+        <div className="xdev-box mt-3">
+          <p className="xp-eyebrow">Montarias — clique para equipar</p>
+          <div className="xdev-pets mt-2">
+            {MOUNTS.map((mt) => (
+              <button key={mt.id} className={`xdev-pet ${s.mounts.active === mt.id ? "is-on" : ""}`} style={{ ["--rc" as string]: RARITIES[mt.r].color }} onClick={() => { store.gmMount(mt.id); sfx("buff"); toast.success(`Montaria equipada: ${mt.name}`); }}>
+                <MountSprite id={mt.id} size={70} />
+                <b style={{ color: RARITIES[mt.r].color }}>{mt.name}</b>
+                <small>+{mt.speed}% vel.</small>
+              </button>
+            ))}
+            <button className={`xdev-pet ${!s.mounts.active ? "is-on" : ""}`} onClick={() => { store.setMount(null); toast("Sem montaria"); }}>
+              <span className="text-2xl">✖</span><b>A pé</b>
+            </button>
+          </div>
+        </div>
 
         <div className="xdev-box mt-3">
           <p className="xp-eyebrow">Recursos</p>

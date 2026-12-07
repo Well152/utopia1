@@ -2231,3 +2231,9 @@ button.mhud-cur:active { transform: scale(.95); }
 .xp-topmenu button svg { width: 15px; height: 15px; }
 .xp-topmenu button .text-base { font-size: 14px; }
 @media (max-width: 760px) { .xp-topmenu { top: 92px; grid-template-columns: repeat(2, 2.4rem); } .xp-topmenu button { width: 2.4rem; } }
+.xdev-pets { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .4rem; }
+.xdev-pet { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: .45rem .3rem; border-radius: .7rem; font-size: 10.5px; text-align: center;
+  background: radial-gradient(circle at 50% 35%, color-mix(in oklab, var(--rc, #888) 18%, transparent), transparent 70%), rgb(255 255 255 / .02); border: 1px solid color-mix(in oklab, var(--rc, #888) 35%, transparent); transition: transform .12s; }
+.xdev-pet:hover { transform: translateY(-2px); }
+.xdev-pet.is-on { box-shadow: 0 0 0 2px var(--rc, #22d3ee), 0 8px 20px -10px var(--rc, #22d3ee); }
+.xdev-pet small { color: var(--color-muted-foreground); }
