@@ -453,7 +453,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
       toast.success("💖 CAIXA DA RUBI! Você tirou os 5%! Abrindo…", { duration: 8000 });
       const f = await store.syncGrants();
       if (f.length) window.dispatchEvent(new CustomEvent("hero-granted", { detail: f }));
-    } else toast("🔮 A Caixa da Rubi não veio desta vez (5% de chance por abate).");
+    } else toast("🔮 A Caixa da Samy não veio desta vez (5% de chance por abate).");
   }, [store]);
   const onGmDead = useCallback((b: Boss) => {
     const id = b.id ?? gmIdRef.current;
@@ -493,7 +493,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
           setGmBoss(b);
           if (!prev?.alive && b.alive) {
             sfx("roar");
-            if (secret) toast(`🔮 O GM abriu a SALA SECRETA! Entre pelo portal no acampamento — o ${name} pode dar a Caixa da Rubi (5%)!`, { duration: 12000 });
+            if (secret) toast(`🔮 O GM abriu a SALA SECRETA! Entre pelo portal no acampamento — o ${name} pode dar a Caixa da Samy (5%)!`, { duration: 12000 });
             else toast(`✨ O GM invocou o ${name}! Vá para o meio do mapa — muitos itens de grau alto e negociáveis!`, { duration: 10000 });
           }
           if (prev?.alive && !b.alive) { sfx("bossDie"); toast(`👑 ${name} derrotado! Baús caíram no chão.`); onGmDead(b); }
@@ -1467,7 +1467,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
           {gmBoss?.alive && dist(m, GM_AREA) < 650 && (
             <div className="xp-bossbar xp-bossbar-gm">
               <div className="flex items-center justify-between text-[11px] font-bold">
-                <span>{isSecret ? `🔮 ${gmName} · 5% Caixa da Rubi` : `✨ ${gmName} (GM)`}</span>
+                <span>{isSecret ? `🔮 ${gmName} · 5% Caixa da Samy` : `✨ ${gmName} (GM)`}</span>
                 <span>{fmt(gmBoss.hp)} / {fmt(gmBoss.max_hp)}</span>
               </div>
               <span className="xp-bossbar-hp"><i style={{ width: `${(gmBoss.hp / gmBoss.max_hp) * 100}%`, background: "linear-gradient(90deg,#a16207,#fde047,#fff7cc)" }} /></span>
@@ -2024,7 +2024,7 @@ function DevModal({ store, hero, gm, setGm, onClose, mapId }: {
 
         <div className="xdev-box mt-3">
           <p className="xp-eyebrow">Sala Secreta (só você e GMs podem abrir)</p>
-          <p className="mt-1 text-[12px]">Abre um <b>portal no acampamento</b> do mapa <b>{mapById(mapId).name}</b> que leva para a Sala Secreta. Lá dentro fica o <b>{SECRET_BOSS_NAME[mapId]}</b>: cada jogador que ajudar a derrotar tem <b>5% de chance</b> de ganhar a <b>Caixa da Rubi</b> (heroína especial), além dos baús.</p>
+          <p className="mt-1 text-[12px]">Abre um <b>portal no acampamento</b> do mapa <b>{mapById(mapId).name}</b> que leva para a Sala Secreta. Lá dentro fica o <b>{SECRET_BOSS_NAME[mapId]}</b>: cada jogador que ajudar a derrotar tem <b>5% de chance</b> de ganhar a <b>Caixa da Samy</b> (heroína especial), além dos baús.</p>
           <button className="xp-btn xp-btn-gold mt-2" onClick={async () => {
             const { data, error } = await supabase.rpc("gm_secret_open" as never, { p_map: mapId } as never);
             if (error) return toast.error("Sem permissão para abrir a Sala Secreta");

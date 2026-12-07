@@ -69,7 +69,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     skills: [{ name: "Chamas do Vazio", cd: 13, icon: "🔮", desc: "Chamas roxas causam 3,5× o ataque e amaldiçoam: o inimigo recebe +25% de dano por 6s." }],
   },
   rubi: {
-    id: "rubi", name: "Rubi", cls: "Espadachim Cyber", role: "Cortes de energia à distância", color: "#f43f5e", order: 2.8, special: true,
+    id: "rubi", name: "Samy", cls: "Espadachim Cyber", role: "Cortes de energia à distância", color: "#f43f5e", order: 2.8, special: true,
     base: { atk: 7.2, atkL: 2.8, hp: 44, hpL: 8.5, defL: 0.45, crit: 14, aspd: 1.45 }, ranged: true, unlock: 99, price: 0, req: { power: 0, gold: 0 },
     skills: [{ name: "Tempestade de Cortes", cd: 11, icon: "🌸", desc: "Gira a katana de energia e lança 6 cortes rosa de 1,1× o ataque cada; o último sempre é crítico." }],
   },
@@ -1059,7 +1059,7 @@ export const HERO_SKINS: HeroSkin[] = [
   SK("rubi", "noite", "Lâmina da Noite", 4, 300, "#0f172a", "#f43f5e", "h-faixa", ["#f43f5e", "#0f172a"], "b-capa", ["#1e293b", "#0f172a"], "#f43f5e"),
   SK("rubi", "gelo", "Espadachim de Gelo", 3, 180, "#e0f2fe", "#38bdf8", "h-tiara", ["#bae6fd", "#ffffff"], "b-capa", ["#7dd3fc", "#0c4a6e"]),
   SK("rubi", "estrela", "Estrela Cadente", 6, 900, "#fff7ed", "#fb7185", "h-aureola", ["#fff3a0", "#ffffff"], "b-anjo", ["#ffffff", "#fecdd3"], "#fb7185"),
-  { ...SK("rubi", "apoiadora", "Rubi Apoiadora 💖", 7, 0, "#1a0610", "#ff2d6f", "h-coroa", ["#ffd34d", "#ff2d6f"], "b-anjo", ["#ffe4ef", "#ff2d6f"], "#ff2d6f"), exclusive: true },
+  { ...SK("rubi", "apoiadora", "Samy Apoiadora 💖", 7, 0, "#1a0610", "#ff2d6f", "h-coroa", ["#ffd34d", "#ff2d6f"], "b-anjo", ["#ffe4ef", "#ff2d6f"], "#ff2d6f"), exclusive: true },
 ];
 export const skinById = (id?: string) => HERO_SKINS.find((k) => k.id === id);
 export const skinPrice = (k: HeroSkin) => k.price * 60;

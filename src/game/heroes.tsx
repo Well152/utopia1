@@ -343,7 +343,7 @@ function Grigri({ w, r, look }: { w: string; r: number; look: Look }) {
   );
 }
 
-/* ---------------- Rubi — espadachim cyber (personagem original) ----------------
+/* ---------------- Samy (id interno "rubi") — espadachim cyber (personagem original) ----------------
  * cabelo rosa pastel longo com pontas em degradê roxo e franja lateral, olhos magenta,
  * presilha tecnológica de estrela, jaqueta curta vermelho-escura, shorts, meias assimétricas,
  * botas futuristas grandes e katana de energia rosa. */

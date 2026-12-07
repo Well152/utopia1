@@ -48,16 +48,16 @@ function ApoiarPage() {
         <div className="sup-fig"><RubiShow skin="sk-rubi-apoiadora" /></div>
         <div className="min-w-0">
           <span className="sup-tag">Heroína especial</span>
-          <h2 className="sup-title">Rubi, a Espadachim Cyber</h2>
+          <h2 className="sup-title">Samy, a Espadachim Cyber</h2>
           <p className="sup-sub">Lança <b>cortes de energia</b> com a <b>katana rosa</b>. Habilidade <b>Tempestade de Cortes</b>: 6 cortes seguidos (10 com a árvore), e o último sempre é crítico. Joga na Aventura, na Exploração e na Arena.</p>
           <ul className="sup-pack">
-            <li>💖 <b>Rubi</b> liberada para sempre</li>
-            <li>✨ Skin exclusiva <b>Rubi Apoiadora</b> (com aura)</li>
+            <li>💖 <b>Samy</b> liberada para sempre</li>
+            <li>✨ Skin exclusiva <b>Samy Apoiadora</b> (com aura)</li>
             <li>🎟️ <b>20</b> tickets de invocação de pet</li>
             <li>🛡️ <b>10</b> Pedras de Proteção (aprimorar sem quebrar)</li>
             <li>🎒 <b>+25</b> espaços na mochila</li>
           </ul>
-          {has && <p className="sup-have">✅ Você já tem a Rubi. Obrigado pelo apoio! 💖</p>}
+          {has && <p className="sup-have">✅ Você já tem a Samy. Obrigado pelo apoio! 💖</p>}
         </div>
       </section>
 
@@ -81,13 +81,13 @@ function ApoiarPage() {
               )}
             </li>
             <li><b>Cole o código na mensagem</b> da doação. É assim que o site sabe que foi você.</li>
-            <li>Pronto! Em até 1 minuto a Rubi aparece no seu jogo (Heróis). Se o jogo estiver aberto, aparece um aviso.</li>
+            <li>Pronto! Em até 1 minuto a Samy aparece no seu jogo (Heróis). Se o jogo estiver aberto, aparece um aviso.</li>
           </ol>
         </div>
         <div className="sup-card">
-          <h3><Gift className="h-4 w-4" /> Outras formas de ter a Rubi</h3>
-          <p><b>Sala Secreta:</b> de vez em quando o GM abre uma Sala Secreta na <Link to="/exploracao" className="text-primary underline">Exploração</Link>. Um portal aparece no acampamento; lá dentro tem um chefe. Quem ajudar a derrotar ganha um sorteio com <b>5% de chance</b> da <b>Caixa da Rubi</b>.</p>
-          <p className="mt-2"><b>Presente:</b> o dono da guilda pode enviar a Rubi de presente para qualquer membro.</p>
+          <h3><Gift className="h-4 w-4" /> Outras formas de ter a Samy</h3>
+          <p><b>Sala Secreta:</b> de vez em quando o GM abre uma Sala Secreta na <Link to="/exploracao" className="text-primary underline">Exploração</Link>. Um portal aparece no acampamento; lá dentro tem um chefe. Quem ajudar a derrotar ganha um sorteio com <b>5% de chance</b> da <b>Caixa da Samy</b>.</p>
+          <p className="mt-2"><b>Presente:</b> o dono da guilda pode enviar a Samy de presente para qualquer membro.</p>
         </div>
       </section>
 
@@ -166,14 +166,14 @@ function OwnerPanel({ onSaved }: { onSaved: (i: { min_cents: number; livepix_use
       </details>
 
       <div className="mt-4">
-        <h4 className="sup-h4"><Gift className="h-4 w-4" /> Enviar a Rubi de presente</h4>
+        <h4 className="sup-h4"><Gift className="h-4 w-4" /> Enviar a Samy de presente</h4>
         <div className="sup-search"><Search className="h-4 w-4" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar membro" /></div>
         <div className="sup-members">
           {list.map((p) => (
             <button key={p.id} onClick={async () => {
               const { error } = await supabase.rpc("hero_gift" as never, { p_user: p.id, p_hero: "rubi" } as never);
               if (error) return toast.error("Sem permissão");
-              toast.success(`Rubi enviada para ${p.nome ?? "membro"}! 🎁`);
+              toast.success(`Samy enviada para ${p.nome ?? "membro"}! 🎁`);
               load();
             }}>🎁 {p.nome ?? p.id.slice(0, 8)}</button>
           ))}
