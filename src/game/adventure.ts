@@ -589,7 +589,7 @@ export type Save = {
   shop: { items: Item[]; at: number };
   lastSeen: number;
   mounts: { owned: string[]; active: string | null };
-  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number; afk: { spot: number; since: number; hero: HeroId; map?: number } | null; pk: number; deaths: number; mode: "paz" | "hostil" | "massacre"; boxes: number[]; leaders: number; mats: Record<MatKind, number>; gathered: number };
+  explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number; afk: { spot: number; since: number; hero: HeroId; map?: number } | null; pk: number; deaths: number; mode: "paz" | "hostil" | "massacre"; boxes: number[]; leaders: number; mats: Record<MatKind, number>; gathered: number; loot: LootChest[] };
 };
 
 function starter(cls: HeroId, name: string): Item {
@@ -625,7 +625,7 @@ function fresh(): Save {
     stats2: { chests: 0, fusions: 0, bestR: 0, maxPlus: 0 },
     chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
     mounts: { owned: [], active: null },
-    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1, afk: null, pk: 0, deaths: 0, mode: "paz", boxes: Array(18).fill(0), leaders: 0, mats: { herb: 0, ore: 0, crystal: 0, ember: 0 }, gathered: 0 },
+    explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1, afk: null, pk: 0, deaths: 0, mode: "paz", boxes: Array(18).fill(0), leaders: 0, mats: { herb: 0, ore: 0, crystal: 0, ember: 0 }, gathered: 0, loot: [] },
   };
 }
 
@@ -662,6 +662,7 @@ function migrate(raw: Record<string, unknown>): Save {
     s.explore.boxes = Array.from({ length: 18 }, (_, i) => Number(s.explore.boxes?.[i] ?? 0));
     s.mounts = { owned: [...(s.mounts?.owned ?? [])], active: s.mounts?.active ?? null };
     s.explore.mats = { herb: 0, ore: 0, crystal: 0, ember: 0, ...(s.explore.mats ?? {}) };
+    s.explore.loot = [...(s.explore.loot ?? [])].slice(0, 40);
     s.heroes = { ...f.heroes, ...(s.heroes ?? {}) };
     s.chests = { ...f.chests, ...(s.chests ?? {}) };
     s.tree = { ...f.tree, ...(s.tree ?? {}) };
@@ -730,6 +731,14 @@ export const RECIPES: Recipe[] = [
   { id: "ticket", name: "Pergaminho de Invocação", icon: "📜", need: { crystal: 3, ember: 3 }, desc: "1 tiro de invocação de pet." },
   { id: "gold", name: "Barra de Ouro", icon: "🪙", need: { ore: 5 }, desc: "Vende ao mercador por bastante ouro." },
 ];
+/** baús que os chefes mundiais derrubam no chão (estilo MIR4) */
+export const LOOT_TIERS = [
+  { name: "Baú Azul", color: "#60a5fa", minR: 5, maxR: 7, luck: 2 },
+  { name: "Baú Roxo", color: "#c084fc", minR: 6, maxR: 8, luck: 3 },
+  { name: "Baú Dourado", color: "#fbbf24", minR: 6, maxR: 9, luck: 5 },
+  { name: "Baú Vermelho", color: "#ef4444", minR: 7, maxR: 10, luck: 9 },
+];
+export type LootChest = { id: string; tier: number; map: number; src: "mundial" | "gm"; x: number; y: number; lvl: number };
 /** altar do spot: +25% XP e +25% drop por 10 min */
 export const ALTAR_COST = 5;
 
@@ -789,8 +798,8 @@ export function spotsFor(mapId = 1): ExploreSpot[] {
 
 /** chances de raridade dos itens exclusivos (Lendário em diante) */
 const EX_RARITY_W = [0, 0, 0, 0, 50, 28, 13, 6, 2.4, 0.5, 0.1];
-export function rollExRarity(luck = 1, minR = 4) {
-  const pool = EX_RARITY_W.map((w, i) => (i < minR ? 0 : w * (i >= 7 ? luck : i >= 5 ? Math.sqrt(luck) : 1)));
+export function rollExRarity(luck = 1, minR = 4, maxR = NORMAL_MAX_R) {
+  const pool = EX_RARITY_W.map((w, i) => (i < minR || i > maxR ? 0 : w * (i >= 7 ? luck : i >= 5 ? Math.sqrt(luck) : 1)));
   const total = pool.reduce((a, b) => a + b, 0);
   let x = Math.random() * total;
   for (let i = 0; i < pool.length; i++) { x -= pool[i]; if (x <= 0) return i; }
@@ -798,8 +807,9 @@ export function rollExRarity(luck = 1, minR = 4) {
 }
 const EX_PREFIX = ["Relíquia", "Fragmento", "Eco", "Herança", "Selo"];
 /** item exclusivo da Exploração: nome próprio, status 20% maiores */
-export function makeExploreItem(lvl: number, opts: { classes?: HeroId[]; luck?: number; minR?: number; slot?: Slot; cls?: HeroId } = {}): Item {
-  const r = rollExRarity(opts.luck ?? 1, opts.minR ?? 4);
+/** Ancestral, Celestial e Primordial (8–10) só saem dos chefes mundiais: o resto do jogo fica até Cósmico (7) */
+export function makeExploreItem(lvl: number, opts: { classes?: HeroId[]; luck?: number; minR?: number; maxR?: number; slot?: Slot; cls?: HeroId } = {}): Item {
+  const r = rollExRarity(opts.luck ?? 1, Math.min(opts.minR ?? 4, opts.maxR ?? NORMAL_MAX_R), opts.maxR ?? NORMAL_MAX_R);
   const it = makeItem(lvl, { classes: opts.classes, slot: opts.slot, cls: opts.cls, minR: Math.min(r, NORMAL_MAX_R) });
   const scale = (RARITIES[r].mult / RARITIES[it.r].mult) * 1.2;
   it.r = r;
@@ -1670,31 +1680,53 @@ export class AdvStore {
     return { gold, xp, up, item };
   }
   /** prêmio do Chefe Mundial pela posição no ranking de dano */
-  exploreBossReward(kill: number, rank: number, players: number, share: number, map = 1) {
+  /** prêmio do chefe (mundial ou do GM): ouro na hora + baús coloridos no chão para coletar */
+  exploreBossReward(kill: number, rank: number, players: number, share: number, map = 1, gm = false, at = { x: 2020, y: 330 }) {
     const s = this.s;
     if (s.explore.claimed.includes(kill) || rank <= 0) return null;
-    s.explore.claimed = [...s.explore.claimed, kill].slice(-30);
+    s.explore.claimed = [...s.explore.claimed, kill].slice(-40);
     s.explore.bossKills++;
     const M = mapById(map);
-    const lvl = Math.max(s.best, 10) + 10 + M.dl;
-    const n = rank === 1 ? 3 : rank <= 3 ? 2 : 1;
-    const luck = (rank === 1 ? 6 : rank <= 3 ? 4 : rank <= 10 ? 3 : 2) * (1 + Math.min(1, share * 3)) * M.luck;
-    const minR = rank === 1 ? 6 : rank <= 3 ? 5 : 4;
-    const items: Item[] = [];
-    for (let i = 0; i < n; i++) {
-      const it = makeExploreItem(lvl, { classes: this.owned, luck, minR });
-      if (i === 0 && rank <= 3) it.trade = true;
-      if (this.addItem(it, "mundial")) items.push(it);
-    }
-    const gold = Math.round(unit(lvl) * 400 * (1 + share * 4));
+    const lvl = Math.max(s.best, 10) + 10 + M.dl + (gm ? 10 : 0);
+    // quantos baús de cada cor: [azul, roxo, dourado, vermelho]
+    const plan = rank === 1 ? [2, 2, 2, 1] : rank <= 3 ? [2, 2, 1, share > 0.15 ? 1 : 0] : rank <= 10 ? [2, 1, 1, 0] : [2, 1, 0, 0];
+    if (gm) { plan[2] += 1; plan[3] += rank <= 3 ? 1 : 0; }
+    if (map >= 3) plan[3] += rank <= 5 ? 1 : 0;
+    const chests: LootChest[] = [];
+    plan.forEach((n, tier) => {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 150;
+        chests.push({ id: uid(), tier, map, src: gm ? "gm" : "mundial", x: at.x + Math.cos(a) * d, y: at.y + 60 + Math.sin(a) * d * 0.6, lvl });
+      }
+    });
+    s.explore.loot = [...s.explore.loot, ...chests].slice(-40);
+    const gold = Math.round(unit(lvl) * 400 * (1 + share * 4) * (gm ? 2 : 1));
     s.gold += gold;
     s.pets.tickets += rank <= 3 ? 5 : 2;
-    s.chests.d += rank <= 10 ? 2 : 1;
-    const mChance = (rank === 1 ? 0.25 : rank <= 3 ? 0.12 : 0.05) * (1 + (map - 1) * 0.5);
+    const mChance = (rank === 1 ? 0.25 : rank <= 3 ? 0.12 : 0.05) * (1 + (map - 1) * 0.5) * (gm ? 1.5 : 1);
     const mount = Math.random() < mChance ? this.giveMount(rollMount((rank === 1 ? 3 : rank <= 3 ? 2 : 1) * M.luck)) : null;
     this.emit();
-    return { items, gold, tickets: rank <= 3 ? 5 : 2, chests: rank <= 10 ? 2 : 1, rank, players, mount };
+    return { items: [] as Item[], chests, gold, tickets: rank <= 3 ? 5 : 2, chests2: 0, rank, players, mount, gm };
   }
+  /** abre um baú do chão */
+  openLoot(id: string) {
+    const s = this.s;
+    const c = s.explore.loot.find((x) => x.id === id);
+    if (!c) return null;
+    if (s.inv.length >= BAG_SIZE) return "full" as const;
+    s.explore.loot = s.explore.loot.filter((x) => x.id !== id);
+    const T = LOOT_TIERS[c.tier];
+    const M = mapById(c.map);
+    const it = makeExploreItem(c.lvl, { classes: this.owned, luck: T.luck * M.luck * (c.src === "gm" ? 1.5 : 1), minR: T.minR, maxR: T.maxR });
+    it.trade = Math.random() < (c.src === "gm" ? 0.8 : 0.3);
+    s.explore.exItems++;
+    this.addItem(it, it.r >= FEED_MIN_ITEM ? "mundial" : null);
+    if (!s.inv.includes(it)) { this.emit(); return it; }
+    this.emit();
+    return it;
+  }
+
+
   /** loja do mercador da Exploração */
   exploreShopPrice(k: "pot" | "big" | "elixir") {
     const p = potionPrice(this.s.best);
@@ -1847,7 +1879,7 @@ export class AdvStore {
   /* ---------- ferramentas do desenvolvedor (dono / GM) ---------- */
   gmItem(o: { slot: Slot; r: number; lvl: number; cls?: HeroId; plus: number; trade: boolean; ex: boolean }) {
     const it = o.ex || o.r > NORMAL_MAX_R
-      ? makeExploreItem(o.lvl, { slot: o.slot, cls: o.cls, classes: this.owned, minR: o.r, luck: 999 })
+      ? makeExploreItem(o.lvl, { slot: o.slot, cls: o.cls, classes: this.owned, minR: o.r, maxR: o.r, luck: 999 })
       : makeItem(o.lvl, { slot: o.slot, cls: o.cls, classes: this.owned, minR: o.r });
     if (it.r !== o.r) {
       const k = RARITIES[o.r].mult / RARITIES[it.r].mult;

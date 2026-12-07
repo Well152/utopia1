@@ -2324,3 +2324,21 @@ button.mhud-cur:active { transform: scale(.95); }
 .xp-mapcard:not(:disabled):hover { transform: translateY(-2px); }
 .xp-mapcard.is-on { box-shadow: 0 0 0 2px #f3d98c, 0 12px 28px -14px #f3d98c; }
 .xp-mapcard.is-locked { opacity: .5; filter: grayscale(.6); }
+
+/* ===================== Baús do chefe no chão + chefe do GM ===================== */
+.xp-loot { position: absolute; width: 44px; height: 40px; z-index: 4; cursor: pointer; animation: xp-loot-in .6s cubic-bezier(.2,1.6,.4,1); }
+.xp-loot:hover .xlc { transform: scale(1.15); }
+.xlc { overflow: visible; filter: drop-shadow(0 0 8px var(--c)) drop-shadow(0 0 2px #fff); transition: transform .15s; animation: mhud-bob 1.6s ease-in-out infinite; }
+.xlc.is-gm { filter: drop-shadow(0 0 12px #fde047) drop-shadow(0 0 3px #fff); }
+.xp-loot-beam { position: absolute; left: 50%; bottom: 14px; width: 18px; height: 140px; transform: translateX(-50%); pointer-events: none;
+  background: linear-gradient(0deg, color-mix(in oklab, var(--c) 70%, transparent), transparent); filter: blur(3px); opacity: .7; animation: xg-lava 1.4s ease-in-out infinite; }
+@keyframes xp-loot-in { from { transform: translateY(-60px) scale(.4); opacity: 0; } }
+.xp-gm-arena { position: absolute; border-radius: 50%; pointer-events: none; z-index: 1; border: 4px solid #fde047;
+  background: radial-gradient(closest-side, rgb(253 224 71 / .18), rgb(168 85 247 / .12) 70%, transparent); box-shadow: 0 0 60px rgb(253 224 71 / .35); animation: xg-rune 20s linear infinite; }
+.xp-boss-gm { filter: hue-rotate(60deg) saturate(1.6) brightness(1.25) drop-shadow(0 0 20px #fde047); animation: xp-gmglow 2s ease-in-out infinite; }
+@keyframes xp-gmglow { 50% { filter: hue-rotate(110deg) saturate(1.8) brightness(1.35) drop-shadow(0 0 28px #c084fc); } }
+.xp-bossbar-gm { top: 74px; border-color: #fde047; box-shadow: 0 0 30px -8px #fde047; }
+.xp-lootbar { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 9; padding: .3rem .8rem; border-radius: 999px; font-size: 12px; font-weight: 800; color: #fff;
+  background: linear-gradient(90deg, #7c2d12, #b45309, #7c2d12); border: 1px solid #fde047; box-shadow: 0 0 20px -4px #fde047; animation: xp-inv 1.2s ease-in-out infinite; white-space: nowrap; }
+.xp-feedwrap { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); width: min(60%, 560px); height: 30px; z-index: 9; pointer-events: none; }
+.xp-feedwrap .mfeed { position: absolute; top: 0; left: 50%; width: 100%; }

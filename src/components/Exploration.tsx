@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower, EXPLORE_MAPS, mapById, spotsFor, MATS, SPOT_MAT, RECIPES, ALTAR_COST, unit, type MatKind, PETS, PET_RARITIES, MOUNTS, mountById, SLOTS, NORMAL_MAX_R, MAX_PLUS, HERO_IDS, type Slot,
+  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower, LOOT_TIERS, EXPLORE_MAPS, mapById, spotsFor, MATS, SPOT_MAT, RECIPES, ALTAR_COST, unit, type MatKind, PETS, PET_RARITIES, MOUNTS, mountById, SLOTS, NORMAL_MAX_R, MAX_PLUS, HERO_IDS, type Slot,
   useAdvStore, type ExploreSpot, type HeroId, type Item, type MonsterKind,
 } from "@/game/adventure";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
@@ -14,7 +14,7 @@ import { MonsterSprite } from "@/game/sprites";
 import { ItemIcon } from "@/game/ItemArt";
 import { sfx, unlockAudio } from "@/game/sfx";
 import { Avatar } from "@/components/Avatar";
-import { CowArt } from "@/components/LissAdventure";
+import { CowArt, FeedTicker } from "@/components/LissAdventure";
 import { ALCHEMIST, AbyssEmperor, AlchemistArt, AltarArt, ExploreDeco, ExploreGround, ExploreParticles, GatherNode, MERCHANT, MerchantArt } from "@/game/exploreArt";
 import { PetSprite } from "@/game/pets";
 import { MountList, MountSprite } from "@/game/mounts";
@@ -32,6 +32,9 @@ const LEADER_RESPAWN = 180000;
 /** mapa atual (só existe um mundo aberto por vez) */
 let CUR_MAP = 1;
 const XS = () => spotsFor(CUR_MAP);
+/** arena do chefe invocado pelo GM (meio do mapa) */
+const GM_AREA = { x: 1150, y: 820, r: 170 };
+const GM_BOSS_NAME = ["", "Avatar do Caos", "Avatar do Gelo Primordial", "Avatar do Fim dos Tempos"];
 const INV_PERIOD = 360000, INV_LEN = 90000;
 /** invasão: a cada 6 min um spot (o mesmo para todos) fica com XP ×2 por 1min30 */
 const invasionNow = (t = Date.now()) => ({ spot: Math.floor(t / INV_PERIOD) % XS().length, active: t % INV_PERIOD < INV_LEN, left: INV_LEN - (t % INV_PERIOD), next: INV_PERIOD - (t % INV_PERIOD) });
@@ -417,15 +420,56 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
     const { data } = await supabase.rpc("explore_boss_state" as never, { p_map: mapId } as never);
     if (data) { bossRef.current = data as Boss; setBoss(data as Boss); }
   }, []);
-  const claimIfAny = useCallback(async (kill: number) => {
-    const key = mapId === 1 ? kill : mapId * 100000 + kill;
+  const claimIfAny = useCallback(async (kill: number, bossId = mapId) => {
+    const key = bossId === 1 ? kill : bossId * 100000 + kill;
     if (store.s.explore.claimed.includes(key)) return;
-    const { data } = await supabase.rpc("explore_boss_rank" as never, { p_kill: kill, p_map: mapId } as never);
+    const { data } = await supabase.rpc("explore_boss_rank" as never, { p_kill: kill, p_map: bossId } as never);
     const r = ((data ?? []) as { dmg: number; rank: number; players: number; total: number }[])[0];
     if (!r || r.rank <= 0) return;
-    const out = store.exploreBossReward(key, r.rank, r.players, r.total ? Number(r.dmg) / Number(r.total) : 0, mapId);
+    const gm = bossId > 10;
+    const out = store.exploreBossReward(key, r.rank, r.players, r.total ? Number(r.dmg) / Number(r.total) : 0, mapId, gm, gm ? GM_AREA : EXPLORE_BOSS_AREA);
     if (out) { sfx("victory"); setReward(out); }
   }, [store]);
+  // chefe do GM
+  const gmBossRef = useRef<Boss | null>(null);
+  const [gmBoss, setGmBoss] = useState<Boss | null>(null);
+  const pendingGm = useRef(0);
+  const gmAi = useRef({ claw: 2, anim: "idle" as "idle" | "atk" | "hit", until: 0 });
+  useEffect(() => {
+    const load = async () => {
+      const { data } = await supabase.rpc("explore_boss_state" as never, { p_map: 10 + mapId } as never);
+      if (data) { gmBossRef.current = data as Boss; setGmBoss(data as Boss); }
+    };
+    void load().then(() => { const b = gmBossRef.current; if (b && !b.alive && b.kill_no > 0) void claimIfAny(b.kill_no, 10 + mapId); });
+    const t = setInterval(load, 15000);
+    const ch = supabase
+      .channel(`xg-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "explore_boss", filter: `id=eq.${10 + mapId}` }, (p) => {
+        const prev = gmBossRef.current;
+        const b = p.new as Boss;
+        gmBossRef.current = b;
+        setGmBoss(b);
+        if (!prev?.alive && b.alive) { sfx("roar"); toast(`✨ O GM invocou o ${GM_BOSS_NAME[mapId]}! Vá para o meio do mapa — muitos itens de grau alto e negociáveis!`, { duration: 10000 }); }
+        if (prev?.alive && !b.alive) { sfx("bossDie"); toast(`👑 ${GM_BOSS_NAME[mapId]} derrotado! Baús caíram no chão.`); setTimeout(() => void claimIfAny(b.kill_no, 10 + mapId), 1500); }
+      })
+      .subscribe();
+    const t2 = setInterval(async () => {
+      const d = Math.round(pendingGm.current);
+      if (d <= 0) return;
+      pendingGm.current = 0;
+      const { data } = await supabase.rpc("explore_boss_hit" as never, { p_dmg: d, p_map: 10 + mapId } as never);
+      if (data) {
+        const prev = gmBossRef.current;
+        const b = data as Boss;
+        gmBossRef.current = b;
+        setGmBoss(b);
+        if (prev?.alive && !b.alive) setTimeout(() => void claimIfAny(b.kill_no, 10 + mapId), 1500);
+      }
+    }, 650);
+    return () => { clearInterval(t); clearInterval(t2); void supabase.removeChannel(ch); };
+  }, [mapId, claimIfAny]);
+  const pendingLoot = useRef<string | null>(null);
+
   useEffect(() => {
     void loadBoss().then(() => {
       const b = bossRef.current;
@@ -624,11 +668,13 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
     const sk = kit[i];
     if (!sk || m.dead || now < m.cds[i]) return false;
     const e = eff();
+    const dmgOf0 = (mult: number) => e.atk * mult * rnd(0.92, 1.08);
     const b = bossRef.current;
     const nearBoss = !!b?.alive && inCircle(m, EXPLORE_BOSS_AREA, 40);
     // alvo para golpes únicos
     let tgt: Mon | "boss" | null = null;
     if (sk.kind === "strike" || sk.kind === "drain") {
+      if (m.target === "gmboss" && gmBossRef.current?.alive && inCircle(m, GM_AREA, 80)) { m.cds[i] = now + sk.cd * 1000; m.act = now; m.castAt = now; float(m.x, m.y - 128, sk.name, sk.color, true); addFx({ kind: sk.fx, x: m.x, y: m.y - 40, x2: GM_AREA.x, y2: GM_AREA.y - 60, color: sk.color, dur: 450 }); hitGm(dmgOf0(sk.mult ?? 2), e.crit); return true; }
       if (m.target === "boss" && nearBoss) tgt = "boss";
       else {
         const mo = typeof m.target === "number" ? mons.current.find((x) => x.id === m.target && !x.dead) : null;
@@ -660,6 +706,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
         sendFx({ kind: sk.fx, x: c.x, y: c.y, r: sk.radius ?? 180, x2: m.x, y2: m.y, color: sk.color, dur: sk.fx === "cow" ? 900 : 700 });
         for (const mo of mons.current) if (!mo.dead && dist(mo, c) < (sk.radius ?? 180)) hitMon(mo, dmgOf(sk.mult ?? 2), e.crit, true, sk);
         if (nearBoss && dist(c, EXPLORE_BOSS_AREA) < (sk.radius ?? 180) + 160) hitBoss(dmgOf(sk.mult ?? 2), e.crit);
+        if (gmBossRef.current?.alive && dist(c, GM_AREA) < (sk.radius ?? 180) + 140) hitGm(dmgOf(sk.mult ?? 2), e.crit);
         sfx(sk.fx === "cow" ? "moo" : sk.fx === "meteor" ? "meteor" : "magic");
         break;
       }
@@ -751,6 +798,15 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
     bossAi.current.anim = bossAi.current.anim === "idle" ? "hit" : bossAi.current.anim;
     bossAi.current.animUntil = Math.max(bossAi.current.animUntil, performance.now() + 90);
     float(EXPLORE_BOSS_AREA.x + rnd(-70, 70), EXPLORE_BOSS_AREA.y - 150 + rnd(-30, 10), c ? `${fmt(Math.round(d))}!` : fmt(Math.round(d)), c ? "#ff8a3d" : mult > 1 ? "#7cf3ff" : "#ffd34d", c);
+  };
+  const hitGm = (dmg: number, crit: number) => {
+    const c = Math.random() * 100 < crit;
+    const d = dmg * (1 + teamInArena() * 0.15) * (c ? 2 : 1);
+    pendingGm.current += d;
+    const g = gmBossRef.current;
+    if (g) g.hp = Math.max(0, g.hp - d);
+    gmAi.current.anim = "hit"; gmAi.current.until = performance.now() + 90;
+    float(GM_AREA.x + rnd(-60, 60), GM_AREA.y - 150 + rnd(-30, 10), c ? `${fmt(Math.round(d))}!` : fmt(Math.round(d)), c ? "#ff8a3d" : "#fde047", c);
   };
   const hitMon = (mo: Mon, dmg: number, crit: number, skillHit = false, sk?: XSkill) => {
     const now = performance.now();
@@ -850,6 +906,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
         if (k.has("d") || k.has("arrowright")) vx += 1;
         if (!vx && !vy && m.target == null && m.tx == null && autoRef.current && !gatherRef.current) {
           if (inArena && b?.alive) m.target = "boss";
+          else if (gmBossRef.current?.alive && inCircle(m, GM_AREA)) m.target = "gmboss";
           else {
             const pinned = pinRef.current;
             const n = nearest(m, pinned != null ? 900 : 520, pinned);
@@ -861,6 +918,9 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
         if (m.target === "boss") {
           if (b?.alive && inCircle(m, EXPLORE_BOSS_AREA, 60)) tgt = { x: EXPLORE_BOSS_AREA.x, y: EXPLORE_BOSS_AREA.y };
           else m.target = null;
+        } else if (m.target === "gmboss") {
+          if (gmBossRef.current?.alive && inCircle(m, GM_AREA, 80)) tgt = { x: GM_AREA.x, y: GM_AREA.y };
+          else m.target = null;
         } else if (typeof m.target === "string" && m.target.startsWith("p:")) {
           const o = others.current.get(m.target.slice(2));
           if (o && !o.dead && canHit(modeRef.current, o.mode ?? "paz") && !(o.team && o.team === myTeamRef.current) && !inCircle(o, EXPLORE_CAMP) && !inCircle(m, EXPLORE_CAMP, -10)) tgt = { x: o.rx, y: o.ry };
@@ -869,7 +929,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
           const mo = mons.current.find((x) => x.id === m.target);
           if (mo && !mo.dead) tgt = mo; else m.target = null;
         }
-        const reach = m.target === "boss" ? range + 70 : range;
+        const reach = m.target === "boss" || m.target === "gmboss" ? range + 70 : range;
         if (!vx && !vy) {
           if (tgt && dist(tgt, m) > reach) { vx = tgt.x - m.x; vy = tgt.y - m.y; }
           else if (!tgt && m.tx != null && m.ty != null) {
@@ -908,6 +968,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
           m.face = tgt.x >= m.x ? 1 : -1;
           const dmg = e.atk * rnd(0.9, 1.1);
           if (m.target === "boss") { hitBoss(dmg, e.crit); sfx(ranged ? "arrow" : "hit"); }
+          else if (m.target === "gmboss") { hitGm(dmg, e.crit); sfx(ranged ? "arrow" : "hit"); }
           else if (typeof m.target === "string" && m.target.startsWith("p:")) {
             const id = m.target.slice(2);
             const c = Math.random() * 100 < e.crit;
@@ -956,6 +1017,25 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
               tele.current.push({ id: ++fid.current, kind: "circle", x: p.x, y: p.y, r: 85, start: now, at: now + 1900 + i * 150, dmg: 0.3, name: "Chuva Infernal" });
             }
           }
+        }
+        // chefe do GM ataca quem está na arena dele
+        const gmb = gmBossRef.current;
+        if (gmb?.alive && inCircle(m, GM_AREA)) {
+          const ga = gmAi.current;
+          ga.claw -= dt;
+          if (ga.claw <= 0) {
+            ga.claw = 2.2; ga.anim = "atk"; ga.until = now + 450;
+            const d = damageMe(stt.hp * 0.1 * BOSS_POW * 1.3);
+            float(m.x, m.y - 96, `-${fmt(Math.round(d))}`, "#ff4a5a");
+            addFx({ kind: "claw", x: m.x, y: m.y - 30, color: "#fde047", dur: 350 });
+          }
+        }
+        if (gmAi.current.until < now) gmAi.current.anim = "idle";
+        // coleta dos baús do chão
+        if (pendingLoot.current) {
+          const lc = store.s.explore.loot.find((x) => x.id === pendingLoot.current);
+          if (!lc) pendingLoot.current = null;
+          else if (dist(lc, m) < 60) { pendingLoot.current = null; openLootAt(lc.id); }
         }
         // avisos que explodem
         tele.current = tele.current.filter((t) => {
@@ -1110,6 +1190,9 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
     const m = me.current;
     if (dist({ x: wx, y: wy }, { x: MERCHANT.x, y: MERCHANT.y - 40 }) < 50) { setShop(true); return; }
     if (dist({ x: wx, y: wy }, { x: ALCHEMIST.x, y: ALCHEMIST.y - 40 }) < 45) { setShopTab("alchemy"); setShop(true); return; }
+    const lc = store.s.explore.loot.find((x) => x.map === mapId && dist(x, { x: wx, y: wy + 14 }) < 36);
+    if (lc) { if (dist(lc, m) < 60) openLootAt(lc.id); else { m.target = null; m.tx = lc.x; m.ty = lc.y + 10; pendingLoot.current = lc.id; } return; }
+    if (gmBossRef.current?.alive && dist({ x: wx, y: wy }, { x: GM_AREA.x, y: GM_AREA.y - 60 }) < 110) { m.target = "gmboss"; m.tx = null; return; }
     const ni = nodes.current.findIndex((n) => dist(n, { x: wx, y: wy + 10 }) < 34);
     if (ni >= 0) { startGather(ni); return; }
     const ai = XS().findIndex((_, i) => dist(altarPos(i), { x: wx, y: wy + 30 }) < 36);
@@ -1122,6 +1205,19 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
     if (bossRef.current?.alive && dist({ x: wx, y: wy }, { x: EXPLORE_BOSS_AREA.x, y: EXPLORE_BOSS_AREA.y - 60 }) < 120) { m.target = "boss"; m.tx = null; return; }
     m.target = null; m.tx = wx; m.ty = wy;
     addFx({ kind: "move", x: wx, y: wy, color: "#f3d98c", dur: 450 });
+  };
+  const openLootAt = (id: string) => {
+    const lc = store.s.explore.loot.find((x) => x.id === id);
+    if (!lc) return;
+    const r = store.openLoot(id);
+    if (r === "full") return toast.error("Mochila cheia! Libere espaço para pegar o baú");
+    if (!r) return;
+    const T = LOOT_TIERS[lc.tier];
+    addFx({ kind: "loot", x: lc.x, y: lc.y, r: 90, color: RARITIES[r.r].color, dur: 1400 });
+    float(lc.x, lc.y - 70, `✦ ${r.name}${r.trade ? " ⚖️" : ""}`, RARITIES[r.r].color, true);
+    sfx(r.r >= 8 ? "legend" : "chest");
+    setLoot((l) => [r, ...l].slice(0, 6));
+    toast.success(`${T.name}: ${r.name} (${RARITIES[r.r].name})${r.trade ? " ⚖️ negociável" : ""}`);
   };
   const goTo = (x: number, y: number) => { const m = me.current; m.target = null; m.tx = x; m.ty = y; gatherRef.current = null; };
   const startGather = (i: number) => {
@@ -1230,6 +1326,21 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
               </div>
             )}
 
+            {gmBoss?.alive && (
+              <>
+                <div className="xp-gm-arena" style={{ left: GM_AREA.x - GM_AREA.r, top: GM_AREA.y - GM_AREA.r, width: GM_AREA.r * 2, height: GM_AREA.r * 2 }} />
+                <div className="xp-boss xp-boss-gmsummon" style={{ left: GM_AREA.x - 110, top: GM_AREA.y - 200, width: 220, height: 220 }}>
+                  <span className="xp-name xp-name-boss" style={{ color: "#fde047" }}>✨ {GM_BOSS_NAME[mapId]} · invocado pelo GM</span>
+                  <span className="xp-boss-skin xp-boss-gm"><AbyssEmperor state={gmAi.current.anim === "idle" ? "idle" : gmAi.current.anim} /></span>
+                </div>
+              </>
+            )}
+            {s.explore.loot.filter((x) => x.map === mapId).map((lc) => (
+              <span key={lc.id} className="xp-loot" style={{ left: lc.x - 22, top: lc.y - 34, ["--c" as string]: LOOT_TIERS[lc.tier].color }} title={`${LOOT_TIERS[lc.tier].name} — clique para coletar`}>
+                <i className="xp-loot-beam" />
+                <LootChestArt color={LOOT_TIERS[lc.tier].color} gm={lc.src === "gm"} />
+              </span>
+            ))}
             {mons.current.map((mo) =>
               mo.dead ? null : (
                 <div key={mo.id} className={`xp-mon ${mo.leader ? "is-leader" : ""} ${mo.elite ? "is-elite" : ""} ${now - mo.hitAt < 150 ? "is-hit" : ""} ${now - mo.atkAt < 250 ? "is-atk" : ""} ${mo.stun > now ? "is-stun" : ""} ${mo.curse > now ? "is-curse" : ""}`} style={{ left: mo.x - (mo.leader ? 45 : mo.elite ? 30 : 23), top: mo.y - (mo.leader ? 90 : mo.elite ? 60 : 46) }}>
@@ -1296,6 +1407,22 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
           )}
           {MAP.theme !== "vale" && <div className={`xp-weather xp-weather-${MAP.theme}`} />}
           <div className="xp-mapname">{MAP.icon} {MAP.name}</div>
+          {gmBoss?.alive && dist(m, GM_AREA) < 650 && (
+            <div className="xp-bossbar xp-bossbar-gm">
+              <div className="flex items-center justify-between text-[11px] font-bold">
+                <span>✨ {GM_BOSS_NAME[mapId]} (GM)</span>
+                <span>{fmt(gmBoss.hp)} / {fmt(gmBoss.max_hp)}</span>
+              </div>
+              <span className="xp-bossbar-hp"><i style={{ width: `${(gmBoss.hp / gmBoss.max_hp) * 100}%`, background: "linear-gradient(90deg,#a16207,#fde047,#fff7cc)" }} /></span>
+            </div>
+          )}
+          {s.explore.loot.some((x) => x.map === mapId) && (
+            <div className="xp-lootbar" onPointerDown={(ev) => ev.stopPropagation()}>
+              🎁 {s.explore.loot.filter((x) => x.map === mapId).length} baús no chão —
+              <button className="xp-link" onClick={() => { const lc = s.explore.loot.find((x) => x.map === mapId); if (lc) { me.current.target = null; me.current.tx = lc.x; me.current.ty = lc.y + 10; pendingLoot.current = lc.id; } }}>ir coletar</button>
+            </div>
+          )}
+          <div className="xp-feedwrap"><FeedTicker /></div>
           {curSpot && !inArena && <div className="xp-where">{curSpot.name} · XP ×{curSpot.xpMul}{altarUntil.current[XS().indexOf(curSpot)] > now ? " · 🔮 altar +25%" : ""}</div>}
           {(() => {
             const inv = invasionNow();
@@ -1549,7 +1676,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
       {boxes && <BoxModal store={store} onClose={() => setBoxes(false)} />}
       {mountPick && <MountModal store={store} onClose={() => setMountPick(false)} />}
       {charTab && <CharModal store={store} tab={charTab} onTab={setCharTab} />}
-      {dev && isDev && <DevModal store={store} hero={hero} gm={gm} setGm={setGm} onClose={() => setDev(false)} />}
+      {dev && isDev && <DevModal store={store} hero={hero} gm={gm} setGm={setGm} mapId={mapId} onClose={() => setDev(false)} />}
       {market && <MarketModal store={store} me={uid} sellTo={market.sellTo} onClose={() => setMarket(null)} />}
       {inspect && (() => {
         const o = others.current.get(inspect);
@@ -1580,6 +1707,14 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
             <p className="xp-eyebrow">Chefe Mundial derrotado!</p>
             <h3 className="font-display text-2xl font-bold">Você ficou em {reward.rank}º de {reward.players}</h3>
             <div className="my-4 flex flex-wrap justify-center gap-3">
+              {reward.chests && reward.chests.length > 0 && (
+                <div className="w-full">
+                  <p className="mb-2 text-sm">🎁 Caíram <b>{reward.chests.length} baús</b> no chão {reward.gm ? "da arena do chefe do GM" : "do covil"} — clique neles para coletar!</p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {reward.chests.map((c) => <span key={c.id} style={{ width: 44, height: 44 }}><LootChestArt color={LOOT_TIERS[c.tier].color} gm={c.src === "gm"} /></span>)}
+                  </div>
+                </div>
+              )}
               {reward.items.map((it) => (
                 <div key={it.id} className="xp-reward-item" style={{ ["--rc" as string]: RARITIES[it.r].color }}>
                   <ItemIcon it={it} size={56} />
@@ -1594,8 +1729,8 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
                 <b style={{ color: RARITIES[reward.mount.m.r].color }}>{reward.mount.isNew ? "MONTARIA NOVA: " : "Montaria repetida (virou ouro): "}{reward.mount.m.name}</b>
               </div>
             )}
-            <p className="text-sm text-muted-foreground">+{fmt(reward.gold)} ouro · +{reward.tickets} pergaminhos · +{reward.chests} Baús de Diamante</p>
-            <button className="xp-btn xp-btn-gold mt-4" onClick={() => setReward(null)}>Pegar prêmios</button>
+            <p className="text-sm text-muted-foreground">+{fmt(reward.gold)} ouro · +{reward.tickets} pergaminhos</p>
+            <button className="xp-btn xp-btn-gold mt-4" onClick={() => { setReward(null); const lc = store.s.explore.loot.find((x) => x.map === mapId); if (lc) { me.current.target = null; me.current.tx = lc.x; me.current.ty = lc.y + 10; pendingLoot.current = lc.id; } }}>Ir coletar os baús</button>
           </div>
         </div>
       )}
@@ -1779,8 +1914,8 @@ function MountModal({ store, onClose }: { store: ReturnType<typeof useAdvStore>;
 }
 
 /** Ferramentas do desenvolvedor: só aparece para o dono e GMs */
-function DevModal({ store, hero, gm, setGm, onClose }: {
-  store: ReturnType<typeof useAdvStore>; hero: HeroId; gm: { on: boolean; god: boolean; mult: number };
+function DevModal({ store, hero, gm, setGm, onClose, mapId }: {
+  store: ReturnType<typeof useAdvStore>; hero: HeroId; gm: { on: boolean; god: boolean; mult: number }; mapId: number;
   setGm: (g: { on: boolean; god: boolean; mult: number }) => void; onClose: () => void;
 }) {
   const s = store.s;
@@ -1817,6 +1952,17 @@ function DevModal({ store, hero, gm, setGm, onClose }: {
             <span className="xdev-lbl text-[#22d3ee]">♾️ Imortal sempre que o GM estiver ligado</span>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">Imortal (não toma dano nem morre), ataque, vida e defesa multiplicados, anda 50% mais rápido e aparece com a tag <b className="xp-gm-tag">GM</b> para todos. O dano no Chefe Mundial continua limitado pelo servidor (0,25% da vida por golpe), então dá para tankar sem matar ele sozinho.</p>
+        </div>
+
+        <div className="xdev-box mt-3">
+          <p className="xp-eyebrow">Chefe do GM (só você e GMs podem invocar)</p>
+          <p className="mt-1 text-[12px]">Invoca o <b>{GM_BOSS_NAME[mapId]}</b> no meio do mapa <b>{mapById(mapId).name}</b>. Todos os jogadores do mapa são avisados. Derruba mais baús, com itens de grau alto e a maioria ⚖️ negociável.</p>
+          <button className="xp-btn xp-btn-gold mt-2" onClick={async () => {
+            const { data, error } = await supabase.rpc("gm_boss_summon" as never, { p_map: mapId } as never);
+            if (error) return toast.error("Sem permissão para invocar");
+            const b = data as unknown as Boss | null;
+            if (b?.alive) { toast.success(`${GM_BOSS_NAME[mapId]} invocado! (${fmt(b.max_hp)} de vida)`); onClose(); }
+          }}>✨ Invocar {GM_BOSS_NAME[mapId]}</button>
         </div>
 
         <div className="xdev-box mt-3">
@@ -2023,5 +2169,22 @@ function AlchemyPane({ store }: { store: ReturnType<typeof useAdvStore> }) {
         );
       })}
     </div>
+  );
+}
+
+/** baú colorido que cai no chão quando um chefe morre */
+function LootChestArt({ color, gm }: { color: string; gm?: boolean }) {
+  return (
+    <svg viewBox="0 0 44 40" width="44" height="40" className={`xlc ${gm ? "is-gm" : ""}`} aria-hidden>
+      <ellipse cx="22" cy="37" rx="16" ry="3" fill="#000" opacity=".4" />
+      <rect x="5" y="16" width="34" height="20" rx="3" fill={color} />
+      <rect x="5" y="16" width="34" height="20" rx="3" fill="#000" opacity=".25" />
+      <path d="M5 18 Q22 2 39 18 Z" fill={color} />
+      <path d="M5 18 Q22 6 39 18" stroke="#fff" strokeOpacity=".5" strokeWidth="1.5" fill="none" />
+      <rect x="19" y="12" width="6" height="24" fill="#3a2a1a" opacity=".55" />
+      <rect x="18" y="20" width="8" height="8" rx="1.5" fill="#fde047" stroke="#7a5410" strokeWidth="1" />
+      <path d="M8 22 h28" stroke="#fff" strokeOpacity=".25" />
+      {gm && <path d="M22 0 l2 5 l5 1 l-4 3 l1 5 l-4 -3 l-4 3 l1 -5 l-4 -3 l5 -1z" fill="#fde047" />}
+    </svg>
   );
 }

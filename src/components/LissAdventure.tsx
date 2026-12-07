@@ -1153,7 +1153,7 @@ export function CowArt() {
 }
 
 /** Anúncio que passa na tela quando alguém da guilda pega algo raro (estilo MIR4) */
-function FeedTicker() {
+export function FeedTicker() {
   const { queue } = useFeed();
   const row = queue[0];
   useEffect(() => {
