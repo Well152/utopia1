@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_app/exploracao")({
 
 function ExploracaoPage() {
   return (
-    <main className="page-shell">
+    <main className="page-shell xp-page">
       <PageHeader eyebrow="Jogo da guilda" title="Exploração" icon={<Compass className="h-7 w-7 text-primary" />} />
       <Exploration />
     </main>

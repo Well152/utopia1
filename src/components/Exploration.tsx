@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import {
-  Anchor, Code2, Crown, Crosshair, Home, LogOut, Mail, Map as MapIcon, Moon, Shield, ShoppingCart, Skull, Store, Swords, UserRound, UserPlus, Users, Zap,
+  Anchor, ChevronDown, ChevronUp, Code2, Crown, Crosshair, Home, LogOut, Mail, Map as MapIcon, Moon, Shield, ShoppingCart, Skull, Store, Swords, UserRound, UserPlus, Users, X, Zap,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -372,6 +372,24 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
 
   const vp = useRef<HTMLDivElement>(null);
   const [vpSize, setVpSize] = useState({ w: 900, h: 560 });
+  // painéis dentro do jogo (estilo MIR4): gaveta da direita e rastreador de spots da esquerda
+  type Panel = "spots" | "coleta" | "rank" | "equipe" | "social" | "itens";
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [tracker, setTracker] = useState(() => { try { return localStorage.getItem("xp-tracker") !== "0"; } catch { return true; } });
+  const [full, setFull] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  // tela cheia de verdade (API do navegador); se não der, o CSS faz a tela inteira
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    if (full && !document.fullscreenElement) el.requestFullscreen?.().catch(() => { /* fica no modo CSS */ });
+    if (!full && document.fullscreenElement === el) void document.exitFullscreen?.();
+  }, [full]);
+  useEffect(() => {
+    const f = () => { if (!document.fullscreenElement) setFull(false); };
+    document.addEventListener("fullscreenchange", f);
+    return () => document.removeEventListener("fullscreenchange", f);
+  }, []);
   const crossing = useRef(false);
   const gateMsg = useRef(0);
   // câmera 3D inclinada (estilo MIR4) — pode desligar para PC/celular fraco
@@ -1438,7 +1456,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
   const bossState = !boss?.alive ? "dead" : bossAi.current.anim !== "idle" ? bossAi.current.anim : rage ? "rage" : "idle";
 
   return (
-    <div className="xp-wrap">
+    <div ref={wrapRef} className={`xp-wrap ${panel ? "has-panel" : ""} ${full ? "is-full" : ""}`} style={{ ["--vph" as string]: `${vpSize.h}px` }}>
       <div className="xp-main">
         <div ref={vp} className={`xp-vp ${tilt3d ? "xp-3d" : ""} xp-sky-${MAP.theme}`} onPointerDown={onMapClick}
           style={tilt3d ? { perspective: `${CAM_D}px`, perspectiveOrigin: `50% ${CAM_Y * 100}%` } : undefined}>
@@ -1696,6 +1714,32 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
             </div>
           </div>
 
+          {/* rastreador de spots (como a lista de missões do MIR4) */}
+          <div className={`xp-tracker ${tracker ? "" : "is-min"}`} onPointerDown={(ev) => ev.stopPropagation()}>
+            <button className="xp-tracker-head" onClick={() => setTracker((v) => { const n = !v; try { localStorage.setItem("xp-tracker", n ? "1" : "0"); } catch { /* */ } return n; })}>
+              <span>🎯 Caça · {MAP.name}</span>{tracker ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+            {tracker && (
+              <>
+                {XS().map((sp, i) => {
+                  const alive = mons.current.some((x) => x.leader && x.spot === i);
+                  const t = Math.max(0, Math.round((leaderAt.current[i] - now) / 1000));
+                  return (
+                    <button key={sp.id} className={`xp-trow ${curSpot?.id === sp.id ? "is-on" : ""}`} onClick={() => goTo(sp.x, sp.y)} title={`Ir até ${sp.name}`}>
+                      <b>{sp.name}</b>
+                      <small>Nv {Math.max(1, s.best + sp.dl)} · XP ×{sp.xpMul} · {alive ? "👑 líder vivo" : isFinite(t) ? `👑 ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}` : "👑"}</small>
+                    </button>
+                  );
+                })}
+                <div className="xp-tmats">
+                  {(Object.keys(MATS) as MatKind[]).map((k) => (
+                    <span key={k} style={{ ["--c" as string]: MATS[k].color }} title={MATS[k].name}>{MATS[k].icon}<b>{s.explore.mats[k] ?? 0}</b></span>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
           {/* barra de habilidades + poções (estilo MIR4) */}
           <div className="xp-skillbar" onPointerDown={(ev) => ev.stopPropagation()}>
             <div className="xp-pots">
@@ -1721,14 +1765,34 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
             </div>
           </div>
         </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">
+        <p className="xp-hint mt-2 text-[11px] text-muted-foreground">
           Clique no chão para andar (ou W A S D) · clique num monstro para atacar · habilidades <b>1 2 3 4</b> · poções <b>5 6 7</b> · clique no <b>Mercador</b> do acampamento para comprar poções.
         </p>
       </div>
 
-      {/* painel lateral */}
-      <aside className="xp-side">
-        <div className="xp-panel p-3">
+      {/* trilho de abas da gaveta (dentro do jogo, lado direito) */}
+      <nav className="xp-rail" aria-label="Painéis">
+        {([
+          ["spots", "🎯", "Spots"], ["coleta", "🌿", "Coleta"], ["rank", "👑", "Ranking"],
+          ["equipe", "🛡️", "Equipe"], ["social", "💬", "Social"], ["itens", "🎁", "Itens"],
+        ] as [Panel, string, string][]).map(([k, ic, lb]) => (
+          <button key={k} className={panel === k ? "is-on" : ""} onClick={() => setPanel((p) => (p === k ? null : k))} title={lb}>
+            <span>{ic}</span><small>{lb}</small>
+            {k === "social" && fr.incoming.length > 0 && <i className="xp-rail-dot" />}
+            {k === "itens" && loot.length > 0 && <i className="xp-rail-dot" />}
+          </button>
+        ))}
+        <button className={full ? "is-on" : ""} onClick={() => setFull((f) => !f)} title="Tela cheia"><span>{full ? "🗗" : "⛶"}</span><small>{full ? "Sair" : "Tela"}</small></button>
+      </nav>
+
+      {/* gaveta (estilo MIR4) */}
+      <aside className={`xp-side xp-drawer ${panel ? "is-open" : ""}`} data-panel={panel ?? ""}>
+        <div className="xp-drawer-head">
+          <b>{({ spots: "Spots de caça", coleta: "Materiais de coleta", rank: "Ranking do chefe", equipe: "Equipe", social: "Amigos e jogadores", itens: "Últimos itens" } as Record<string, string>)[panel ?? "spots"]}</b>
+          <button onClick={() => setPanel(null)} aria-label="Fechar"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="xp-drawer-body">
+        <div className="xp-panel p-3" data-p="spots">
           <p className="xp-eyebrow">Spots de caça</p>
           <div className="mt-2 space-y-1">
             {XS().map((sp) => (
@@ -1749,7 +1813,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           </div>
         </div>
 
-        <div className="xp-panel p-3">
+        <div className="xp-panel p-3" data-p="coleta">
           <p className="xp-eyebrow">Materiais de coleta</p>
           <div className="mt-1 grid grid-cols-2 gap-1">
             {(Object.keys(MATS) as MatKind[]).map((k) => (
@@ -1763,7 +1827,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           </div>
         </div>
 
-        <div className="xp-panel p-3">
+        <div className="xp-panel p-3" data-p="rank">
           <p className="xp-eyebrow flex items-center gap-1"><Crown className="h-3 w-3" /> Ranking de dano no chefe</p>
           {!rank.length ? (
             <p className="mt-1 text-[11px] text-muted-foreground">Ninguém bateu ainda. O top 1 ganha 3 itens exclusivos!</p>
@@ -1781,7 +1845,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           <p className="mt-2 text-[10.5px] text-muted-foreground">Prêmio para todos que causarem dano: itens exclusivos (top 1 Divino+, top 3 Mítico+), ouro, pergaminhos e baús.</p>
         </div>
 
-        <div className="xp-panel p-3">
+        <div className="xp-panel p-3" data-p="equipe">
           <p className="xp-eyebrow flex items-center gap-1"><Users className="h-3 w-3" /> Equipe</p>
           {team ? (
             <div className="mt-1 space-y-1">
@@ -1820,7 +1884,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           )}
         </div>
 
-        <div className="xp-panel p-3">
+        <div className="xp-panel p-3" data-p="social">
           <p className="xp-eyebrow flex items-center gap-1"><UserPlus className="h-3 w-3" /> Amigos ({fr.friends.length})</p>
           {fr.incoming.length > 0 && (
             <div className="mt-1 space-y-1">
@@ -1842,7 +1906,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           </div>
         </div>
 
-        <div className="xp-panel p-3">
+        <div className="xp-panel p-3" data-p="social">
           <p className="xp-eyebrow flex items-center gap-1"><Zap className="h-3 w-3" /> Explorando agora ({online.length + 1})</p>
           <div className="mt-1 space-y-1">
             <div className="xp-mem"><span className="min-w-0 flex-1 truncate text-[12px] font-bold">{myName} (você)</span></div>
@@ -1858,8 +1922,9 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           </div>
         </div>
 
+        {!loot.length && <div className="xp-panel p-3" data-p="itens"><p className="text-[12px] text-muted-foreground">Nenhum item novo ainda. Cace nos spots e no chefe!</p></div>}
         {loot.length > 0 && (
-          <div className="xp-panel p-3">
+          <div className="xp-panel p-3" data-p="itens">
             <p className="xp-eyebrow">Últimos itens</p>
             <div className="mt-1 space-y-1">
               {loot.map((it) => (
@@ -1873,6 +1938,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
             <Link to="/aventura" className="xp-link mt-2"><Swords className="h-3 w-3" /> Equipar na Aventura</Link>
           </div>
         )}
+        </div>
       </aside>
 
       {shop && <ShopModal store={store} tab={shopTab} setTab={setShopTab} onClose={() => { setShop(false); setShopTab("shop"); }} />}
