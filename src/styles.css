@@ -2751,8 +2751,8 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 .xp-tracker { position: absolute; z-index: 12; left: 10px; top: 150px; width: 250px; display: grid; gap: 2px; padding: .35rem;
   border-radius: .7rem; background: linear-gradient(90deg, rgb(10 9 14 / .78), rgb(10 9 14 / .35)); border-left: 2px solid rgb(217 181 90 / .7); }
 .xp-tracker.is-min { width: auto; }
-.xp-tracker-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .15rem .3rem; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #f3d98c; }
-.xp-trow { display: grid; text-align: left; padding: .28rem .4rem; border-radius: .45rem; border: 1px solid transparent; }
+.xp-tracker-head { background: transparent; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .15rem .3rem; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #f3d98c; }
+.xp-trow { display: grid; text-align: left; background: transparent; padding: .28rem .4rem; border-radius: .45rem; border: 1px solid transparent; }
 .xp-trow b { font-size: 12px; color: #f5ecd7; font-weight: 700; line-height: 1.2; }
 .xp-trow small { font-size: 10px; color: rgb(255 255 255 / .6); }
 .xp-trow:hover { background: rgb(255 255 255 / .06); }
@@ -2777,5 +2777,8 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
   .xp-drawer { width: calc(100% - 16px); }
 }
 @media (min-width: 761px) and (max-width: 1320px) {
-  .xp-rail { right: auto; left: 10px; flex-direction: column; }
+  .xp-rail { right: auto; left: 10px; }
+  .xp-rail button { width: 2.2rem; height: 2.2rem; }
+  .xp-rail button span { font-size: 15px; }
+  .xp-rail button small { display: none; }
 }
