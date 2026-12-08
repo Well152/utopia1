@@ -67,3 +67,14 @@ export function RealMonster({ kind, moving, attacking }: { kind: string; moving?
     </span>
   );
 }
+
+/** Liss 3D (modelo do Blender) renderizada em quadros — usada nas Terras Selvagens. */
+const LISS_N = { idle: 8, move: 8, attack: 6 } as const;
+export function Liss3D({ st }: { st: "idle" | "move" | "attack" }) {
+  return (
+    <span className={`liss3d is-${st}`} aria-hidden>
+      <i className="mon-real-sh" />
+      <i className="mon-real-img" style={{ backgroundImage: `url(/selva/mob/liss-${st}.webp)`, ["--n" as string]: LISS_N[st] }} />
+    </span>
+  );
+}

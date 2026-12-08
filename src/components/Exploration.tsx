@@ -11,7 +11,7 @@ import {
 } from "@/game/adventure";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 import { MonsterSprite } from "@/game/sprites";
-import { REAL_MONS, SelvaDeco, SelvaGround } from "@/game/selvaArt";
+import { REAL_MONS, SelvaDeco, SelvaGround, Liss3D } from "@/game/selvaArt";
 import { SELVA, selvaBlocked, selvaPath } from "@/game/selvaMap";
 import { ItemIcon } from "@/game/ItemArt";
 import { sfx, unlockAudio } from "@/game/sfx";
@@ -1582,7 +1582,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
                 </span>
                 <span className="xp-hp xp-hp-p"><i style={{ width: `${(o.hp / Math.max(1, o.mhp)) * 100}%` }} /></span>
                 <span className="xp-fig" style={{ transform: `scaleX(${o.face})` }}>
-                  <HeroSprite id={o.hero} pose={o.dead ? "dead" : performance.now() - o.act < 250 ? (RANGED.includes(o.hero) ? "shoot" : "attack") : "idle"} />
+                  {mapId === 4 && o.hero === "liss" && !o.dead ? <Liss3D st={performance.now() - o.act < 250 ? "attack" : "idle"} /> : <HeroSprite id={o.hero} pose={o.dead ? "dead" : performance.now() - o.act < 250 ? (RANGED.includes(o.hero) ? "shoot" : "attack") : "idle"} />}
                 </span>
               </div>
             ))}
@@ -1598,7 +1598,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
               {m.shield > 0 && <span className="xp-shield-bubble" />}
               {m.buffs.length > 0 && <span className="xp-buff-aura" style={{ ["--c" as string]: HEROES[hero].color }} />}
               <span className="xp-fig" style={{ transform: `scaleX(${m.face})` }}>
-                <HeroSprite id={hero} weapon={lk.weapon} wr={lk.wr} look={lk.look} pose={m.dead ? "dead" : now - m.castAt < 350 ? "cast" : now - m.act < 220 ? (ranged ? "shoot" : "attack") : m.tx != null || keys.current.size ? "walk" : "idle"} />
+                {mapId === 4 && hero === "liss" && !m.dead ? <Liss3D st={now - m.act < 220 || now - m.castAt < 350 ? "attack" : (m.tx != null || keys.current.size) && !(m.riding && mount) ? "move" : "idle"} /> : <HeroSprite id={hero} weapon={lk.weapon} wr={lk.wr} look={lk.look} pose={m.dead ? "dead" : now - m.castAt < 350 ? "cast" : now - m.act < 220 ? (ranged ? "shoot" : "attack") : m.tx != null || keys.current.size ? "walk" : "idle"} />}
               </span>
             </div>
 
