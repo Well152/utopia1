@@ -1,10 +1,9 @@
 import { isMuted } from "./sfx";
-import { neuralSay, stopNeural } from "./neuralVoice";
+import { ensureNeural, neuralSay, neuralState, onNeuralChange, stopNeural } from "./neuralVoice";
 
 /**
- * Voz falada da Liss — vozes femininas estilo anime.
- * Usa as vozes neurais/do sistema que o navegador tem (Edge: Francisca/Thalita Natural; Chrome: Google português;
- * Windows: Maria; Mac: Luciana) e aplica um "jeito de personagem" (tom, ritmo, entonação e falas típicas).
+ * Voz falada da Liss — voz neural (Kokoro, ver neuralVoice.ts) com "jeitos" de anime
+ * (tom, ritmo e falas típicas). Não usa mais a voz do navegador.
  */
 /** np/nr: quanto a voz neural sobe o tom e a velocidade final para esse jeito */
 export type AnimeStyle = { id: string; name: string; emoji: string; desc: string; pitch: number; rate: number; excite: number; pre: string[]; happyPre: string[]; tail?: string; sample: string; np: number; nr: number };
@@ -21,14 +20,11 @@ export const ANIME_VOICES: AnimeStyle[] = [
 
 const KEY = "liss-voice";
 const SKEY = "liss-voice-style2";
-const VKEY = "liss-voice-name";
 let on = true;
 let style = "kawaii";
-let voiceName = "";
 try {
   on = localStorage.getItem(KEY) !== "0";
   style = localStorage.getItem(SKEY) || "kawaii";
-  voiceName = localStorage.getItem(VKEY) || "";
 } catch { /* */ }
 if (!ANIME_VOICES.some((v) => v.id === style)) style = "kawaii";
 
@@ -37,22 +33,15 @@ const emit = () => subs.forEach((f) => f(on));
 export const isVoiceOn = () => on;
 export const voiceStyle = () => style;
 export const voiceStyleInfo = () => ANIME_VOICES.find((v) => v.id === style) ?? ANIME_VOICES[0];
-export const chosenVoiceName = () => voiceName;
 export function setVoice(v: boolean) {
   on = v;
   try { localStorage.setItem(KEY, v ? "1" : "0"); } catch { /* */ }
-  if (!v) { try { window.speechSynthesis?.cancel(); } catch { /* */ } stopNeural(); }
+  if (!v) { stopNeural(); pending = null; }
   emit();
 }
 export function setVoiceStyle(id: string) {
   style = id;
   try { localStorage.setItem(SKEY, id); } catch { /* */ }
-  emit();
-}
-export function setVoiceName(n: string) {
-  voiceName = n;
-  try { localStorage.setItem(VKEY, n); } catch { /* */ }
-  pickVoice();
   emit();
 }
 export function onVoiceChange(f: (v: boolean) => void) { subs.add(f); return () => subs.delete(f); }
@@ -62,30 +51,6 @@ export function openVoicePicker() {
   window.dispatchEvent(new CustomEvent("liss-voice-picker"));
 }
 
-// ---------- vozes do navegador ----------
-const FEMALE = /francisca|thalita|maria|luciana|vit[oó]ria|camila|leila|yara|manuela|brenda|elza|giovanna|leticia|let[ií]cia|female|feminina|google portugu|fernanda|raquel|joana|catarina/i;
-const MALE = /daniel|ant[oô]nio|donato|fabio|f[aá]bio|humberto|julio|j[uú]lio|nicolau|valerio|val[eé]rio|felipe|duarte|cristiano|male\b/i;
-
-export function femaleVoices(): SpeechSynthesisVoice[] {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
-  const all = window.speechSynthesis.getVoices();
-  const pt = all.filter((v) => /^pt/i.test(v.lang));
-  const fem = pt.filter((v) => FEMALE.test(v.name) || !MALE.test(v.name));
-  // neurais (Natural/Online/Google) primeiro, depois pt-BR
-  const score = (v: SpeechSynthesisVoice) => (/natural|online|neural/i.test(v.name) ? 0 : /google/i.test(v.name) ? 1 : 2) * 2 + (/BR/i.test(v.lang) ? 0 : 1);
-  return fem.sort((a, b) => score(a) - score(b));
-}
-
-let voice: SpeechSynthesisVoice | null = null;
-function pickVoice() {
-  const list = femaleVoices();
-  voice = (voiceName && list.find((v) => v.name === voiceName)) || list[0] || null;
-}
-if (typeof window !== "undefined" && "speechSynthesis" in window) {
-  pickVoice();
-  window.speechSynthesis.onvoiceschanged = () => { pickVoice(); emit(); };
-}
-export const currentVoiceName = () => voice?.name ?? "";
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
@@ -111,27 +76,20 @@ function clean(text: string) {
     .slice(0, 240);
 }
 
+/** fala só com a voz neural; se ela ainda está carregando, guarda a última fala e diz quando ficar pronta */
+let pending: { text: string; st: AnimeStyle; at: number } | null = null;
 function say(text: string, st: AnimeStyle) {
-  const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
-  synth?.cancel();
-  // voz neural (Kokoro) quando o jogador ligou e ela já carregou; senão, a do navegador
-  if (neuralSay(text, st.np, st.nr)) return;
-  stopNeural();
-  if (!synth) return;
-  if (!voice) pickVoice();
-  const parts = text.match(/[^.!?…]+[.!?…~]*/g) ?? [text];
-  for (const part of parts) {
-    const p = part.replace(/~/g, "").trim();
-    if (!p) continue;
-    const u = new SpeechSynthesisUtterance(p);
-    if (voice) u.voice = voice;
-    u.lang = voice?.lang ?? "pt-BR";
-    const excited = /!/.test(part), ask = /\?/.test(part);
-    u.pitch = Math.min(2, st.pitch + (excited ? st.excite + 0.05 : ask ? 0.06 : 0) + Math.random() * 0.03);
-    u.rate = Math.min(1.6, st.rate + (excited ? st.excite : 0));
-    u.volume = 0.92;
-    synth.speak(u);
-  }
+  if (neuralSay(text, st.np, st.nr)) { pending = null; return; }
+  pending = { text, st, at: Date.now() };
+  ensureNeural();
+}
+if (typeof window !== "undefined") {
+  onNeuralChange(() => {
+    if (neuralState() === "ready" && pending && Date.now() - pending.at < 20000 && on && !isMuted()) {
+      const p = pending; pending = null;
+      neuralSay(p.text, p.st.np, p.st.nr);
+    }
+  });
 }
 
 export function speak(text: string) {

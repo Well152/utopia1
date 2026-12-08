@@ -84,12 +84,12 @@ onmessage = async (e) => {
 `;
 
 type State = "off" | "loading" | "ready" | "error";
-const KEY = "liss-neural";
+const OKKEY = "liss-neural-ok"; // já baixou uma vez (está no cache do navegador)
 const NKEY = "liss-neural-voice";
-let enabled = false;
 let chosen = "dora-alpha";
+let cached = false;
 try {
-  enabled = localStorage.getItem(KEY) === "1";
+  cached = localStorage.getItem(OKKEY) === "1";
   chosen = localStorage.getItem(NKEY) || "dora-alpha";
 } catch { /* */ }
 if (!NEURAL_VOICES.some((v) => v.id === chosen)) chosen = "dora";
@@ -106,7 +106,6 @@ let curRate = 1;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
-export const neuralEnabled = () => enabled;
 export const neuralState = () => state;
 export const neuralProgress = () => pct;
 export const neuralError = () => errMsg;
@@ -120,17 +119,22 @@ export function setNeuralVoice(id: string) {
   emit();
 }
 
-export function setNeuralEnabled(v: boolean) {
-  enabled = v;
-  try { localStorage.setItem(KEY, v ? "1" : "0"); } catch { /* */ }
-  if (v) ensureNeural(); else stopNeural();
-  emit();
+/** destrava o áudio do navegador (precisa de um clique/toque do jogador) */
+export function unlockAudio() {
+  try {
+    if (!ctx) ctx = new AudioContext();
+    if (ctx.state === "suspended") void ctx.resume();
+  } catch { /* */ }
 }
 
 function onMsg(e: MessageEvent) {
   const m = e.data;
   if (m.type === "progress") { pct = m.pct; emit(); }
-  else if (m.type === "ready") { state = "ready"; pct = 100; emit(); }
+  else if (m.type === "ready") {
+    state = "ready"; pct = 100;
+    try { localStorage.setItem(OKKEY, "1"); } catch { /* */ }
+    emit();
+  }
   else if (m.type === "error") {
     if (state === "loading") { state = "error"; errMsg = m.msg; emit(); }
     else console.warn("[voz neural]", m.msg);
@@ -138,8 +142,10 @@ function onMsg(e: MessageEvent) {
 }
 
 /** começa a baixar/carregar o modelo (só uma vez) */
-export function ensureNeural() {
-  if (!neuralSupported() || worker) return;
+export function ensureNeural(force = false) {
+  if (!neuralSupported()) return;
+  if (worker && !(force && state === "error")) return;
+  if (worker) { try { worker.terminate(); } catch { /* */ } worker = null; }
   state = "loading"; pct = 0; errMsg = ""; emit();
   try {
     const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" }));
@@ -180,11 +186,9 @@ export function stopNeural() {
  * Retorna false se ainda não está pronta (aí quem chamou usa a voz do navegador).
  */
 export function neuralSay(text: string, pitch = 1.12, rate = 1, voiceId = chosen): boolean {
-  if (!enabled || state !== "ready" || !worker) return false;
-  try {
-    if (!ctx) ctx = new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume();
-  } catch { return false; }
+  if (state !== "ready" || !worker) return false;
+  unlockAudio();
+  if (!ctx) return false;
   stopNeural();
   const v = NEURAL_VOICES.find((x) => x.id === voiceId) ?? NEURAL_VOICES[0];
   curRate = Math.max(0.8, Math.min(1.35, pitch));
@@ -199,5 +203,10 @@ export function neuralSay(text: string, pitch = 1.12, rate = 1, voiceId = chosen
   return true;
 }
 
-// se já estava ligada numa visita anterior, carrega sozinha (do cache, sem baixar de novo)
-if (typeof window !== "undefined" && enabled) setTimeout(() => ensureNeural(), 2500);
+// já baixada antes: carrega do cache logo; senão começa no primeiro clique/toque do jogador
+if (typeof window !== "undefined" && neuralSupported()) {
+  if (cached) setTimeout(() => ensureNeural(), 1500);
+  const first = () => { unlockAudio(); ensureNeural(); window.removeEventListener("pointerdown", first); window.removeEventListener("keydown", first); };
+  window.addEventListener("pointerdown", first);
+  window.addEventListener("keydown", first);
+}
