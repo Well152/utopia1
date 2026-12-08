@@ -67,6 +67,9 @@ const MON_COLORS: Record<MonsterKind, [string, string]> = {
 };
 const RANGED: HeroId[] = ["kael", "nyra", "grigri", "rubi"];
 const SPEED = 230;
+// câmera 3D (estilo MIR4): inclinação do chão, distância da perspectiva e altura do herói na tela
+const TILT = 50, CAM_D = 950, CAM_Y = 0.64;
+const TILT_SIN = Math.sin((TILT * Math.PI) / 180), TILT_COS = Math.cos((TILT * Math.PI) / 180);
 const BOSS_NAME = "Imperador do Abismo";
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -103,6 +106,8 @@ function ExplorationInner({ uid }: { uid: string }) {
     void loadNames([uid]).then(() => setMyName(nameOf(uid)));
   }, [uid]);
   const [playing, setPlaying] = useState(false);
+  // mundo aberto: ao passar pela fronteira, a próxima região começa onde você chegou
+  const spawnRef = useRef<{ x: number; y: number; hp: number } | null>(null);
   const [mapId, setMapId] = useState<number>(() => { try { return Number(localStorage.getItem("xp-map")) || 1; } catch { return 1; } });
   useEffect(() => { try { localStorage.setItem("xp-map", String(mapId)); } catch { /* */ } }, [mapId]);
   const hero = s.explore.hero && s.heroes[s.explore.hero]?.owned ? s.explore.hero : null;
@@ -116,7 +121,27 @@ function ExplorationInner({ uid }: { uid: string }) {
     );
   }
   if (!playing || !hero) return <HeroPick uid={uid} store={store} hero={hero} mapId={mapId} setMapId={setMapId} onEnter={(h) => { store.setExploreHero(h); unlockAudio(); setPlaying(true); }} />;
-  return <World key={mapId} uid={uid} myName={myName} hero={hero} store={store} mapId={mapId} onExit={() => setPlaying(false)} />;
+  return (
+    <World key={mapId} uid={uid} myName={myName} hero={hero} store={store} mapId={mapId} onExit={() => setPlaying(false)}
+      spawn={spawnRef.current}
+      onCross={(to, x, y, hp) => { spawnRef.current = { x, y, hp }; setMapId(to); }} />
+  );
+}
+
+/* ------------------------------ fronteira entre regiões (mundo aberto) ------------------------------ */
+function Frontier({ side, to, lvl }: { side: "l" | "r"; to: ReturnType<typeof mapById>; lvl: number }) {
+  const locked = lvl < to.minLvl;
+  return (
+    <>
+      <div className={`xp-frontier is-${side} ${locked ? "is-locked" : ""}`} style={{ left: side === "r" ? EXPLORE_W - 60 : 0, height: EXPLORE_H }} />
+      {[260, 750, 1240].map((y) => (
+        <span key={y} className={`xp-frontier-sign ${locked ? "is-locked" : ""}`} style={{ left: side === "r" ? EXPLORE_W - 70 : 70, top: y }}>
+          {side === "l" ? "⬅ " : ""}{to.icon} {to.name}{side === "r" ? " ➡" : ""}
+          <small>{locked ? `🔒 Nível ${to.minLvl}` : `Nv ${to.minLvl}+ · XP ×${to.xp}`}</small>
+        </span>
+      ))}
+    </>
+  );
 }
 
 /* ------------------------------ escolher herói ------------------------------ */
@@ -277,7 +302,7 @@ type Fx = { id: number; kind: string; x: number; y: number; x2?: number; y2?: nu
 type Tele = { id: number; kind: "circle" | "line"; x: number; y: number; x2?: number; y2?: number; r: number; at: number; start: number; dmg: number; name: string };
 
 /* ------------------------------ mundo ------------------------------ */
-function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myName: string; hero: HeroId; store: ReturnType<typeof useAdvStore>; onExit: () => void; mapId: number }) {
+function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { uid: string; myName: string; hero: HeroId; store: ReturnType<typeof useAdvStore>; onExit: () => void; mapId: number; spawn?: { x: number; y: number; hp: number } | null; onCross?: (to: number, x: number, y: number, hp: number) => void }) {
   CUR_MAP = mapId;
   const MAP = mapById(mapId);
   const BOSS_NAME = MAP.boss;
@@ -314,6 +339,13 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
 
   const vp = useRef<HTMLDivElement>(null);
   const [vpSize, setVpSize] = useState({ w: 900, h: 560 });
+  const crossing = useRef(false);
+  const gateMsg = useRef(0);
+  // câmera 3D inclinada (estilo MIR4) — pode desligar para PC/celular fraco
+  const [tilt3d, setTilt3d] = useState(() => { try { return localStorage.getItem("xp-3d") !== "0"; } catch { return true; } });
+  useEffect(() => { try { localStorage.setItem("xp-3d", tilt3d ? "1" : "0"); } catch { /* */ } }, [tilt3d]);
+  const [banner, setBanner] = useState<string | null>(spawn ? `${mapById(mapId).icon} ${mapById(mapId).name}` : null);
+  useEffect(() => { if (!banner) return; const t = setTimeout(() => setBanner(null), 2800); return () => clearTimeout(t); }, [banner]);
   useEffect(() => {
     if (!vp.current) return;
     const ro = new ResizeObserver(() => setVpSize({ w: vp.current!.clientWidth, h: vp.current!.clientHeight }));
@@ -323,7 +355,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
 
   // ---- estado da simulação (refs) ----
   const me = useRef({
-    x: EXPLORE_CAMP.x, y: EXPLORE_CAMP.y, tx: null as number | null, ty: null as number | null, hp: st.hp, dead: 0, cd: 0, face: 1 as 1 | -1, act: 0, hurtAt: 0,
+    x: spawn?.x ?? EXPLORE_CAMP.x, y: spawn?.y ?? EXPLORE_CAMP.y, tx: null as number | null, ty: null as number | null, hp: spawn ? Math.max(1, Math.min(st.hp, spawn.hp)) : st.hp, dead: 0, cd: 0, face: 1 as 1 | -1, act: 0, hurtAt: 0,
     target: null as number | "boss" | string | null, cds: [0, 0, 0, 0], shield: 0,
     buffs: [] as { until: number; atk?: number; aspd?: number; crit?: number; def?: number; regen?: number; icon: string; name: string }[],
     potCd: 0, castAt: 0, castName: "", riding: false,
@@ -991,7 +1023,21 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
         m.riding = !!mt && !(tgt && dist(tgt, m) <= reach + 60);
         const spd = SPEED * (m.riding && mt ? 1 + mt.speed / 100 : 1) * (gmRef.current.on ? 1.5 : 1);
         if (len > 0.01) {
-          m.x = Math.max(30, Math.min(EXPLORE_W - 30, m.x + (vx / len) * spd * dt));
+          const nx = m.x + (vx / len) * spd * dt;
+          // fronteira do mundo aberto: anda direto para a região vizinha (se tiver nível)
+          const to = nx > EXPLORE_W - 24 && mapId < EXPLORE_MAPS.length ? mapId + 1 : nx < 24 && mapId > 1 ? mapId - 1 : 0;
+          if (to && !m.dead && !crossing.current) {
+            const M2 = mapById(to);
+            if (store.s.lvl >= M2.minLvl || isDev) {
+              crossing.current = true;
+              onCross?.(to, to > mapId ? 70 : EXPLORE_W - 70, m.y, m.hp);
+            } else if (now - gateMsg.current > 2500) {
+              gateMsg.current = now;
+              toast.error(`🔒 ${M2.icon} ${M2.name} libera no nível ${M2.minLvl} (você está no ${store.s.lvl}).`);
+              m.tx = null;
+            }
+          }
+          m.x = Math.max(30, Math.min(EXPLORE_W - 30, nx));
           m.y = Math.max(60, Math.min(EXPLORE_H - 20, m.y + (vy / len) * spd * dt));
           if (Math.abs(vx) > 0.5) m.face = vx > 0 ? 1 : -1;
         }
@@ -1232,27 +1278,49 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
     x: Math.max(0, Math.min(EXPLORE_W - vpSize.w, me.current.x - vpSize.w / 2)),
     y: Math.max(0, Math.min(EXPLORE_H - vpSize.h, me.current.y - vpSize.h / 2)),
   };
+  // projeção da câmera 3D: ponto do chão → tela (e o inverso para o clique)
+  const proj = (x: number, y: number) => {
+    const mm = me.current, dx = x - mm.x, dy = y - mm.y;
+    const sc = CAM_D / Math.max(60, CAM_D - dy * TILT_SIN);
+    return { sx: vpSize.w / 2 + dx * sc, sy: vpSize.h * CAM_Y + dy * TILT_COS * sc, s: sc };
+  };
   const onMapClick = (e: React.PointerEvent) => {
     unlockAudio();
     const r = vp.current!.getBoundingClientRect();
-    const wx = e.clientX - r.left + cam.x, wy = e.clientY - r.top + cam.y;
     const m = me.current;
-    if (dist({ x: wx, y: wy }, { x: MERCHANT.x, y: MERCHANT.y - 40 }) < 50) { setShop(true); return; }
-    if (dist({ x: wx, y: wy }, { x: ALCHEMIST.x, y: ALCHEMIST.y - 40 }) < 45) { setShopTab("alchemy"); setShop(true); return; }
-    const lc = store.s.explore.loot.find((x) => x.map === mapId && dist(x, { x: wx, y: wy + 14 }) < 36);
+    const cx = e.clientX - r.left, cy = e.clientY - r.top;
+    let wx: number, wy: number;
+    if (tilt3d) {
+      const u = cy - vpSize.h * CAM_Y;
+      const den = CAM_D * TILT_COS + u * TILT_SIN;
+      if (den < 40) return; // clicou no céu
+      const dy = (u * CAM_D) / den;
+      const sc = CAM_D / (CAM_D - dy * TILT_SIN);
+      wx = m.x + (cx - vpSize.w / 2) / sc; wy = m.y + dy;
+    } else { wx = cx + cam.x; wy = cy + cam.y; }
+    // acerta objetos em pé: no 3D compara na tela, no 2D no chão
+    const near = (ox: number, oy: number, h: number, rad: number) => {
+      if (!tilt3d) return dist({ x: wx, y: wy }, { x: ox, y: oy - h }) < rad;
+      const p = proj(ox, oy);
+      return Math.hypot(cx - p.sx, cy - (p.sy - h * p.s)) < rad * p.s;
+    };
+    if (near(MERCHANT.x, MERCHANT.y, 40, 50)) { setShop(true); return; }
+    if (near(ALCHEMIST.x, ALCHEMIST.y, 40, 45)) { setShopTab("alchemy"); setShop(true); return; }
+    const lc = store.s.explore.loot.find((x) => x.map === mapId && near(x.x, x.y, 14, 36));
     if (lc) { if (dist(lc, m) < 60) openLootAt(lc.id); else { m.target = null; m.tx = lc.x; m.ty = lc.y + 10; pendingLoot.current = lc.id; } return; }
-    if (gmBossRef.current?.alive && dist({ x: wx, y: wy }, { x: GM_AREA.x, y: GM_AREA.y - 60 }) < 110) { m.target = "gmboss"; m.tx = null; return; }
-    const ni = nodes.current.findIndex((n) => dist(n, { x: wx, y: wy + 10 }) < 34);
+    if (gmBossRef.current?.alive && near(GM_AREA.x, GM_AREA.y, 60, 110)) { m.target = "gmboss"; m.tx = null; return; }
+    const ni = nodes.current.findIndex((n) => near(n.x, n.y, 10, 34));
     if (ni >= 0) { startGather(ni); return; }
-    const ai = XS().findIndex((_, i) => dist(altarPos(i), { x: wx, y: wy + 30 }) < 36);
+    const ai = XS().findIndex((_, i) => { const ap = altarPos(i); return near(ap.x, ap.y, 30, 36); });
     if (ai >= 0) { useAltar(ai); return; }
-    const pl = [...others.current.values()].find((o) => dist({ x: o.rx, y: o.ry - 40 }, { x: wx, y: wy }) < 40);
+    const pl = [...others.current.values()].find((o) => near(o.rx, o.ry, 40, 40));
     if (pl) { setInspect(pl.id); return; }
-    if (dist({ x: m.x, y: m.y - 40 }, { x: wx, y: wy }) < 34) { setCharTab("gear"); return; }
-    const mo = mons.current.find((x) => !x.dead && dist(x, { x: wx, y: wy - 20 }) < 40);
+    if (near(m.x, m.y, 40, 34)) { setCharTab("gear"); return; }
+    const mo = mons.current.find((x) => !x.dead && near(x.x, x.y, 20, 40));
     if (mo) { m.target = mo.id; m.tx = null; return; }
-    if (bossRef.current?.alive && dist({ x: wx, y: wy }, { x: EXPLORE_BOSS_AREA.x, y: EXPLORE_BOSS_AREA.y - 60 }) < 120) { m.target = "boss"; m.tx = null; return; }
-    m.target = null; m.tx = wx; m.ty = wy;
+    if (bossRef.current?.alive && near(EXPLORE_BOSS_AREA.x, EXPLORE_BOSS_AREA.y, 60, 120)) { m.target = "boss"; m.tx = null; return; }
+    // pode clicar além da fronteira: o herói anda até a região vizinha
+    m.target = null; m.tx = Math.max(-40, Math.min(EXPLORE_W + 40, wx)); m.ty = Math.max(60, Math.min(EXPLORE_H - 20, wy));
     addFx({ kind: "move", x: wx, y: wy, color: "#f3d98c", dur: 450 });
   };
   const openLootAt = (id: string) => {
@@ -1318,9 +1386,28 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
   return (
     <div className="xp-wrap">
       <div className="xp-main">
-        <div ref={vp} className="xp-vp" onPointerDown={onMapClick}>
-          <div className={`xp-world xp-map-${MAP.theme}`} style={{ width: EXPLORE_W, height: EXPLORE_H, transform: `translate(${-cam.x}px, ${-cam.y}px)` }}>
+        <div ref={vp} className={`xp-vp ${tilt3d ? "xp-3d" : ""} xp-sky-${MAP.theme}`} onPointerDown={onMapClick}
+          style={tilt3d ? { perspective: `${CAM_D}px`, perspectiveOrigin: `50% ${CAM_Y * 100}%` } : undefined}>
+          <div className={`xp-world xp-map-${MAP.theme}`}
+            style={tilt3d
+              ? { width: EXPLORE_W, height: EXPLORE_H, ["--tilt" as string]: `${TILT}deg`, transformOrigin: `${m.x}px ${m.y}px`, transform: `translate(${vpSize.w / 2 - m.x}px, ${vpSize.h * CAM_Y - m.y}px) rotateX(${TILT}deg)` }
+              : { width: EXPLORE_W, height: EXPLORE_H, transform: `translate(${-cam.x}px, ${-cam.y}px)` }}>
+            {/* mundo aberto: as regiões vizinhas aparecem do outro lado da fronteira */}
+            {mapId > 1 && (
+              <div className={`xp-neigh xp-map-${mapById(mapId - 1).theme}`} style={{ left: -EXPLORE_W, width: EXPLORE_W, height: EXPLORE_H }}>
+                <ExploreGround />
+                <ExploreDeco near={tilt3d ? { x: m.x + EXPLORE_W, y: m.y } : undefined} />
+              </div>
+            )}
+            {mapId < EXPLORE_MAPS.length && (
+              <div className={`xp-neigh xp-map-${mapById(mapId + 1).theme}`} style={{ left: EXPLORE_W, width: EXPLORE_W, height: EXPLORE_H }}>
+                <ExploreGround />
+                <ExploreDeco near={tilt3d ? { x: m.x - EXPLORE_W, y: m.y } : undefined} />
+              </div>
+            )}
             <ExploreGround />
+            {mapId > 1 && <Frontier side="l" to={mapById(mapId - 1)} lvl={s.lvl} />}
+            {mapId < EXPLORE_MAPS.length && <Frontier side="r" to={mapById(mapId + 1)} lvl={s.lvl} />}
             <span className="xp-zone-lbl" style={{ left: EXPLORE_CAMP.x, top: EXPLORE_CAMP.y - EXPLORE_CAMP.r + 8 }}>🏕️ Acampamento · zona segura</span>
             {XS().map((sp) => (
               <span key={sp.id} className="xp-zone-lbl" style={{ left: sp.x, top: sp.y - sp.r + 8 }}>{sp.name} · Nv {Math.max(1, s.best + sp.dl)} · XP ×{sp.xpMul}</span>
@@ -1336,7 +1423,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
               ),
             )}
 
-            <ExploreDeco />
+            <ExploreDeco near={tilt3d ? { x: m.x, y: m.y } : undefined} />
             {nodes.current.map((n, i) => {
               const ready = n.readyAt <= now;
               const g = gatherRef.current?.node === i ? gatherRef.current : null;
@@ -1451,6 +1538,8 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
               <span key={f.id} className={`xp-float ${f.big ? "is-big" : ""}`} style={{ left: f.x, top: f.y, color: f.c, opacity: 1 - (now - f.at) / 1300, transform: `translate(-50%, ${-(now - f.at) / 25}px) scale(${f.big ? 1 + Math.max(0, 0.4 - (now - f.at) / 600) : 1})` }}>{f.t}</span>
             ))}
           </div>
+          {tilt3d && <div className="xp-fog3d" />}
+          {banner && <div className="xp-region-banner" key={banner}><small>Você entrou em</small><b>{banner}</b><span>{MAP.desc}</span></div>}
 
           {boss && (inArena || dist(m, EXPLORE_BOSS_AREA) < 700) && (
             <div className={`xp-bossbar ${rage ? "is-rage" : ""}`}>
@@ -1526,6 +1615,7 @@ function World({ uid, myName, hero, store, onExit, mapId }: { uid: string; myNam
             <button onClick={() => goTo(EXPLORE_CAMP.x, EXPLORE_CAMP.y)} title="Voltar ao acampamento"><Home className="h-4 w-4" /><span>Base</span></button>
             <button onClick={() => goTo(EXPLORE_BOSS_AREA.x - 170, EXPLORE_BOSS_AREA.y + 130)} title="Ir até o chefe mundial"><Skull className="h-4 w-4 text-[#ff6b6b]" /><span>Chefe</span></button>
             <button onClick={onExit} title="Trocar de mapa ou de herói"><MapIcon className="h-4 w-4" /><span>Mapas</span></button>
+            <button className={tilt3d ? "is-on" : ""} onClick={() => setTilt3d((v) => !v)} title="Câmera 3D inclinada (estilo MIR4). Desligue se o jogo ficar lento."><span className="text-base leading-none">🎥</span><span>{tilt3d ? "3D" : "2D"}</span></button>
           </div>
 
           {/* status + buffs */}

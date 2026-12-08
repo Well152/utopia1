@@ -175,18 +175,25 @@ export const ExploreGround = memo(function ExploreGround() {
 });
 
 /** decoração com profundidade (fica atrás/na frente conforme a altura) */
-export const ExploreDeco = memo(function ExploreDeco() {
+/** decoração com profundidade. Com a câmera 3D, só desenha o que está perto (near) para ficar leve. */
+function DecoInner({ nx, ny }: { nx?: number; ny?: number }) {
+  const list = nx == null || ny == null ? DECO : DECO.filter((d) => Math.abs(d.x - nx) < 1250 && d.y > ny - 1450 && d.y < ny + 650);
   return (
     <>
-      {DECO.map((d, i) => (
-        <span key={i} className={`xd xd-${d.k}`} style={{ left: d.x, top: d.y, ["--s" as string]: d.s }}>
+      {list.map((d) => (
+        <span key={`${d.x}-${d.y}`} className={`xd xd-${d.k}`} style={{ left: d.x, top: d.y, ["--s" as string]: d.s }}>
           <DecoArt k={d.k} />
         </span>
       ))}
       <Camp />
     </>
   );
-});
+}
+const DecoMemo = memo(DecoInner);
+export function ExploreDeco({ near }: { near?: { x: number; y: number } }) {
+  // arredonda para não redesenhar a cada passo
+  return <DecoMemo nx={near ? Math.round(near.x / 250) * 250 : undefined} ny={near ? Math.round(near.y / 250) * 250 : undefined} />;
+}
 
 function DecoArt({ k }: { k: DecoKind }) {
   switch (k) {
