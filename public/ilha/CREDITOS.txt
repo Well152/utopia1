@@ -1,3 +1,0 @@
-Ilha dos Ninjas (mapa 4 da Exploração)
-- Mapa, objetos e monstros: projeto "Zelda" de Clear Code (github.com/clear-code-projects/Zelda), licença CC0.
-- Arte: "Ninja Adventure Asset Pack" de Pixel-boy e AAA (pixel-boy.itch.io/ninja-adventure-asset-pack), licença CC0.

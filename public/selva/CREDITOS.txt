@@ -1,0 +1,7 @@
+Terras Selvagens (mapa 4 da Exploração) — todo o material é CC0 (domínio público, sem exigência de crédito).
+Mesmo assim, registramos de onde veio:
+- Texturas do chão (grama, terra, folhas, areia, pedra, neve): ambientCG (ambientcg.com), CC0.
+- Árvores, pinheiros, pedras e arbustos: "Stylized Nature MegaKit" de Quaternius, CC0.
+- Monstros Lobisomem, Yeti, Golem de Pedra e Zumbi: Grab3D (grab3d.com), CC0.
+- Monstros Orc, Demônio, Demônio Azul e Criatura: Quaternius, CC0.
+O desenho do mapa (biomas, rio, lago, estradas e pontes) foi gerado para este site.

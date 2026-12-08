@@ -11,8 +11,8 @@ import {
 } from "@/game/adventure";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 import { MonsterSprite } from "@/game/sprites";
-import { IlhaDeco, IlhaGround } from "@/game/ilhaArt";
-import { ILHA, ilhaBlocked, ilhaPath } from "@/game/ilhaMap";
+import { REAL_MONS, SelvaDeco, SelvaGround } from "@/game/selvaArt";
+import { SELVA, selvaBlocked, selvaPath } from "@/game/selvaMap";
 import { ItemIcon } from "@/game/ItemArt";
 import { sfx, unlockAudio } from "@/game/sfx";
 import { Avatar } from "@/components/Avatar";
@@ -29,16 +29,16 @@ type Mon = {
   id: number; spot: number; x: number; y: number; hp: number; max: number; atk: number; lvl: number; elite: boolean;
   kind: MonsterKind; c1: string; c2: string; dead: number; cd: number; aggro: boolean; hitAt: number; face: 1 | -1; stun: number; curse: number; atkAt: number; leader?: boolean;
 };
-const MON_NAME: Record<MonsterKind, string> = { slime: "Geleia", bat: "Morcego", mushroom: "Cogumelo", ghost: "Fantasma", eye: "Olho Maldito", golem: "Golem", skeleton: "Esqueleto", imp: "Diabrete", spider: "Aranha", plant: "Planta Carnívora", snake: "Serpente", bamboo: "Bambu Vivo", spirit: "Espírito", raccoon: "Guaxinim Gigante", squid: "Lula da Areia" };
+const MON_NAME: Record<MonsterKind, string> = { slime: "Geleia", bat: "Morcego", mushroom: "Cogumelo", ghost: "Fantasma", eye: "Olho Maldito", golem: "Golem", skeleton: "Esqueleto", imp: "Diabrete", spider: "Aranha", plant: "Planta Carnívora", snake: "Serpente", lobisomem: "Lobisomem", yeti: "Yeti", golemr: "Golem de Pedra", zumbi: "Zumbi", criatura: "Criatura das Sombras", orc: "Orc", demonio: "Demônio", demazul: "Demônio Azul" };
 const LEADER_RESPAWN = 180000;
 /** mapa atual (só existe um mundo aberto por vez) */
 let CUR_MAP = 1;
 const XS = () => spotsFor(CUR_MAP);
-/** tamanho do mundo atual (a Ilha dos Ninjas é maior que os outros mapas) */
+/** tamanho do mundo atual (as Terras Selvagens são bem maiores que os outros mapas) */
 const WORLD = { w: EXPLORE_W, h: EXPLORE_H };
 const ISLAND = () => CUR_MAP === 4;
-/** dá para pisar aqui? (só a ilha tem água, penhascos e árvores que bloqueiam) */
-const walkable = (x: number, y: number) => !ISLAND() || !ilhaBlocked(x, y);
+/** dá para pisar aqui? (só as Terras Selvagens têm água e pedras que bloqueiam) */
+const walkable = (x: number, y: number) => !ISLAND() || !selvaBlocked(x, y);
 /** empurra um ponto para o chão livre mais próximo */
 function freeSpot(p: { x: number; y: number }) {
   if (walkable(p.x, p.y)) return p;
@@ -53,17 +53,17 @@ const DEF_LAYOUT = { camp: { ...EXPLORE_CAMP }, boss: { ...EXPLORE_BOSS_AREA }, 
 function applyLayout(mapId: number) {
   CUR_MAP = mapId;
   const isl = mapId === 4;
-  Object.assign(WORLD, isl ? { w: ILHA.w, h: ILHA.h } : { w: EXPLORE_W, h: EXPLORE_H });
-  Object.assign(EXPLORE_CAMP, isl ? ILHA.camp : DEF_LAYOUT.camp);
-  Object.assign(EXPLORE_BOSS_AREA, isl ? ILHA.boss : DEF_LAYOUT.boss);
-  Object.assign(GM_AREA, isl ? ILHA.gm : { x: 1150, y: 820, r: 170 });
-  Object.assign(MERCHANT, isl ? { x: ILHA.camp.x - 90, y: ILHA.camp.y + 70 } : DEF_LAYOUT.merchant);
-  Object.assign(ALCHEMIST, isl ? { x: ILHA.camp.x + 95, y: ILHA.camp.y - 60 } : DEF_LAYOUT.alch);
+  Object.assign(WORLD, isl ? { w: SELVA.w, h: SELVA.h } : { w: EXPLORE_W, h: EXPLORE_H });
+  Object.assign(EXPLORE_CAMP, isl ? SELVA.camp : DEF_LAYOUT.camp);
+  Object.assign(EXPLORE_BOSS_AREA, isl ? SELVA.boss : DEF_LAYOUT.boss);
+  Object.assign(GM_AREA, isl ? SELVA.gm : { x: 1150, y: 820, r: 170 });
+  Object.assign(MERCHANT, isl ? { x: SELVA.camp.x - 90, y: SELVA.camp.y + 70 } : DEF_LAYOUT.merchant);
+  Object.assign(ALCHEMIST, isl ? { x: SELVA.camp.x + 95, y: SELVA.camp.y - 60 } : DEF_LAYOUT.alch);
 }
 /** arena do chefe invocado pelo GM (meio do mapa) */
 const GM_AREA = { x: 1150, y: 820, r: 170 };
-const GM_BOSS_NAME = ["", "Avatar do Caos", "Avatar do Gelo Primordial", "Avatar do Fim dos Tempos", "Avatar da Tempestade Ninja"];
-const SECRET_BOSS_NAME = ["", "Guardião da Sala Secreta", "Guardião Congelado", "Guardião Infernal", "Guardião da Ilha"];
+const GM_BOSS_NAME = ["", "Avatar do Caos", "Avatar do Gelo Primordial", "Avatar do Fim dos Tempos", "Avatar da Fúria Selvagem"];
+const SECRET_BOSS_NAME = ["", "Guardião da Sala Secreta", "Guardião Congelado", "Guardião Infernal", "Guardião das Terras Selvagens"];
 const INV_PERIOD = 360000, INV_LEN = 90000;
 /** invasão: a cada 6 min um spot (o mesmo para todos) fica com XP ×2 por 1min30 */
 const invasionNow = (t = Date.now()) => ({ spot: Math.floor(t / INV_PERIOD) % XS().length, active: t % INV_PERIOD < INV_LEN, left: INV_LEN - (t % INV_PERIOD), next: INV_PERIOD - (t % INV_PERIOD) });
@@ -92,7 +92,7 @@ const MON_COLORS: Record<MonsterKind, [string, string]> = {
   slime: ["#5bd16f", "#c9ffd2"], bat: ["#4b3a7a", "#c9a0ff"], mushroom: ["#d9473f", "#fff2e0"], ghost: ["#cfd8ff", "#7d8bd6"],
   eye: ["#9b3ad9", "#ffd1ff"], golem: ["#6b6b7a", "#ffb34d"], skeleton: ["#e8e2d0", "#7a6f5a"], imp: ["#c43a2a", "#ffe0a0"],
   spider: ["#3a2a4a", "#ff5fae"], plant: ["#3f9e5a", "#ff8fc4"], snake: ["#7fbf4a", "#ffe27a"],
-  bamboo: ["#6aa84f", "#d9ead3"], spirit: ["#9fc5e8", "#ffffff"], raccoon: ["#7f6000", "#d9d2c3"], squid: ["#e69138", "#fff2cc"],
+  lobisomem: ["#555", "#ddd"], yeti: ["#eef", "#9cf"], golemr: ["#777", "#9c6"], zumbi: ["#6a8", "#a85"], criatura: ["#bbb", "#888"], orc: ["#7c4", "#4af"], demonio: ["#c22", "#222"], demazul: ["#28c", "#fc4"],
 };
 const RANGED: HeroId[] = ["kael", "nyra", "grigri", "rubi"];
 const SPEED = 230;
@@ -1052,12 +1052,12 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
             vx = m.tx - m.x; vy = m.ty - m.y;
             if (Math.hypot(vx, vy) < 6) { m.tx = null; vx = vy = 0; }
           }
-          // na ilha anda pelo caminho (contorna água, penhascos e árvores)
+          // nas Terras Selvagens anda pelo caminho (contorna água e pedras)
           if ((vx || vy) && ISLAND()) {
             const dx2 = m.x + vx, dy2 = m.y + vy;
             let P = pathRef.current;
             if (!P || Math.hypot(P.tx - dx2, P.ty - dy2) > 40 || (tgt && now - P.at > 700)) {
-              P = pathRef.current = { tx: dx2, ty: dy2, at: now, pts: ilhaPath(m.x, m.y, dx2, dy2) };
+              P = pathRef.current = { tx: dx2, ty: dy2, at: now, pts: selvaPath(m.x, m.y, dx2, dy2) };
             }
             while (P.pts.length > 1 && Math.hypot(P.pts[0].x - m.x, P.pts[0].y - m.y) < 16) P.pts.shift();
             const aim = P.pts[0];
@@ -1088,7 +1088,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           }
           const px2 = Math.max(30, Math.min(WORLD.w - 30, nx));
           const py2 = Math.max(60, Math.min(WORLD.h - 20, m.y + (vy / len) * spd * dt));
-          // água, penhascos e árvores da ilha: desliza pela parede em vez de atravessar
+          // água e pedras: desliza pela borda em vez de atravessar
           if (walkable(px2, py2) || !walkable(m.x, m.y)) { m.x = px2; m.y = py2; }
           else if (walkable(px2, m.y)) m.x = px2;
           else if (walkable(m.x, py2)) m.y = py2;
@@ -1459,7 +1459,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
                 <ExploreDeco theme={mapById(mapId + 1).theme} near={tilt3d ? { x: m.x - WORLD.w, y: m.y } : undefined} />
               </div>
             )}
-            {mapId === 4 ? <IlhaGround /> : <ExploreGround />}
+            {mapId === 4 ? <SelvaGround near={m} /> : <ExploreGround />}
             {mapId > 1 && mapId <= CHAIN_MAPS && <Frontier side="l" to={mapById(mapId - 1)} lvl={s.lvl} />}
             {mapId < CHAIN_MAPS && <Frontier side="r" to={mapById(mapId + 1)} lvl={s.lvl} />}
             <span className="xp-zone-lbl" style={{ left: EXPLORE_CAMP.x, top: EXPLORE_CAMP.y - EXPLORE_CAMP.r + 8 }}>🏕️ Acampamento · zona segura</span>
@@ -1478,7 +1478,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
             )}
 
             {mapId === 4
-              ? <><IlhaDeco near={tilt3d ? { x: m.x, y: m.y } : undefined} /><Camp /></>
+              ? <><SelvaDeco near={m} /><Camp /></>
               : <ExploreDeco theme={MAP.theme} near={tilt3d ? { x: m.x, y: m.y } : undefined} />}
             {nodes.current.map((n, i) => {
               const ready = n.readyAt <= now;
@@ -1543,11 +1543,11 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
             ))}
             {mons.current.map((mo) =>
               mo.dead ? null : (
-                <div key={mo.id} className={`xp-mon ${mo.leader ? "is-leader" : ""} ${mo.elite ? "is-elite" : ""} ${now - mo.hitAt < 150 ? "is-hit" : ""} ${now - mo.atkAt < 250 ? "is-atk" : ""} ${mo.stun > now ? "is-stun" : ""} ${mo.curse > now ? "is-curse" : ""}`} style={{ left: mo.x - (mo.leader ? 45 : mo.elite ? 30 : 23), top: mo.y - (mo.leader ? 90 : mo.elite ? 60 : 46) }}>
+                <div key={mo.id} className={`xp-mon ${mo.kind in REAL_MONS ? "is-real" : ""} ${mo.leader ? "is-leader" : ""} ${mo.elite ? "is-elite" : ""} ${now - mo.hitAt < 150 ? "is-hit" : ""} ${now - mo.atkAt < 250 ? "is-atk" : ""} ${mo.stun > now ? "is-stun" : ""} ${mo.curse > now ? "is-curse" : ""}`} style={monBox(mo)}>
                   {mo.leader && <span className="xp-leader-name">👑 Líder {MON_NAME[mo.kind]} · Nv {mo.lvl}</span>}
                   <span className="xp-hp"><i style={{ width: `${(mo.hp / mo.max) * 100}%` }} /></span>
                   {mo.elite && <span className="xp-elite">ELITE</span>}
-                  <span className="xp-mon-fig" style={{ transform: `scaleX(${mo.face})` }}><MonsterSprite kind={mo.kind} c1={mo.c1} c2={mo.c2} elite={mo.elite} boss={mo.leader} moving={mo.aggro} /></span>
+                  <span className="xp-mon-fig" style={{ transform: `scaleX(${mo.face})` }}><MonsterSprite kind={mo.kind} c1={mo.c1} c2={mo.c2} elite={mo.elite} boss={mo.leader} moving={mo.aggro && now - mo.atkAt > 600} attacking={now - mo.atkAt < 600} /></span>
                   {me.current.target === mo.id && <span className="xp-tgt" />}
                   {mo.stun > now && <span className="xp-stun">💫</span>}
                 </div>
@@ -1636,7 +1636,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           })()}
           {m.dead > 0 && <div className="xp-dead">Você caiu… voltando em {Math.ceil((m.dead - now) / 1000)}s</div>}
 
-          <div className={`xp-mini ${mapId === 4 ? "is-ilha" : ""}`} onPointerDown={(ev) => { ev.stopPropagation(); const r = (ev.currentTarget as HTMLDivElement).getBoundingClientRect(); goTo(((ev.clientX - r.left) / r.width) * WORLD.w, ((ev.clientY - r.top) / r.height) * WORLD.h); }}>
+          <div className={`xp-mini ${mapId === 4 ? "is-selva" : ""}`} onPointerDown={(ev) => { ev.stopPropagation(); const r = (ev.currentTarget as HTMLDivElement).getBoundingClientRect(); goTo(((ev.clientX - r.left) / r.width) * WORLD.w, ((ev.clientY - r.top) / r.height) * WORLD.h); }}>
             <i className="xp-mini-camp" style={{ left: `${(EXPLORE_CAMP.x / WORLD.w) * 100}%`, top: `${(EXPLORE_CAMP.y / WORLD.h) * 100}%` }} />
             {XS().map((sp) => <i key={sp.id} className="xp-mini-spot" style={{ left: `${(sp.x / WORLD.w) * 100}%`, top: `${(sp.y / WORLD.h) * 100}%`, background: sp.ground }} />)}
             <i className="xp-mini-boss" style={{ left: `${(EXPLORE_BOSS_AREA.x / WORLD.w) * 100}%`, top: `${(EXPLORE_BOSS_AREA.y / WORLD.h) * 100}%` }} />
@@ -2034,6 +2034,15 @@ function xpNeed(lvl: number) {
   return Math.round(30 * Math.pow(1.16, lvl - 1));
 }
 
+/** caixa do monstro na tela: os monstros 3D ocupam a figura inteira (no modo 3D nada pode sair da caixa) */
+function monBox(mo: Mon): React.CSSProperties {
+  const R = REAL_MONS[mo.kind];
+  if (R) {
+    const s = R.s * (mo.leader ? 1.35 : mo.elite ? 1.15 : 1), w = 285 * s, h = 255 * s;
+    return { left: mo.x - w / 2, top: mo.y - h + 42 * s, width: w, height: h };
+  }
+  return { left: mo.x - (mo.leader ? 45 : mo.elite ? 30 : 23), top: mo.y - (mo.leader ? 90 : mo.elite ? 60 : 46) };
+}
 function makeMon(id: number, spot: number, sp: ExploreSpot, best: number): Mon {
   const p = spawnPoint(sp);
   const b = exploreMonster(sp, best);

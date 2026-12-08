@@ -3,7 +3,7 @@
  * Um grupo de heróis anda sozinho pelos cenários, luta, ganha ouro, XP e equipamentos.
  * O progresso fica salvo no navegador (por conta) e continua rendendo offline.
  */
-import { ILHA } from "./ilhaMap";
+import { SELVA } from "./selvaMap";
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { pushFeedRow, type FeedRow } from "@/game/feed";
@@ -229,8 +229,8 @@ export function itemScore(it: Item) {
 /* ------------------------------------------------------------------ */
 /* Cenários e monstros                                                 */
 /* ------------------------------------------------------------------ */
-/** bamboo/spirit/raccoon/squid: monstros em pixel art da Ilha dos Ninjas (Ninja Adventure, CC0) */
-export type MonsterKind = "slime" | "bat" | "mushroom" | "ghost" | "eye" | "golem" | "skeleton" | "imp" | "spider" | "plant" | "snake" | "bamboo" | "spirit" | "raccoon" | "squid";
+/** os 8 últimos são monstros 3D das Terras Selvagens (Grab3D e Quaternius, CC0) */
+export type MonsterKind = "slime" | "bat" | "mushroom" | "ghost" | "eye" | "golem" | "skeleton" | "imp" | "spider" | "plant" | "snake" | "lobisomem" | "yeti" | "golemr" | "zumbi" | "criatura" | "orc" | "demonio" | "demazul";
 type MonDef = { kind: MonsterKind; name: string; c1: string; c2: string };
 export type Deco =
   | "trees" | "hills" | "dunes" | "swamp" | "crystals" | "pines" | "volcano" | "pillars" | "towers" | "clouds"
@@ -808,19 +808,19 @@ export const EXPLORE_MAPS: ExploreMap[] = [
       { name: "Campos de Cinzas", kinds: ["imp", "skeleton", "plant"] }, { name: "Rio de Sangue", kinds: ["snake", "spider", "ghost"] },
       { name: "Cidadela Negra", kinds: ["skeleton", "golem", "imp"] }, { name: "Fornalha Demoníaca", kinds: ["golem", "eye", "imp"] },
       { name: "Portão do Caos", kinds: ["ghost", "eye", "spider"] }, { name: "Coração do Inferno", kinds: ["imp", "golem", "eye"] },
-    ] },  { id: 4, name: "Ilha dos Ninjas", icon: "🏝️", desc: "Mapa aberto enorme: campos, planalto nevado, ponte e deserto. Monstros +10 níveis, XP ×1,4.", minLvl: 1, dl: 10, xp: 1.4, ex: 1.2, luck: 1.5, theme: "ilha",
-    boss: "Rei Bambu Ancestral", spots: [] },
+    ] },  { id: 4, name: "Terras Selvagens", icon: "🌄", desc: "O maior mundo aberto: floresta, pântano, montanhas com neve, cânion, deserto, rio e lago. Monstros +10 níveis, XP ×1,4.", minLvl: 1, dl: 10, xp: 1.4, ex: 1.2, luck: 1.5, theme: "selva",
+    boss: "Colosso da Montanha", spots: [] },
 ];
-/** só os mapas 1–3 se ligam pela fronteira; a ilha é separada (entra pelo menu Mapas) */
+/** só os mapas 1–3 se ligam pela fronteira; as Terras Selvagens são separadas (entra pelo menu Mapas) */
 export const CHAIN_MAPS = 3;
 export const mapById = (id?: number | null) => EXPLORE_MAPS.find((m) => m.id === id) ?? EXPLORE_MAPS[0];
 /** spots de um mapa (mesmas posições, mais fortes nos mapas seguintes) */
 export function spotsFor(mapId = 1): ExploreSpot[] {
   const M = mapById(mapId);
   if (M.id === 1) return EXPLORE_SPOTS;
-  if (M.id === 4) return ILHA.spots.map((sp, i) => {
+  if (M.id === 4) return SELVA.spots.map((sp, i) => {
     const base = EXPLORE_SPOTS[i];
-    return { ...base, id: `i${i + 1}`, name: sp.name, x: sp.x, y: sp.y, r: sp.r, kinds: sp.kinds as MonsterKind[], ground: "transparent",
+    return { ...base, id: `i${i + 1}`, name: sp.name, x: sp.x, y: sp.y, r: sp.r, kinds: sp.kinds.map((k) => (k === "golem" ? "golemr" : k)) as MonsterKind[], ground: "transparent",
       dl: base.dl + M.dl, xpMul: Math.round(base.xpMul * M.xp * 10) / 10, exChance: base.exChance * M.ex, exLuck: base.exLuck * M.luck };
   });
   return EXPLORE_SPOTS.map((sp, i) => ({
