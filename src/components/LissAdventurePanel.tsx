@@ -1323,7 +1323,7 @@ function ShopTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =
                 <div key={k.id} className={`shop-skin ${on ? "is-on" : ""}`} style={{ ["--rc" as string]: RARITIES[k.r].color }}>
                   <span className="shop-skin-r">{RARITIES[k.r].name}</span>
                   <span className="shop-skin-fig">
-                    <HeroSprite id={k.hero} pose="idle" look={{ o1: k.o1, o2: k.o2, head: k.head, hc1: k.hc1, hc2: k.hc2, back: k.back, bc1: k.bc1, bc2: k.bc2, aura: k.aura, skinId: k.id }} weapon={RARITIES[k.r].color} wr={k.r} />
+                    <HeroSprite id={k.hero} pose="idle" look={{ o1: k.o1, o2: k.o2, head: k.head, hc1: k.hc1, hc2: k.hc2, back: k.back, bc1: k.bc1, bc2: k.bc2, aura: k.aura }} weapon={RARITIES[k.r].color} wr={k.r} />
                   </span>
                   <b style={{ color: RARITIES[k.r].color }}>{k.name}</b>
                   <small className="text-muted-foreground">{HEROES[k.hero].name}{k.aura ? " · com aura" : ""}</small>

@@ -18,7 +18,7 @@ const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency"
 
 function RubiShow({ skin }: { skin?: string }) {
   const k = skinById(skin);
-  const look = k ? { o1: k.o1, o2: k.o2, head: k.head, hc1: k.hc1, hc2: k.hc2, back: k.back, bc1: k.bc1, bc2: k.bc2, aura: k.aura, skinId: k.id } : {};
+  const look = k ? { o1: k.o1, o2: k.o2, head: k.head, hc1: k.hc1, hc2: k.hc2, back: k.back, bc1: k.bc1, bc2: k.bc2, aura: k.aura } : {};
   return <HeroSprite id="rubi" pose="idle" look={look} weapon="#ff4fd8" wr={7} />;
 }
 

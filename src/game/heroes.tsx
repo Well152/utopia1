@@ -14,7 +14,7 @@ export function lookOf(s: Save, h: HeroId): { look: Look; weapon: string | null;
   const w = s.heroes[h].eq.weapon;
   // skin do herói substitui roupa, cabeça e costas
   const base = sk
-    ? { o1: sk.o1, o2: sk.o2, head: sk.head, hc1: sk.hc1, hc2: sk.hc2, back: sk.back, bc1: sk.bc1, bc2: sk.bc2, aura: sk.aura, skinId: sk.id }
+    ? { o1: sk.o1, o2: sk.o2, head: sk.head, hc1: sk.hc1, hc2: sk.hc2, back: sk.back, bc1: sk.bc1, bc2: sk.bc2, aura: sk.aura }
     : { o1: o?.c1, o2: o?.c2, head: hd?.id, hc1: hd?.c1, hc2: hd?.c2, back: bk?.id, bc1: bk?.c1, bc2: bk?.c2 };
   return {
     look: {
@@ -39,55 +39,8 @@ export function HeroSprite(props: { id: HeroId; pose: LissPose; weapon?: string 
   );
 }
 
-/* ---------------- Samy (id interno "rubi") — sprites da ficha original do dono ----------------
- * Cada quadro foi recortado da arte enviada (fundo transparente), sem redesenhar.
- * Fica no mesmo padrão dos outros heróis: viewBox 100×150, pés em y≈142, grupo .l-all
- * (recebe as animações de pulo, dano, morte e recuo do CSS) e classes pose-*.
- * As poses trocam o quadro: parada, andando (2 quadros), correndo (2), atirando (2) e habilidade (2). */
-const SAMY_FRAMES = {
-  idle: { x: 19.52, y: 14.0, w: 62.44, h: 128.0 },
-  walk1: { x: 19.53, y: 20.66, w: 71.01, h: 121.34 },
-  walk2: { x: 19.52, y: 14.0, w: 62.44, h: 128.0 },
-  run1: { x: 24.12, y: 27.19, w: 73.57, h: 114.81 },
-  run2: { x: 14.27, y: 29.48, w: 72.14, h: 112.52 },
-  shoot1: { x: 5.21, y: 35.37, w: 80.89, h: 106.63 },
-  shoot2: { x: -3.24, y: 35.66, w: 76.22, h: 106.34 },
-  cast1: { x: 0.7, y: 30.49, w: 112.59, h: 111.51 },
-  cast2: { x: -5.24, y: 33.7, w: 107.93, h: 108.3 },
-} as const;
-type SamyFrame = keyof typeof SAMY_FRAMES;
-const SAMY_SKIN_FILTER: Record<string, string> = {
-  "sk-rubi-noite": "brightness(.82) saturate(1.25)",
-  "sk-rubi-gelo": "hue-rotate(185deg) saturate(.9) brightness(1.08)",
-  "sk-rubi-estrela": "hue-rotate(320deg) brightness(1.12) saturate(1.15)",
-  "sk-rubi-apoiadora": "saturate(1.25) contrast(1.05)",
-};
-function SamySprite({ pose, skin }: { pose: LissPose; skin?: string }) {
-  const f = (name: SamyFrame, cls: string) => {
-    const r = SAMY_FRAMES[name];
-    return <image key={cls} className={`sf ${cls}`} href={`/heroes/samy/${name}.webp`} x={r.x} y={r.y} width={r.w} height={r.h} preserveAspectRatio="none" />;
-  };
-  return (
-    <svg viewBox="0 0 100 150" className={`liss hero-samy pose-${pose}`} aria-hidden overflow="visible">
-      <ellipse className="l-shadow" cx="50" cy="146" rx="20" ry="3.5" fill="#000" opacity=".35" />
-      <g className="l-all" style={{ filter: skin ? SAMY_SKIN_FILTER[skin] : undefined }}>
-        {f("idle", "sf-idle")}
-        {f("walk1", "sf-walk1")}
-        {f("walk2", "sf-walk2")}
-        {f("run1", "sf-run1")}
-        {f("run2", "sf-run2")}
-        {f("shoot1", "sf-shoot1")}
-        {f("shoot2", "sf-shoot2")}
-        {f("cast1", "sf-cast1")}
-        {f("cast2", "sf-cast2")}
-      </g>
-    </svg>
-  );
-}
-
 function HeroSpriteInner({ id, pose, weapon, wr = 0, look, talking = false }: { id: HeroId; pose: LissPose; weapon?: string | null; wr?: number; look?: Look; talking?: boolean }) {
   if (id === "liss") return <LissCharacter pose={pose} talking={talking} weapon={weapon} wr={wr} look={look} />;
-  if (id === "rubi") return <SamySprite pose={pose} skin={look?.skinId} />;
   const Body = { kael: Kael, nyra: Nyra, tora: Tora, grigri: Grigri, tome: Tome, sweet: Sweet, rubi: Rubi }[id as Exclude<HeroId, "liss">];
   return (
     <svg viewBox="0 0 100 150" className={`liss hero-${id} pose-${pose}`} aria-hidden>

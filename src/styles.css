@@ -2616,33 +2616,3 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 .hero-rubi .rubi-led { animation: rubi-glow 1.6s ease-in-out infinite; }
 .sup-status { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-top: .6rem; font-size: .8rem; color: rgb(255 255 255 / .6); }
 .sup-status .ok { color: #86efac; font-weight: 700; }
-
-/* Samy: sprites recortados da ficha. Cada pose mostra o quadro certo. */
-.hero-samy { filter: drop-shadow(0 3px 5px rgb(0 0 0 / .45)); }
-.hero-samy .sf { display: none; }
-.hero-samy .sf-idle { display: inline; }
-.hero-samy:is(.pose-walk, .pose-run, .pose-shoot, .pose-shoot2, .pose-cast, .pose-attack, .pose-attack2) .sf-idle { display: none; }
-.hero-samy.pose-walk .sf-walk1, .hero-samy.pose-walk .sf-walk2 { display: inline; }
-.hero-samy.pose-walk .sf-walk1 { animation: samy-a .5s steps(1) infinite; }
-.hero-samy.pose-walk .sf-walk2 { animation: samy-b .5s steps(1) infinite; }
-.hero-samy.pose-run .sf-run1, .hero-samy.pose-run .sf-run2 { display: inline; }
-.hero-samy.pose-run .sf-run1 { animation: samy-a .3s steps(1) infinite; }
-.hero-samy.pose-run .sf-run2 { animation: samy-b .3s steps(1) infinite; }
-.hero-samy:is(.pose-shoot, .pose-attack) .sf-shoot1 { display: inline; }
-.hero-samy:is(.pose-shoot2, .pose-attack2) .sf-shoot2 { display: inline; }
-.hero-samy.pose-cast .sf-cast1, .hero-samy.pose-cast .sf-cast2 { display: inline; }
-.hero-samy.pose-cast .sf-cast1 { animation: samy-a .24s steps(1) infinite; }
-.hero-samy.pose-cast .sf-cast2 { animation: samy-b .24s steps(1) infinite; }
-@keyframes samy-a { 0% { opacity: 1; } 50% { opacity: 0; } }
-@keyframes samy-b { 0% { opacity: 0; } 50% { opacity: 1; } }
-/* parada: respira de leve */
-.hero-samy.pose-idle .l-all { animation: samy-breath 2.2s ease-in-out infinite; transform-origin: 50% 95%; }
-@keyframes samy-breath { 50% { transform: scaleY(1.018) translateY(-.4px); } }
-/* dano: pisca vermelho e treme */
-.hero-samy.pose-hurt .l-all { animation: samy-hurt .26s ease-out; }
-@keyframes samy-hurt { 0% { transform: translateX(0); filter: brightness(2) sepia(1) hue-rotate(-30deg) saturate(4); } 40% { transform: translateX(-6%); } 100% { transform: translateX(0); filter: none; } }
-/* morte: cai para trás e apaga */
-.hero-samy.pose-dead .l-all { animation: none; transform: rotate(-84deg) translate(-18%, 8%); transform-origin: 50% 95%; transition: transform .35s ease-in; opacity: .7; filter: grayscale(.6); }
-/* correndo: inclina para frente */
-.hero-samy.pose-run .l-all { animation: none; transform: rotate(4deg); transform-origin: 50% 95%; }
-.hero-samy.pose-walk .l-all { animation: l-bob .25s ease-in-out infinite alternate; }
