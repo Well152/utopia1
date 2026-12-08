@@ -1,20 +1,22 @@
 import { isMuted } from "./sfx";
+import { neuralSay, stopNeural } from "./neuralVoice";
 
 /**
  * Voz falada da Liss — vozes femininas estilo anime.
  * Usa as vozes neurais/do sistema que o navegador tem (Edge: Francisca/Thalita Natural; Chrome: Google português;
  * Windows: Maria; Mac: Luciana) e aplica um "jeito de personagem" (tom, ritmo, entonação e falas típicas).
  */
-export type AnimeStyle = { id: string; name: string; emoji: string; desc: string; pitch: number; rate: number; excite: number; pre: string[]; happyPre: string[]; tail?: string; sample: string };
+/** np/nr: quanto a voz neural sobe o tom e a velocidade final para esse jeito */
+export type AnimeStyle = { id: string; name: string; emoji: string; desc: string; pitch: number; rate: number; excite: number; pre: string[]; happyPre: string[]; tail?: string; sample: string; np: number; nr: number };
 
 export const ANIME_VOICES: AnimeStyle[] = [
-  { id: "kawaii", name: "Kawaii", emoji: "🌸", desc: "fofa, doce e alegre", pitch: 1.95, rate: 1.12, excite: 0.05, pre: ["Ne, ", "Hmm~ ", "Ano, "], happyPre: ["Yatta! ", "Uwaa! ", "Ehehe~ "], tail: ", ne!", sample: "Ehehe~ Oi! Eu sou a Liss, vamos caçar uns bosses juntos, ne?" },
-  { id: "genki", name: "Genki", emoji: "⚡", desc: "elétrica, rápida e empolgada", pitch: 1.85, rate: 1.32, excite: 0.1, pre: ["Ei ei! ", "Bora! "], happyPre: ["Yahoo! ", "Sugoi! ", "Isso aí! "], sample: "Yahoo! O boss vai nascer, bora bora bora! Eu tô pronta!" },
-  { id: "tsundere", name: "Tsundere", emoji: "😤", desc: "orgulhosa e marrenta (mas fofa)", pitch: 1.75, rate: 1.1, excite: 0.08, pre: ["Hmph! ", "B-baka! ", "N-não é que eu ligue, mas "], happyPre: ["Hmph, até que foi bom! ", "N-não fiquei feliz não, tá? "], sample: "Hmph! N-não é que eu queira te ajudar, mas o próximo boss nasce já já, baka!" },
-  { id: "kuudere", name: "Kuudere", emoji: "🌙", desc: "calma, fria e misteriosa", pitch: 1.55, rate: 0.94, excite: 0, pre: ["… ", "Hm. "], happyPre: ["… Bom trabalho. "], sample: "… Hm. O próximo chefe aparece em breve. Esteja pronto." },
-  { id: "dandere", name: "Dandere", emoji: "🎀", desc: "tímida e delicada", pitch: 1.9, rate: 0.98, excite: 0.02, pre: ["U-um… ", "É-é que… "], happyPre: ["Que bom… ", "E-eu fiquei feliz… "], sample: "U-um… se você quiser… eu posso te avisar quando o boss nascer…" },
-  { id: "onee", name: "Onee-san", emoji: "💋", desc: "madura, charmosa e confiante", pitch: 1.35, rate: 1.0, excite: 0.04, pre: ["Ara ara~ ", "Querido, "], happyPre: ["Ara ara~ muito bem! ", "Fufu~ "], sample: "Ara ara~ veio caçar comigo de novo? Fufu, o próximo boss é todo seu." },
-  { id: "chibi", name: "Chibi", emoji: "🍬", desc: "mascote mini, voz bem fininha", pitch: 2, rate: 1.42, excite: 0.06, pre: ["Nya~ ", "Pii! "], happyPre: ["Nyaa! ", "Waaai! "], tail: ", nya!", sample: "Nyaa! Eu sou pequenininha mas caço boss igual gente grande, nya!" },
+  { id: "kawaii", name: "Kawaii", emoji: "🌸", desc: "fofa, doce e alegre", pitch: 1.95, rate: 1.12, excite: 0.05, pre: ["Ne, ", "Hmm~ ", "Ano, "], happyPre: ["Yatta! ", "Uwaa! ", "Ehehe~ "], tail: ", ne!", sample: "Ehehe~ Oi! Eu sou a Liss, vamos caçar uns bosses juntos, ne?", np: 1.14, nr: 1.05 },
+  { id: "genki", name: "Genki", emoji: "⚡", desc: "elétrica, rápida e empolgada", pitch: 1.85, rate: 1.32, excite: 0.1, pre: ["Ei ei! ", "Bora! "], happyPre: ["Yahoo! ", "Sugoi! ", "Isso aí! "], sample: "Yahoo! O boss vai nascer, bora bora bora! Eu tô pronta!", np: 1.12, nr: 1.18 },
+  { id: "tsundere", name: "Tsundere", emoji: "😤", desc: "orgulhosa e marrenta (mas fofa)", pitch: 1.75, rate: 1.1, excite: 0.08, pre: ["Hmph! ", "B-baka! ", "N-não é que eu ligue, mas "], happyPre: ["Hmph, até que foi bom! ", "N-não fiquei feliz não, tá? "], sample: "Hmph! N-não é que eu queira te ajudar, mas o próximo boss nasce já já, baka!", np: 1.1, nr: 1.06 },
+  { id: "kuudere", name: "Kuudere", emoji: "🌙", desc: "calma, fria e misteriosa", pitch: 1.55, rate: 0.94, excite: 0, pre: ["… ", "Hm. "], happyPre: ["… Bom trabalho. "], sample: "… Hm. O próximo chefe aparece em breve. Esteja pronto.", np: 1.03, nr: 0.94 },
+  { id: "dandere", name: "Dandere", emoji: "🎀", desc: "tímida e delicada", pitch: 1.9, rate: 0.98, excite: 0.02, pre: ["U-um… ", "É-é que… "], happyPre: ["Que bom… ", "E-eu fiquei feliz… "], sample: "U-um… se você quiser… eu posso te avisar quando o boss nascer…", np: 1.13, nr: 0.95 },
+  { id: "onee", name: "Onee-san", emoji: "💋", desc: "madura, charmosa e confiante", pitch: 1.35, rate: 1.0, excite: 0.04, pre: ["Ara ara~ ", "Querido, "], happyPre: ["Ara ara~ muito bem! ", "Fufu~ "], sample: "Ara ara~ veio caçar comigo de novo? Fufu, o próximo boss é todo seu.", np: 1.0, nr: 1.0 },
+  { id: "chibi", name: "Chibi", emoji: "🍬", desc: "mascote mini, voz bem fininha", pitch: 2, rate: 1.42, excite: 0.06, pre: ["Nya~ ", "Pii! "], happyPre: ["Nyaa! ", "Waaai! "], tail: ", nya!", sample: "Nyaa! Eu sou pequenininha mas caço boss igual gente grande, nya!", np: 1.22, nr: 1.12 },
 ];
 
 const KEY = "liss-voice";
@@ -39,7 +41,7 @@ export const chosenVoiceName = () => voiceName;
 export function setVoice(v: boolean) {
   on = v;
   try { localStorage.setItem(KEY, v ? "1" : "0"); } catch { /* */ }
-  if (!v) try { window.speechSynthesis?.cancel(); } catch { /* */ }
+  if (!v) { try { window.speechSynthesis?.cancel(); } catch { /* */ } stopNeural(); }
   emit();
 }
 export function setVoiceStyle(id: string) {
@@ -110,8 +112,12 @@ function clean(text: string) {
 }
 
 function say(text: string, st: AnimeStyle) {
-  const synth = window.speechSynthesis;
-  synth.cancel();
+  const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
+  synth?.cancel();
+  // voz neural (Kokoro) quando o jogador ligou e ela já carregou; senão, a do navegador
+  if (neuralSay(text, st.np, st.nr)) return;
+  stopNeural();
+  if (!synth) return;
   if (!voice) pickVoice();
   const parts = text.match(/[^.!?…]+[.!?…~]*/g) ?? [text];
   for (const part of parts) {
@@ -129,7 +135,7 @@ function say(text: string, st: AnimeStyle) {
 }
 
 export function speak(text: string) {
-  if (!on || isMuted() || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  if (!on || isMuted() || typeof window === "undefined") return;
   const c = clean(text);
   if (!c) return;
   const now = Date.now();
@@ -143,7 +149,7 @@ export function speak(text: string) {
 
 /** ouvir uma amostra (funciona mesmo com a voz desligada) */
 export function previewVoice(id: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  if (typeof window === "undefined") return;
   const st = ANIME_VOICES.find((v) => v.id === id) ?? ANIME_VOICES[0];
   try { say(st.sample, st); } catch { /* */ }
 }

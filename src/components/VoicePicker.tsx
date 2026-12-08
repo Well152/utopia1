@@ -14,6 +14,19 @@ import {
   setVoiceStyle,
   voiceStyle,
 } from "@/game/voice";
+import {
+  NEURAL_VOICES,
+  ensureNeural,
+  neuralEnabled,
+  neuralError,
+  neuralProgress,
+  neuralState,
+  neuralSupported,
+  neuralVoiceId,
+  onNeuralChange,
+  setNeuralEnabled,
+  setNeuralVoice,
+} from "@/game/neuralVoice";
 
 /** Janela para escolher a voz de anime da Liss (abre pelo botão 🌸 ou pelo menu da Liss) */
 export function VoicePicker() {
@@ -23,9 +36,11 @@ export function VoicePicker() {
     const o = () => setOpen(true);
     window.addEventListener("liss-voice-picker", o);
     const off = onVoiceChange(() => tick((n) => n + 1));
+    const off2 = onNeuralChange(() => tick((n) => n + 1));
     return () => {
       window.removeEventListener("liss-voice-picker", o);
       off();
+      off2();
     };
   }, []);
   useEffect(() => {
@@ -72,8 +87,10 @@ export function VoicePicker() {
           ))}
         </div>
 
+        <NeuralBox cur={cur} />
+
         <div className="vp-sys">
-          <span>Voz base (do seu navegador)</span>
+          <span>{neuralEnabled() && neuralState() === "ready" ? "Reserva (voz do navegador, se a neural falhar)" : "Voz base (do seu navegador)"}</span>
           {voices.length ? (
             <select value={vName} onChange={(e) => { setVoiceName(e.target.value); previewVoice(cur); }}>
               {voices.map((v) => (
@@ -88,5 +105,46 @@ export function VoicePicker() {
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Voz neural (Kokoro, roda no navegador): liga, mostra o download e escolhe o timbre */
+function NeuralBox({ cur }: { cur: string }) {
+  if (!neuralSupported()) return null;
+  const on = neuralEnabled(), st = neuralState(), pct = neuralProgress(), vid = neuralVoiceId();
+  return (
+    <div className={`vp-neural ${on ? "is-on" : ""}`}>
+      <label className="vp-switch">
+        <input type="checkbox" checked={on} onChange={(e) => { setNeuralEnabled(e.target.checked); if (e.target.checked) setVoice(true); }} />
+        <span className="vp-track"><i /></span>
+        <span>
+          <b>✨ Voz neural de verdade</b>
+          <small>Uma voz de IA que roda no seu navegador, bem mais natural que a do navegador. Baixa ~95 MB só na primeira vez (fica salva).</small>
+        </span>
+      </label>
+      {on && st === "loading" && (
+        <div className="vp-load">
+          <div className="vp-bar"><i style={{ width: `${Math.max(3, pct)}%` }} /></div>
+          <small>Baixando a voz… {pct}% — enquanto isso ela usa a voz do navegador.</small>
+        </div>
+      )}
+      {on && st === "error" && (
+        <div className="vp-load is-err">
+          <small>Não deu para carregar a voz neural ({neuralError() || "erro"}). Ela continua com a voz do navegador.</small>
+          <button className="vp-retry" onClick={() => { setNeuralEnabled(false); setNeuralEnabled(true); ensureNeural(); }}>Tentar de novo</button>
+        </div>
+      )}
+      {on && (
+        <div className="vp-nvoices">
+          {NEURAL_VOICES.map((v) => (
+            <button key={v.id} className={`vp-nv ${vid === v.id ? "is-on" : ""}`} disabled={st !== "ready"}
+              onClick={() => { setNeuralVoice(v.id); previewVoice(cur); }}>
+              <b>{v.name}</b><small>{v.desc}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {on && st === "ready" && <small className="vp-ok">✅ Voz neural pronta. Clique num jeito de anime acima para ouvir.</small>}
+    </div>
   );
 }
