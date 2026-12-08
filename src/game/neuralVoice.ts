@@ -16,7 +16,7 @@ export const NEURAL_VOICES: NeuralVoice[] = [
 ];
 
 const MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
-const TF = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.web.min.js";
+const TF = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js";
 const PH = "https://cdn.jsdelivr.net/npm/phonemizer@1.2.1/dist/phonemizer.js";
 
 // código do worker (módulo), montado como texto para não entrar no build do servidor
