@@ -2783,9 +2783,13 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
   .xp-rail button small { display: none; }
 }
 
-/* Liss 3D (Blender) nas Terras Selvagens */
-.xp-fig > .liss3d { position: absolute; left: -20px; bottom: -9px; width: 96px; height: 130px; display: block; }
-.liss3d .mon-real-sh { bottom: 6%; left: 34%; right: 34%; }
+/* Liss 3D (Blender) nas Terras Selvagens — a caixa do jogador cresce (mesma base) para conter a figura inteira */
+.xp-player:has(.liss3d) { margin: -95px 0 0 -24px; width: 104px; height: 185px; }
+.xp-player:has(.liss3d) .xp-fig { left: 24px; top: 113px; }
+.xp-fig > .liss3d { position: absolute; left: -28px; top: -80px; width: 112px; height: 155px; display: block; }
+.liss3d .mon-real-sh { bottom: 1.5%; left: 31%; right: 31%; height: 5%; }
 .liss3d.is-idle .mon-real-img { animation-duration: 1.6s; }
 .liss3d.is-move .mon-real-img { animation-duration: .7s; }
 .liss3d.is-attack .mon-real-img { animation-duration: .42s; }
+.xp-player:has(.liss3d) .xp-name { top: 6px; }
+.xp-player:has(.liss3d) .xp-hp-p { top: 21px; }
