@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { NATURE, type NatureSprite } from "./natureSprites";
 import { EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W } from "./adventure";
 
 /* ------------------------------------------------------------------ */
@@ -176,13 +177,35 @@ export const ExploreGround = memo(function ExploreGround() {
 
 /** decoração com profundidade (fica atrás/na frente conforme a altura) */
 /** decoração com profundidade. Com a câmera 3D, só desenha o que está perto (near) para ficar leve. */
-function DecoInner({ nx, ny }: { nx?: number; ny?: number }) {
+/** qual sprite 3D (MegaKit) usar para cada tipo de decoração, conforme a região */
+const NATURE_BY_THEME: Record<string, Partial<Record<DecoKind, string[]>>> = {
+  vale: { tree: ["tree", "tree", "tree", "tree", "cherry"], pine: ["pine"], bush: ["bush"], rock: ["rock"], deadtree: ["deadtree"] },
+  gelo: { tree: ["pine", "tree"], pine: ["pine"], bush: ["bush"], rock: ["rock"], deadtree: ["deadtree"] },
+  inferno: { tree: ["deadtree"], pine: ["deadtree"], bush: ["rock"], rock: ["rock"], deadtree: ["deadtree"] },
+};
+function pickNature(k: DecoKind, theme: string, x: number, y: number): NatureSprite | null {
+  const groups = NATURE_BY_THEME[theme]?.[k];
+  if (!groups) return null;
+  const h = Math.abs(Math.floor(x * 7.13 + y * 3.71));
+  const list = NATURE[groups[h % groups.length]];
+  return list?.length ? list[(h >> 3) % list.length] : null;
+}
+function NatureImg({ n }: { n: NatureSprite }) {
+  return (
+    <span className="xd-nat" style={{ width: n.w, height: n.ay }}>
+      <i className="xd-nat-sh" style={{ width: n.w * 0.55 }} />
+      <img src={`/nature/${n.f}`} alt="" draggable={false} loading="lazy" decoding="async" style={{ left: n.w / 2 - n.ax, width: n.w, height: n.h }} />
+    </span>
+  );
+}
+
+function DecoInner({ nx, ny, theme = "vale" }: { nx?: number; ny?: number; theme?: string }) {
   const list = nx == null || ny == null ? DECO : DECO.filter((d) => Math.abs(d.x - nx) < 1250 && d.y > ny - 1450 && d.y < ny + 650);
   return (
     <>
       {list.map((d) => (
         <span key={`${d.x}-${d.y}`} className={`xd xd-${d.k}`} style={{ left: d.x, top: d.y, ["--s" as string]: d.s }}>
-          <DecoArt k={d.k} />
+          {(() => { const n = pickNature(d.k, theme, d.x, d.y); return n ? <NatureImg n={n} /> : <DecoArt k={d.k} />; })()}
         </span>
       ))}
       <Camp />
@@ -190,9 +213,9 @@ function DecoInner({ nx, ny }: { nx?: number; ny?: number }) {
   );
 }
 const DecoMemo = memo(DecoInner);
-export function ExploreDeco({ near }: { near?: { x: number; y: number } }) {
+export function ExploreDeco({ near, theme }: { near?: { x: number; y: number }; theme?: string }) {
   // arredonda para não redesenhar a cada passo
-  return <DecoMemo nx={near ? Math.round(near.x / 250) * 250 : undefined} ny={near ? Math.round(near.y / 250) * 250 : undefined} />;
+  return <DecoMemo theme={theme} nx={near ? Math.round(near.x / 250) * 250 : undefined} ny={near ? Math.round(near.y / 250) * 250 : undefined} />;
 }
 
 function DecoArt({ k }: { k: DecoKind }) {

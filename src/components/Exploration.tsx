@@ -1396,13 +1396,13 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
             {mapId > 1 && (
               <div className={`xp-neigh xp-map-${mapById(mapId - 1).theme}`} style={{ left: -EXPLORE_W, width: EXPLORE_W, height: EXPLORE_H }}>
                 <ExploreGround />
-                <ExploreDeco near={tilt3d ? { x: m.x + EXPLORE_W, y: m.y } : undefined} />
+                <ExploreDeco theme={mapById(mapId - 1).theme} near={tilt3d ? { x: m.x + EXPLORE_W, y: m.y } : undefined} />
               </div>
             )}
             {mapId < EXPLORE_MAPS.length && (
               <div className={`xp-neigh xp-map-${mapById(mapId + 1).theme}`} style={{ left: EXPLORE_W, width: EXPLORE_W, height: EXPLORE_H }}>
                 <ExploreGround />
-                <ExploreDeco near={tilt3d ? { x: m.x - EXPLORE_W, y: m.y } : undefined} />
+                <ExploreDeco theme={mapById(mapId + 1).theme} near={tilt3d ? { x: m.x - EXPLORE_W, y: m.y } : undefined} />
               </div>
             )}
             <ExploreGround />
@@ -1423,7 +1423,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
               ),
             )}
 
-            <ExploreDeco near={tilt3d ? { x: m.x, y: m.y } : undefined} />
+            <ExploreDeco theme={MAP.theme} near={tilt3d ? { x: m.x, y: m.y } : undefined} />
             {nodes.current.map((n, i) => {
               const ready = n.readyAt <= now;
               const g = gatherRef.current?.node === i ? gatherRef.current : null;
