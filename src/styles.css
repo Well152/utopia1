@@ -2660,3 +2660,21 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 .xd-nat { position: relative; display: block; }
 .xd-nat > img { position: absolute; top: 0; max-width: none; pointer-events: none; user-select: none; }
 .xd-nat-sh { position: absolute; left: 50%; bottom: -5px; height: 12px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .42), transparent); }
+
+/* ---------- Ilha dos Ninjas (mapa 4: Ninja Adventure / Clear Code, CC0) ---------- */
+.xi-ground { position: absolute; left: 0; top: 0; background: url(/ilha/chao.webp) 0 0 / 100% 100% no-repeat; image-rendering: pixelated; pointer-events: none; }
+.xp-world.xp-map-ilha, .xp-vp.xp-sky-ilha { background-color: #71ddee; }
+.xp-vp.xp-3d.xp-sky-ilha { background: linear-gradient(180deg, #9fd8f5 0%, #d9f3ff 26%, #71ddee 55%, #4fb9d0 100%); }
+.xp-sky-ilha .xp-fog3d { background: linear-gradient(180deg, rgb(220 243 255 / .95) 0%, rgb(220 243 255 / .55) 18%, rgb(220 243 255 / 0) 40%), radial-gradient(130% 100% at 50% 70%, transparent 60%, rgb(10 40 60 / .35)); }
+.xi-obj img, .xi-grass img { display: block; image-rendering: pixelated; }
+.xi-obj img { filter: drop-shadow(0 6px 4px rgb(0 0 0 / .3)); }
+.xp-mini.is-ilha { height: 158px; background: url(/ilha/chao.webp) 0 0 / 100% 100%; image-rendering: pixelated; }
+.mon-pix { position: absolute; inset: -9px; display: block; }
+.mon-pix-sh { position: absolute; left: 22%; right: 22%; bottom: 6%; height: 12%; border-radius: 50%; background: rgb(0 0 0 / .32); }
+.mon-pix-img { position: absolute; inset: 0; background-repeat: no-repeat; background-size: calc(var(--n) * 100%) 100%; image-rendering: pixelated;
+  animation: mon-pix calc(var(--n) * .14s) steps(var(--n), jump-none) infinite; filter: drop-shadow(0 3px 2px rgb(0 0 0 / .35)); }
+@keyframes mon-pix { from { background-position: 0 0; } to { background-position: 100% 0; } }
+.xp-mon.is-hit .mon-pix-img { filter: brightness(2.2) drop-shadow(0 0 6px #fff); }
+.xp-mon.is-elite .mon-pix-img { filter: drop-shadow(0 0 6px #ffcf3d); }
+.xp-mon.is-leader .mon-pix-img { filter: drop-shadow(0 0 12px #f3d98c); }
+.xp-boss-ilha { filter: hue-rotate(95deg) saturate(1.15) brightness(1.05); }

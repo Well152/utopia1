@@ -276,7 +276,7 @@ function DecoArt({ k }: { k: DecoKind }) {
 }
 
 /** acampamento: tendas, fogueira e o mercador */
-function Camp() {
+export function Camp() {
   const { x, y } = EXPLORE_CAMP;
   return (
     <>

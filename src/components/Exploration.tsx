@@ -6,16 +6,18 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower, LOOT_TIERS, EXPLORE_MAPS, mapById, spotsFor, MATS, SPOT_MAT, RECIPES, ALTAR_COST, unit, type MatKind, PETS, PET_RARITIES, MOUNTS, mountById, SLOTS, NORMAL_MAX_R, MAX_PLUS, HERO_IDS, type Slot,
+  EXPLORE_BOSS_AREA, EXPLORE_CAMP, EXPLORE_H, EXPLORE_SPOTS, EXPLORE_W, HEROES, RARITIES, exploreMonster, fmt, heroStats, petById, petPower, LOOT_TIERS, EXPLORE_MAPS, CHAIN_MAPS, mapById, spotsFor, MATS, SPOT_MAT, RECIPES, ALTAR_COST, unit, type MatKind, PETS, PET_RARITIES, MOUNTS, mountById, SLOTS, NORMAL_MAX_R, MAX_PLUS, HERO_IDS, type Slot,
   useAdvStore, type ExploreSpot, type HeroId, type Item, type MonsterKind,
 } from "@/game/adventure";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 import { MonsterSprite } from "@/game/sprites";
+import { IlhaDeco, IlhaGround } from "@/game/ilhaArt";
+import { ILHA, ilhaBlocked, ilhaPath } from "@/game/ilhaMap";
 import { ItemIcon } from "@/game/ItemArt";
 import { sfx, unlockAudio } from "@/game/sfx";
 import { Avatar } from "@/components/Avatar";
 import { CowArt, FeedTicker } from "@/components/LissAdventure";
-import { ALCHEMIST, AbyssEmperor, AlchemistArt, AltarArt, ExploreDeco, ExploreGround, ExploreParticles, GatherNode, MERCHANT, MerchantArt } from "@/game/exploreArt";
+import { ALCHEMIST, AbyssEmperor, AlchemistArt, AltarArt, Camp, ExploreDeco, ExploreGround, ExploreParticles, GatherNode, MERCHANT, MerchantArt } from "@/game/exploreArt";
 import { PetSprite } from "@/game/pets";
 import { MountList, MountSprite } from "@/game/mounts";
 import { ItemTile, LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel";
@@ -27,21 +29,47 @@ type Mon = {
   id: number; spot: number; x: number; y: number; hp: number; max: number; atk: number; lvl: number; elite: boolean;
   kind: MonsterKind; c1: string; c2: string; dead: number; cd: number; aggro: boolean; hitAt: number; face: 1 | -1; stun: number; curse: number; atkAt: number; leader?: boolean;
 };
-const MON_NAME: Record<MonsterKind, string> = { slime: "Geleia", bat: "Morcego", mushroom: "Cogumelo", ghost: "Fantasma", eye: "Olho Maldito", golem: "Golem", skeleton: "Esqueleto", imp: "Diabrete", spider: "Aranha", plant: "Planta Carnívora", snake: "Serpente" };
+const MON_NAME: Record<MonsterKind, string> = { slime: "Geleia", bat: "Morcego", mushroom: "Cogumelo", ghost: "Fantasma", eye: "Olho Maldito", golem: "Golem", skeleton: "Esqueleto", imp: "Diabrete", spider: "Aranha", plant: "Planta Carnívora", snake: "Serpente", bamboo: "Bambu Vivo", spirit: "Espírito", raccoon: "Guaxinim Gigante", squid: "Lula da Areia" };
 const LEADER_RESPAWN = 180000;
 /** mapa atual (só existe um mundo aberto por vez) */
 let CUR_MAP = 1;
 const XS = () => spotsFor(CUR_MAP);
+/** tamanho do mundo atual (a Ilha dos Ninjas é maior que os outros mapas) */
+const WORLD = { w: EXPLORE_W, h: EXPLORE_H };
+const ISLAND = () => CUR_MAP === 4;
+/** dá para pisar aqui? (só a ilha tem água, penhascos e árvores que bloqueiam) */
+const walkable = (x: number, y: number) => !ISLAND() || !ilhaBlocked(x, y);
+/** empurra um ponto para o chão livre mais próximo */
+function freeSpot(p: { x: number; y: number }) {
+  if (walkable(p.x, p.y)) return p;
+  for (let r = 32; r < 400; r += 32) for (let a = 0; a < 16; a++) {
+    const x = p.x + Math.cos((a / 16) * Math.PI * 2) * r, y = p.y + Math.sin((a / 16) * Math.PI * 2) * r;
+    if (walkable(x, y)) return { x, y };
+  }
+  return p;
+}
+const DEF_LAYOUT = { camp: { ...EXPLORE_CAMP }, boss: { ...EXPLORE_BOSS_AREA }, merchant: { ...MERCHANT }, alch: { ...ALCHEMIST } };
+/** troca acampamento, covil, área do GM e NPCs de lugar conforme o mapa */
+function applyLayout(mapId: number) {
+  CUR_MAP = mapId;
+  const isl = mapId === 4;
+  Object.assign(WORLD, isl ? { w: ILHA.w, h: ILHA.h } : { w: EXPLORE_W, h: EXPLORE_H });
+  Object.assign(EXPLORE_CAMP, isl ? ILHA.camp : DEF_LAYOUT.camp);
+  Object.assign(EXPLORE_BOSS_AREA, isl ? ILHA.boss : DEF_LAYOUT.boss);
+  Object.assign(GM_AREA, isl ? ILHA.gm : { x: 1150, y: 820, r: 170 });
+  Object.assign(MERCHANT, isl ? { x: ILHA.camp.x - 90, y: ILHA.camp.y + 70 } : DEF_LAYOUT.merchant);
+  Object.assign(ALCHEMIST, isl ? { x: ILHA.camp.x + 95, y: ILHA.camp.y - 60 } : DEF_LAYOUT.alch);
+}
 /** arena do chefe invocado pelo GM (meio do mapa) */
 const GM_AREA = { x: 1150, y: 820, r: 170 };
-const GM_BOSS_NAME = ["", "Avatar do Caos", "Avatar do Gelo Primordial", "Avatar do Fim dos Tempos"];
-const SECRET_BOSS_NAME = ["", "Guardião da Sala Secreta", "Guardião Congelado", "Guardião Infernal"];
+const GM_BOSS_NAME = ["", "Avatar do Caos", "Avatar do Gelo Primordial", "Avatar do Fim dos Tempos", "Avatar da Tempestade Ninja"];
+const SECRET_BOSS_NAME = ["", "Guardião da Sala Secreta", "Guardião Congelado", "Guardião Infernal", "Guardião da Ilha"];
 const INV_PERIOD = 360000, INV_LEN = 90000;
 /** invasão: a cada 6 min um spot (o mesmo para todos) fica com XP ×2 por 1min30 */
 const invasionNow = (t = Date.now()) => ({ spot: Math.floor(t / INV_PERIOD) % XS().length, active: t % INV_PERIOD < INV_LEN, left: INV_LEN - (t % INV_PERIOD), next: INV_PERIOD - (t % INV_PERIOD) });
 type Node = { spot: number; kind: MatKind; x: number; y: number; readyAt: number };
-const NODES0: Node[] = XS().flatMap((sp, i) => [0.6, 2.7, 4.6].map((a) => ({ spot: i, kind: SPOT_MAT[i], x: sp.x + Math.cos(a) * sp.r * 0.72, y: sp.y + Math.sin(a) * sp.r * 0.72, readyAt: 0 })));
-const altarPos = (i: number) => ({ x: XS()[i].x + XS()[i].r * 0.6, y: XS()[i].y - XS()[i].r * 0.58 });
+const makeNodes = (): Node[] => XS().flatMap((sp, i) => [0.6, 2.7, 4.6].map((a) => ({ spot: i, kind: SPOT_MAT[i], ...freeSpot({ x: sp.x + Math.cos(a) * sp.r * 0.72, y: sp.y + Math.sin(a) * sp.r * 0.72 }), readyAt: 0 })));
+const altarPos = (i: number) => freeSpot({ x: XS()[i].x + XS()[i].r * 0.6, y: XS()[i].y - XS()[i].r * 0.58 });
 type Float = { id: number; x: number; y: number; t: string; c: string; at: number; big?: boolean };
 type Other = { id: string; name: string; hero: HeroId; x: number; y: number; rx: number; ry: number; hp: number; mhp: number; dead: boolean; team: string | null; act: number; face: 1 | -1; at: number; mode?: PvpMode; pet?: string | null; mount?: string | null; gm?: boolean };
 type PvpMode = "paz" | "hostil" | "massacre";
@@ -64,6 +92,7 @@ const MON_COLORS: Record<MonsterKind, [string, string]> = {
   slime: ["#5bd16f", "#c9ffd2"], bat: ["#4b3a7a", "#c9a0ff"], mushroom: ["#d9473f", "#fff2e0"], ghost: ["#cfd8ff", "#7d8bd6"],
   eye: ["#9b3ad9", "#ffd1ff"], golem: ["#6b6b7a", "#ffb34d"], skeleton: ["#e8e2d0", "#7a6f5a"], imp: ["#c43a2a", "#ffe0a0"],
   spider: ["#3a2a4a", "#ff5fae"], plant: ["#3f9e5a", "#ff8fc4"], snake: ["#7fbf4a", "#ffe27a"],
+  bamboo: ["#6aa84f", "#d9ead3"], spirit: ["#9fc5e8", "#ffffff"], raccoon: ["#7f6000", "#d9d2c3"], squid: ["#e69138", "#fff2cc"],
 };
 const RANGED: HeroId[] = ["kael", "nyra", "grigri", "rubi"];
 const SPEED = 230;
@@ -84,8 +113,12 @@ async function loadNames(ids: string[]) {
 const nameOf = (id: string) => names.get(id)?.nome ?? "Membro";
 
 function spawnPoint(sp: ExploreSpot) {
-  const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (sp.r - 30);
-  return { x: sp.x + Math.cos(a) * r, y: sp.y + Math.sin(a) * r };
+  for (let k = 0; k < 12; k++) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (sp.r - 30);
+    const p = { x: sp.x + Math.cos(a) * r, y: sp.y + Math.sin(a) * r };
+    if (walkable(p.x, p.y)) return p;
+  }
+  return freeSpot({ x: sp.x, y: sp.y });
 }
 
 /* ------------------------------------------------------------------ */
@@ -133,9 +166,9 @@ function Frontier({ side, to, lvl }: { side: "l" | "r"; to: ReturnType<typeof ma
   const locked = lvl < to.minLvl;
   return (
     <>
-      <div className={`xp-frontier is-${side} ${locked ? "is-locked" : ""}`} style={{ left: side === "r" ? EXPLORE_W - 60 : 0, height: EXPLORE_H }} />
+      <div className={`xp-frontier is-${side} ${locked ? "is-locked" : ""}`} style={{ left: side === "r" ? WORLD.w - 60 : 0, height: WORLD.h }} />
       {[260, 750, 1240].map((y) => (
-        <span key={y} className={`xp-frontier-sign ${locked ? "is-locked" : ""}`} style={{ left: side === "r" ? EXPLORE_W - 70 : 70, top: y }}>
+        <span key={y} className={`xp-frontier-sign ${locked ? "is-locked" : ""}`} style={{ left: side === "r" ? WORLD.w - 70 : 70, top: y }}>
           {side === "l" ? "⬅ " : ""}{to.icon} {to.name}{side === "r" ? " ➡" : ""}
           <small>{locked ? `🔒 Nível ${to.minLvl}` : `Nv ${to.minLvl}+ · XP ×${to.xp}`}</small>
         </span>
@@ -303,10 +336,10 @@ type Tele = { id: number; kind: "circle" | "line"; x: number; y: number; x2?: nu
 
 /* ------------------------------ mundo ------------------------------ */
 function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { uid: string; myName: string; hero: HeroId; store: ReturnType<typeof useAdvStore>; onExit: () => void; mapId: number; spawn?: { x: number; y: number; hp: number } | null; onCross?: (to: number, x: number, y: number, hp: number) => void }) {
-  CUR_MAP = mapId;
+  applyLayout(mapId);
   const MAP = mapById(mapId);
   const BOSS_NAME = MAP.boss;
-  const BOSS_POW = 1 + (mapId - 1) * 0.3;
+  const BOSS_POW = mapId === 4 ? 1.15 : 1 + (mapId - 1) * 0.3;
   const s = store.s;
   const { topRole } = useRoles();
   const isDev = ["owner", "gm"].includes(topRole(uid) ?? "");
@@ -409,7 +442,9 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
   const fr = useFriends(uid);
   const leaderAt = useRef<number[]>(XS().map(() => performance.now() + rnd(15000, 45000)));
   const [boxes, setBoxes] = useState(false);
-  const nodes = useRef<Node[]>(NODES0.map((n) => ({ ...n })));
+  const pathRef = useRef<{ tx: number; ty: number; at: number; pts: { x: number; y: number }[] } | null>(null);
+  const nodes = useRef<Node[]>([]);
+  if (!nodes.current.length) nodes.current = makeNodes();
   const gatherRef = useRef<{ node: number; start: number; end: number } | null>(null);
   const altarUntil = useRef<number[]>(XS().map(() => 0));
   const [shopTab, setShopTab] = useState<"shop" | "alchemy">("shop");
@@ -1017,6 +1052,20 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
             vx = m.tx - m.x; vy = m.ty - m.y;
             if (Math.hypot(vx, vy) < 6) { m.tx = null; vx = vy = 0; }
           }
+          // na ilha anda pelo caminho (contorna água, penhascos e árvores)
+          if ((vx || vy) && ISLAND()) {
+            const dx2 = m.x + vx, dy2 = m.y + vy;
+            let P = pathRef.current;
+            if (!P || Math.hypot(P.tx - dx2, P.ty - dy2) > 40 || (tgt && now - P.at > 700)) {
+              P = pathRef.current = { tx: dx2, ty: dy2, at: now, pts: ilhaPath(m.x, m.y, dx2, dy2) };
+            }
+            while (P.pts.length > 1 && Math.hypot(P.pts[0].x - m.x, P.pts[0].y - m.y) < 16) P.pts.shift();
+            const aim = P.pts[0];
+            if (aim) {
+              if (P.pts.length === 1 && Math.hypot(aim.x - dx2, aim.y - dy2) > 20 && Math.hypot(aim.x - m.x, aim.y - m.y) < 8) { m.tx = null; vx = vy = 0; }
+              else { vx = aim.x - m.x; vy = aim.y - m.y; }
+            }
+          }
         }
         const len = Math.hypot(vx, vy);
         const mt = mountRef.current;
@@ -1025,20 +1074,25 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
         if (len > 0.01) {
           const nx = m.x + (vx / len) * spd * dt;
           // fronteira do mundo aberto: anda direto para a região vizinha (se tiver nível)
-          const to = nx > EXPLORE_W - 24 && mapId < EXPLORE_MAPS.length ? mapId + 1 : nx < 24 && mapId > 1 ? mapId - 1 : 0;
+          const to = mapId > CHAIN_MAPS ? 0 : nx > WORLD.w - 24 && mapId < CHAIN_MAPS ? mapId + 1 : nx < 24 && mapId > 1 ? mapId - 1 : 0;
           if (to && !m.dead && !crossing.current) {
             const M2 = mapById(to);
             if (store.s.lvl >= M2.minLvl || isDev) {
               crossing.current = true;
-              onCross?.(to, to > mapId ? 70 : EXPLORE_W - 70, m.y, m.hp);
+              onCross?.(to, to > mapId ? 70 : WORLD.w - 70, m.y, m.hp);
             } else if (now - gateMsg.current > 2500) {
               gateMsg.current = now;
               toast.error(`🔒 ${M2.icon} ${M2.name} libera no nível ${M2.minLvl} (você está no ${store.s.lvl}).`);
               m.tx = null;
             }
           }
-          m.x = Math.max(30, Math.min(EXPLORE_W - 30, nx));
-          m.y = Math.max(60, Math.min(EXPLORE_H - 20, m.y + (vy / len) * spd * dt));
+          const px2 = Math.max(30, Math.min(WORLD.w - 30, nx));
+          const py2 = Math.max(60, Math.min(WORLD.h - 20, m.y + (vy / len) * spd * dt));
+          // água, penhascos e árvores da ilha: desliza pela parede em vez de atravessar
+          if (walkable(px2, py2) || !walkable(m.x, m.y)) { m.x = px2; m.y = py2; }
+          else if (walkable(px2, m.y)) m.x = px2;
+          else if (walkable(m.x, py2)) m.y = py2;
+          else if (!tgt) m.tx = null;
           if (Math.abs(vx) > 0.5) m.face = vx > 0 ? 1 : -1;
         }
         // habilidades automáticas (como o auto do MIR4)
@@ -1235,8 +1289,8 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
         if (mo.aggro && !m.dead) {
           if (dme > 46) {
             const sp2 = 95 * dt;
-            mo.x += ((m.x - mo.x) / dme) * sp2;
-            mo.y += ((m.y - mo.y) / dme) * sp2;
+            const mx2 = mo.x + ((m.x - mo.x) / dme) * sp2, my2 = mo.y + ((m.y - mo.y) / dme) * sp2;
+            if (walkable(mx2, my2)) { mo.x = mx2; mo.y = my2; } else if (walkable(mx2, mo.y)) mo.x = mx2; else if (walkable(mo.x, my2)) mo.y = my2;
             mo.face = m.x >= mo.x ? 1 : -1;
           } else {
             mo.cd -= dt;
@@ -1275,8 +1329,8 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cam = {
-    x: Math.max(0, Math.min(EXPLORE_W - vpSize.w, me.current.x - vpSize.w / 2)),
-    y: Math.max(0, Math.min(EXPLORE_H - vpSize.h, me.current.y - vpSize.h / 2)),
+    x: Math.max(0, Math.min(WORLD.w - vpSize.w, me.current.x - vpSize.w / 2)),
+    y: Math.max(0, Math.min(WORLD.h - vpSize.h, me.current.y - vpSize.h / 2)),
   };
   // projeção da câmera 3D: ponto do chão → tela (e o inverso para o clique)
   const proj = (x: number, y: number) => {
@@ -1320,7 +1374,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
     if (mo) { m.target = mo.id; m.tx = null; return; }
     if (bossRef.current?.alive && near(EXPLORE_BOSS_AREA.x, EXPLORE_BOSS_AREA.y, 60, 120)) { m.target = "boss"; m.tx = null; return; }
     // pode clicar além da fronteira: o herói anda até a região vizinha
-    m.target = null; m.tx = Math.max(-40, Math.min(EXPLORE_W + 40, wx)); m.ty = Math.max(60, Math.min(EXPLORE_H - 20, wy));
+    m.target = null; m.tx = Math.max(-40, Math.min(WORLD.w + 40, wx)); m.ty = Math.max(60, Math.min(WORLD.h - 20, wy));
     addFx({ kind: "move", x: wx, y: wy, color: "#f3d98c", dur: 450 });
   };
   const openLootAt = (id: string) => {
@@ -1390,24 +1444,24 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           style={tilt3d ? { perspective: `${CAM_D}px`, perspectiveOrigin: `50% ${CAM_Y * 100}%` } : undefined}>
           <div className={`xp-world xp-map-${MAP.theme}`}
             style={tilt3d
-              ? { width: EXPLORE_W, height: EXPLORE_H, ["--tilt" as string]: `${TILT}deg`, transformOrigin: `${m.x}px ${m.y}px`, transform: `translate(${vpSize.w / 2 - m.x}px, ${vpSize.h * CAM_Y - m.y}px) rotateX(${TILT}deg)` }
-              : { width: EXPLORE_W, height: EXPLORE_H, transform: `translate(${-cam.x}px, ${-cam.y}px)` }}>
+              ? { width: WORLD.w, height: WORLD.h, ["--tilt" as string]: `${TILT}deg`, transformOrigin: `${m.x}px ${m.y}px`, transform: `translate(${vpSize.w / 2 - m.x}px, ${vpSize.h * CAM_Y - m.y}px) rotateX(${TILT}deg)` }
+              : { width: WORLD.w, height: WORLD.h, transform: `translate(${-cam.x}px, ${-cam.y}px)` }}>
             {/* mundo aberto: as regiões vizinhas aparecem do outro lado da fronteira */}
-            {mapId > 1 && (
-              <div className={`xp-neigh xp-map-${mapById(mapId - 1).theme}`} style={{ left: -EXPLORE_W, width: EXPLORE_W, height: EXPLORE_H }}>
+            {mapId > 1 && mapId <= CHAIN_MAPS && (
+              <div className={`xp-neigh xp-map-${mapById(mapId - 1).theme}`} style={{ left: -WORLD.w, width: WORLD.w, height: WORLD.h }}>
                 <ExploreGround />
-                <ExploreDeco theme={mapById(mapId - 1).theme} near={tilt3d ? { x: m.x + EXPLORE_W, y: m.y } : undefined} />
+                <ExploreDeco theme={mapById(mapId - 1).theme} near={tilt3d ? { x: m.x + WORLD.w, y: m.y } : undefined} />
               </div>
             )}
-            {mapId < EXPLORE_MAPS.length && (
-              <div className={`xp-neigh xp-map-${mapById(mapId + 1).theme}`} style={{ left: EXPLORE_W, width: EXPLORE_W, height: EXPLORE_H }}>
+            {mapId < CHAIN_MAPS && (
+              <div className={`xp-neigh xp-map-${mapById(mapId + 1).theme}`} style={{ left: WORLD.w, width: WORLD.w, height: WORLD.h }}>
                 <ExploreGround />
-                <ExploreDeco theme={mapById(mapId + 1).theme} near={tilt3d ? { x: m.x - EXPLORE_W, y: m.y } : undefined} />
+                <ExploreDeco theme={mapById(mapId + 1).theme} near={tilt3d ? { x: m.x - WORLD.w, y: m.y } : undefined} />
               </div>
             )}
-            <ExploreGround />
-            {mapId > 1 && <Frontier side="l" to={mapById(mapId - 1)} lvl={s.lvl} />}
-            {mapId < EXPLORE_MAPS.length && <Frontier side="r" to={mapById(mapId + 1)} lvl={s.lvl} />}
+            {mapId === 4 ? <IlhaGround /> : <ExploreGround />}
+            {mapId > 1 && mapId <= CHAIN_MAPS && <Frontier side="l" to={mapById(mapId - 1)} lvl={s.lvl} />}
+            {mapId < CHAIN_MAPS && <Frontier side="r" to={mapById(mapId + 1)} lvl={s.lvl} />}
             <span className="xp-zone-lbl" style={{ left: EXPLORE_CAMP.x, top: EXPLORE_CAMP.y - EXPLORE_CAMP.r + 8 }}>🏕️ Acampamento · zona segura</span>
             {XS().map((sp) => (
               <span key={sp.id} className="xp-zone-lbl" style={{ left: sp.x, top: sp.y - sp.r + 8 }}>{sp.name} · Nv {Math.max(1, s.best + sp.dl)} · XP ×{sp.xpMul}</span>
@@ -1423,7 +1477,9 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
               ),
             )}
 
-            <ExploreDeco theme={MAP.theme} near={tilt3d ? { x: m.x, y: m.y } : undefined} />
+            {mapId === 4
+              ? <><IlhaDeco near={tilt3d ? { x: m.x, y: m.y } : undefined} /><Camp /></>
+              : <ExploreDeco theme={MAP.theme} near={tilt3d ? { x: m.x, y: m.y } : undefined} />}
             {nodes.current.map((n, i) => {
               const ready = n.readyAt <= now;
               const g = gatherRef.current?.node === i ? gatherRef.current : null;
@@ -1491,7 +1547,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
                   {mo.leader && <span className="xp-leader-name">👑 Líder {MON_NAME[mo.kind]} · Nv {mo.lvl}</span>}
                   <span className="xp-hp"><i style={{ width: `${(mo.hp / mo.max) * 100}%` }} /></span>
                   {mo.elite && <span className="xp-elite">ELITE</span>}
-                  <span className="xp-mon-fig" style={{ transform: `scaleX(${mo.face})` }}><MonsterSprite kind={mo.kind} c1={mo.c1} c2={mo.c2} elite={mo.elite} boss={mo.leader} /></span>
+                  <span className="xp-mon-fig" style={{ transform: `scaleX(${mo.face})` }}><MonsterSprite kind={mo.kind} c1={mo.c1} c2={mo.c2} elite={mo.elite} boss={mo.leader} moving={mo.aggro} /></span>
                   {me.current.target === mo.id && <span className="xp-tgt" />}
                   {mo.stun > now && <span className="xp-stun">💫</span>}
                 </div>
@@ -1580,13 +1636,13 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           })()}
           {m.dead > 0 && <div className="xp-dead">Você caiu… voltando em {Math.ceil((m.dead - now) / 1000)}s</div>}
 
-          <div className="xp-mini" onPointerDown={(ev) => { ev.stopPropagation(); const r = (ev.currentTarget as HTMLDivElement).getBoundingClientRect(); goTo(((ev.clientX - r.left) / r.width) * EXPLORE_W, ((ev.clientY - r.top) / r.height) * EXPLORE_H); }}>
-            <i className="xp-mini-camp" style={{ left: `${(EXPLORE_CAMP.x / EXPLORE_W) * 100}%`, top: `${(EXPLORE_CAMP.y / EXPLORE_H) * 100}%` }} />
-            {XS().map((sp) => <i key={sp.id} className="xp-mini-spot" style={{ left: `${(sp.x / EXPLORE_W) * 100}%`, top: `${(sp.y / EXPLORE_H) * 100}%`, background: sp.ground }} />)}
-            <i className="xp-mini-boss" style={{ left: `${(EXPLORE_BOSS_AREA.x / EXPLORE_W) * 100}%`, top: `${(EXPLORE_BOSS_AREA.y / EXPLORE_H) * 100}%` }} />
-            {[...others.current.values()].map((o) => <i key={o.id} className={`xp-mini-p ${o.team && o.team === myTeam ? "is-team" : ""}`} style={{ left: `${(o.x / EXPLORE_W) * 100}%`, top: `${(o.y / EXPLORE_H) * 100}%` }} />)}
-            <i className="xp-mini-me" style={{ left: `${(m.x / EXPLORE_W) * 100}%`, top: `${(m.y / EXPLORE_H) * 100}%` }} />
-            <span className="xp-mini-view" style={{ left: `${(cam.x / EXPLORE_W) * 100}%`, top: `${(cam.y / EXPLORE_H) * 100}%`, width: `${(vpSize.w / EXPLORE_W) * 100}%`, height: `${(vpSize.h / EXPLORE_H) * 100}%` }} />
+          <div className={`xp-mini ${mapId === 4 ? "is-ilha" : ""}`} onPointerDown={(ev) => { ev.stopPropagation(); const r = (ev.currentTarget as HTMLDivElement).getBoundingClientRect(); goTo(((ev.clientX - r.left) / r.width) * WORLD.w, ((ev.clientY - r.top) / r.height) * WORLD.h); }}>
+            <i className="xp-mini-camp" style={{ left: `${(EXPLORE_CAMP.x / WORLD.w) * 100}%`, top: `${(EXPLORE_CAMP.y / WORLD.h) * 100}%` }} />
+            {XS().map((sp) => <i key={sp.id} className="xp-mini-spot" style={{ left: `${(sp.x / WORLD.w) * 100}%`, top: `${(sp.y / WORLD.h) * 100}%`, background: sp.ground }} />)}
+            <i className="xp-mini-boss" style={{ left: `${(EXPLORE_BOSS_AREA.x / WORLD.w) * 100}%`, top: `${(EXPLORE_BOSS_AREA.y / WORLD.h) * 100}%` }} />
+            {[...others.current.values()].map((o) => <i key={o.id} className={`xp-mini-p ${o.team && o.team === myTeam ? "is-team" : ""}`} style={{ left: `${(o.x / WORLD.w) * 100}%`, top: `${(o.y / WORLD.h) * 100}%` }} />)}
+            <i className="xp-mini-me" style={{ left: `${(m.x / WORLD.w) * 100}%`, top: `${(m.y / WORLD.h) * 100}%` }} />
+            <span className="xp-mini-view" style={{ left: `${(cam.x / WORLD.w) * 100}%`, top: `${(cam.y / WORLD.h) * 100}%`, width: `${(vpSize.w / WORLD.w) * 100}%`, height: `${(vpSize.h / WORLD.h) * 100}%` }} />
           </div>
 
           {/* menu do topo (estilo MIR4) */}

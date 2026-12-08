@@ -1,8 +1,10 @@
 import type { MonsterKind, Scenario, Slot } from "./adventure";
+import { PIX_MONS, PixMonster } from "./ilhaArt";
 import { Sword, HardHat, Shirt, Hand, Footprints, Gem, Sparkles } from "lucide-react";
 
 /** Monstros originais em SVG (viewBox 60x60, pés em y=58). */
-export function MonsterSprite({ kind, c1, c2, boss, mapBoss, elite }: { kind: MonsterKind; c1: string; c2: string; boss?: boolean; mapBoss?: boolean; elite?: boolean }) {
+export function MonsterSprite({ kind, c1, c2, boss, mapBoss, elite, moving }: { kind: MonsterKind; c1: string; c2: string; boss?: boolean; mapBoss?: boolean; elite?: boolean; moving?: boolean }) {
+  if (kind in PIX_MONS) return <PixMonster kind={kind} moving={moving} />;
   const aura = mapBoss ? "#ff3a3a" : elite ? "#ffcf3d" : null;
   return (
     <svg viewBox="0 0 60 60" className={`mon mon-${kind}`} aria-hidden>
