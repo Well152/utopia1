@@ -409,7 +409,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
     x: spawn?.x ?? EXPLORE_CAMP.x, y: spawn?.y ?? EXPLORE_CAMP.y, tx: null as number | null, ty: null as number | null, hp: spawn ? Math.max(1, Math.min(st.hp, spawn.hp)) : st.hp, dead: 0, cd: 0, face: 1 as 1 | -1, act: 0, hurtAt: 0,
     target: null as number | "boss" | string | null, cds: [0, 0, 0, 0], shield: 0,
     buffs: [] as { until: number; atk?: number; aspd?: number; crit?: number; def?: number; regen?: number; icon: string; name: string }[],
-    potCd: 0, castAt: 0, castName: "", riding: false,
+    potCd: 0, castAt: 0, castName: "", riding: false, mvAt: 0,
   });
   const mons = useRef<Mon[]>([]);
   const floats = useRef<Float[]>([]);
@@ -1107,11 +1107,14 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           const px2 = Math.max(30, Math.min(WORLD.w - 30, nx));
           const py2 = Math.max(60, Math.min(WORLD.h - 20, m.y + (vy / len) * spd * dt));
           // água e pedras: desliza pela borda em vez de atravessar
+          const ox = m.x, oy = m.y;
           if (walkable(px2, py2) || !walkable(m.x, m.y)) { m.x = px2; m.y = py2; }
           else if (walkable(px2, m.y)) m.x = px2;
           else if (walkable(m.x, py2)) m.y = py2;
           else if (!tgt) m.tx = null;
-          if (Math.abs(vx) > 0.5) m.face = vx > 0 ? 1 : -1;
+          if (Math.hypot(m.x - ox, m.y - oy) > 0.05) m.mvAt = now;
+          // só vira quando anda de verdade para o lado (evita ficar piscando esquerda/direita na diagonal)
+          if (Math.abs(vx) > len * 0.3) m.face = vx > 0 ? 1 : -1;
         }
         // habilidades automáticas (como o auto do MIR4)
         if (autoSkillRef.current && now - lastAuto > 350) {
@@ -1574,7 +1577,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
 
             {[...others.current.values()].map((o) => (
               <div key={o.id} className={`xp-player ${o.dead ? "is-dead" : ""} ${o.gm ? "is-gm" : ""}`} style={{ left: o.rx - 28, top: o.ry - 86 - (o.mount && !o.dead ? 28 : 0) }}>
-                {o.mount && !o.dead && <span className="xp-mount xp-mount-o" style={{ transform: `scaleX(${o.face})` }}><MountSprite id={o.mount} moving /></span>}
+                {o.mount && !o.dead && <span className={`xp-mount xp-mount-o ${mapId === 4 && o.hero === "liss" ? "has-liss" : ""}`} style={{ transform: `scaleX(${o.face})` }}><MountSprite id={o.mount} moving />{mapId === 4 && o.hero === "liss" && <Liss3D st="ride" />}</span>}
                 {o.pet && <span className="xp-pet" style={{ left: -34, top: 52 }}><PetSprite species={o.pet as never} size={30} /></span>}
                 {m.target === `p:${o.id}` && <span className="xp-tgt" style={{ bottom: -4 }} />}
                 <span className={`xp-name ${o.team && o.team === myTeam ? "is-team" : fr.friends.includes(o.id) ? "is-friend" : ""}`} style={!(o.team && o.team === myTeam) && o.mode && o.mode !== "paz" ? { color: MODE_INFO[o.mode].color } : undefined}>
@@ -1582,14 +1585,15 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
                 </span>
                 <span className="xp-hp xp-hp-p"><i style={{ width: `${(o.hp / Math.max(1, o.mhp)) * 100}%` }} /></span>
                 <span className="xp-fig" style={{ transform: `scaleX(${o.face})` }}>
-                  {mapId === 4 && o.hero === "liss" && !o.dead ? <Liss3D st={performance.now() - o.act < 250 ? "attack" : "idle"} /> : <HeroSprite id={o.hero} pose={o.dead ? "dead" : performance.now() - o.act < 250 ? (RANGED.includes(o.hero) ? "shoot" : "attack") : "idle"} />}
+                  {mapId === 4 && o.hero === "liss" && !o.dead && o.mount ? null : mapId === 4 && o.hero === "liss" && !o.dead ? <Liss3D st={performance.now() - o.act < 250 ? "attack" : Math.hypot(o.x - o.rx, o.y - o.ry) > 2 ? "move" : "idle"} /> : <HeroSprite id={o.hero} pose={o.dead ? "dead" : performance.now() - o.act < 250 ? (RANGED.includes(o.hero) ? "shoot" : "attack") : "idle"} />}
                 </span>
               </div>
             ))}
 
             {m.riding && mount && !m.dead && (
-              <span className="xp-mount" style={{ left: m.x - 48, top: m.y - 58, transform: `scaleX(${m.face})` }}>
-                <MountSprite id={mount.id} moving={m.tx != null || keys.current.size > 0 || m.target != null} />
+              <span className={`xp-mount ${mapId === 4 && hero === "liss" ? "has-liss" : ""}`} style={{ left: m.x - 48, top: m.y - 58, transform: `scaleX(${m.face})` }}>
+                <MountSprite id={mount.id} moving={now - m.mvAt < 140} />
+                {mapId === 4 && hero === "liss" && <Liss3D st="ride" />}
               </span>
             )}
             <div className={`xp-player is-me ${m.dead ? "is-dead" : ""} ${gmOn ? "is-gm" : ""}`} style={{ left: m.x - 28, top: m.y - 86 - (m.riding && mount && !m.dead ? 28 : 0) }}>
@@ -1598,7 +1602,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
               {m.shield > 0 && <span className="xp-shield-bubble" />}
               {m.buffs.length > 0 && <span className="xp-buff-aura" style={{ ["--c" as string]: HEROES[hero].color }} />}
               <span className="xp-fig" style={{ transform: `scaleX(${m.face})` }}>
-                {mapId === 4 && hero === "liss" && !m.dead ? <Liss3D st={now - m.act < 220 || now - m.castAt < 350 ? "attack" : (m.tx != null || keys.current.size) && !(m.riding && mount) ? "move" : "idle"} /> : <HeroSprite id={hero} weapon={lk.weapon} wr={lk.wr} look={lk.look} pose={m.dead ? "dead" : now - m.castAt < 350 ? "cast" : now - m.act < 220 ? (ranged ? "shoot" : "attack") : m.tx != null || keys.current.size ? "walk" : "idle"} />}
+                {mapId === 4 && hero === "liss" && !m.dead ? (m.riding && mount ? null : <Liss3D st={now - m.act < 220 || now - m.castAt < 350 ? "attack" : now - m.mvAt < 140 ? "move" : "idle"} />) : <HeroSprite id={hero} weapon={lk.weapon} wr={lk.wr} look={lk.look} pose={m.dead ? "dead" : now - m.castAt < 350 ? "cast" : now - m.act < 220 ? (ranged ? "shoot" : "attack") : m.tx != null || keys.current.size ? "walk" : "idle"} />}
               </span>
             </div>
 

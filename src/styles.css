@@ -2789,7 +2789,13 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 .xp-fig > .liss3d { position: absolute; left: -28px; top: -80px; width: 112px; height: 155px; display: block; }
 .liss3d .mon-real-sh { bottom: 1.5%; left: 31%; right: 31%; height: 5%; }
 .liss3d.is-idle .mon-real-img { animation-duration: 1.6s; }
-.liss3d.is-move .mon-real-img { animation-duration: .7s; }
+.liss3d.is-move .mon-real-img { animation-duration: .46s; }
+.liss3d.is-ride .mon-real-img { animation-duration: .5s; }
+/* montada: a Liss vai dentro da montaria (mesmo "plano" 3D), sentada na sela */
+.xp-mount.has-liss { margin-top: -76px; height: 140px; }
+.xp-mount.has-liss > svg { position: absolute; left: 0; bottom: 0; }
+.xp-mount > .liss3d { position: absolute; left: 2px; top: 50px; width: 87px; height: 121px; display: block; }
+.xp-mount > .liss3d .mon-real-sh { display: none; }
 .liss3d.is-attack .mon-real-img { animation-duration: .42s; }
 .xp-player:has(.liss3d) .xp-name { top: 6px; }
 .xp-player:has(.liss3d) .xp-hp-p { top: 21px; }
