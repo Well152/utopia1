@@ -2669,7 +2669,7 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 .xp-vp.xp-3d.xp-sky-selva { background: linear-gradient(180deg, #a9c4d8 0%, #dbe7ee 24%, #b9c9b0 50%, #6d7d55 100%); }
 .xp-sky-selva .xp-fog3d { background: linear-gradient(180deg, rgb(222 233 240 / .92) 0%, rgb(222 233 240 / .45) 15%, rgb(222 233 240 / 0) 32%), radial-gradient(130% 100% at 50% 70%, transparent 58%, rgb(10 20 10 / .4)); }
 .xs-nat img { position: absolute; display: block; max-width: none; filter: saturate(.82) brightness(.96); }
-.xs-nat-sh { position: absolute; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .38), transparent); }
+.xs-nat-sh { position: absolute; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .22), transparent); }
 .xp-mini.is-selva { height: 135px; background: url(/selva/mini.webp) 0 0 / 100% 100%; }
 .mon-real { position: absolute; inset: 0; display: block; pointer-events: none; }
 .mon-real-sh { position: absolute; left: 32%; right: 32%; bottom: 13%; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .45), transparent); }
