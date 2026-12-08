@@ -1,10 +1,12 @@
 /**
  * Voz neural da Liss (de verdade, não a do navegador).
  * Modelo Kokoro-82M (Apache-2.0) rodando no próprio navegador, num Web Worker:
- * - texto → fonemas do português do Brasil com o eSpeak NG (pacote "phonemizer", Apache-2.0)
+ * - texto → fonemas do português do Brasil com regras próprias (ptG2P.ts)
  * - fonemas → áudio com o Kokoro (transformers.js + ONNX Runtime Web)
  * Baixa ~95 MB na primeira vez (fica guardado no cache do navegador). Nada é enviado para servidor nenhum.
  */
+
+import { ptPhonemes } from "./ptG2P";
 
 export type NeuralVoice = { id: string; name: string; desc: string; mix: [string, number][] };
 
@@ -17,34 +19,12 @@ export const NEURAL_VOICES: NeuralVoice[] = [
 
 const MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
 const TF = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js";
-const PH = "https://cdn.jsdelivr.net/npm/phonemizer@1.2.1/dist/phonemizer.js";
 
 // código do worker (módulo), montado como texto para não entrar no build do servidor
 const WORKER_SRC = `
 const MODEL = ${JSON.stringify(MODEL)};
-let tf, ph, model, tok;
+let tf, model, tok;
 const voices = new Map();
-const PUNCT = ';:,.!?¡¿—…"«»“”(){}[]';
-const esc = (s) => s.replace(/[.*+?^\${}()|[\\]\\\\]/g, "\\\\$&");
-const PUNCT_RE = new RegExp("(\\\\s*[" + esc(PUNCT) + "]+\\\\s*)+", "g");
-// mesmas trocas que o Kokoro usa no treino (misaki/espeak.py, EspeakG2P)
-const E2M = [["a^ɪ","I"],["a^ʊ","W"],["d^z","ʣ"],["d^ʒ","ʤ"],["e^ɪ","A"],["o^ʊ","O"],["ə^ʊ","Q"],["s^s","S"],["t^s","ʦ"],["t^ʃ","ʧ"],["ɔ^ɪ","Y"]];
-function split(text) {
-  const out = []; let prev = 0;
-  for (const m of text.matchAll(PUNCT_RE)) {
-    if (prev < m.index) out.push({ p: false, t: text.slice(prev, m.index) });
-    if (m[0].length) out.push({ p: true, t: m[0] });
-    prev = m.index + m[0].length;
-  }
-  if (prev < text.length) out.push({ p: false, t: text.slice(prev) });
-  return out;
-}
-async function g2p(text) {
-  const parts = await Promise.all(split(text).map(async (s) => s.p ? s.t : (await ph.phonemize(s.t, "pt-br")).join(" ")));
-  let ps = parts.join("").replace(/\\u200d/g, "^");
-  for (const [a, b] of E2M) ps = ps.split(a).join(b);
-  return ps.replace(/\\^/g, "").replace(/-/g, "").trim();
-}
 async function voiceData(id) {
   if (voices.has(id)) return voices.get(id);
   const url = "https://huggingface.co/" + MODEL + "/resolve/main/voices/" + id + ".bin";
@@ -63,8 +43,8 @@ async function mixVoice(mix) {
   mix.forEach(([, w], i) => { const d = datas[i]; for (let k = 0; k < out.length; k++) out[k] += d[k] * w; });
   return out;
 }
-async function init({ tfUrl, phUrl }) {
-  [tf, ph] = await Promise.all([import(tfUrl), import(phUrl)]);
+async function init({ tfUrl }) {
+  tf = await import(tfUrl);
   tf.env.allowLocalModels = false;
   const seen = {};
   const progress = (p) => {
@@ -81,12 +61,9 @@ async function init({ tfUrl, phUrl }) {
   await voiceData("pf_dora");
   postMessage({ type: "ready" });
 }
-async function speak({ id, text, mix, speed }) {
+async function speak({ id, phrases, mix, speed }) {
   const style = await mixVoice(mix);
-  const sentences = text.match(/[^.!?…]+[.!?…]*/g) || [text];
-  for (const s of sentences) {
-    const t = s.trim(); if (!t) continue;
-    const ps = await g2p(t);
+  for (const ps of phrases) {
     if (!ps) continue;
     const { input_ids } = tok(ps, { truncation: true });
     const n = Math.min(Math.max(input_ids.dims.at(-1) - 2, 0), 509);
@@ -169,7 +146,7 @@ export function ensureNeural() {
     worker = new Worker(url, { type: "module" });
     worker.onmessage = onMsg;
     worker.onerror = (e) => { state = "error"; errMsg = e.message || "falha ao carregar"; emit(); };
-    worker.postMessage({ type: "init", tfUrl: TF, phUrl: PH });
+    worker.postMessage({ type: "init", tfUrl: TF });
   } catch (e) {
     state = "error"; errMsg = String(e); emit();
   }
@@ -213,7 +190,12 @@ export function neuralSay(text: string, pitch = 1.12, rate = 1, voiceId = chosen
   curRate = Math.max(0.8, Math.min(1.35, pitch));
   // tocar mais rápido sobe o tom, então o modelo fala mais devagar para compensar
   const speed = Math.max(0.6, Math.min(1.6, rate / curRate));
-  worker.postMessage({ type: "speak", id: playId, text: text.replace(/~/g, ""), mix: v.mix, speed });
+  // fonemas feitos aqui (regras do português do Brasil); tʃ/dʒ viram os símbolos únicos que o Kokoro usa
+  const phrases = (text.replace(/~/g, "").match(/[^.!?…]+[.!?…]*/g) ?? [text])
+    .map((p) => ptPhonemes(p.trim()).replace(/tʃ/g, "ʧ").replace(/dʒ/g, "ʤ"))
+    .filter(Boolean);
+  if (!phrases.length) return true;
+  worker.postMessage({ type: "speak", id: playId, phrases, mix: v.mix, speed });
   return true;
 }
 
