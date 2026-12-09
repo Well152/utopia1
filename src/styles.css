@@ -2794,7 +2794,7 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 /* montada: a Liss vai dentro da montaria (mesmo "plano" 3D), sentada na sela */
 .xp-mount.has-liss { margin-top: -76px; height: 140px; }
 .xp-mount.has-liss > svg { position: absolute; left: 0; bottom: 0; }
-.xp-mount > .liss3d { position: absolute; left: 2px; top: 50px; width: 87px; height: 121px; display: block; }
+.xp-mount > .liss3d { position: absolute; left: 2px; top: 35px; width: 87px; height: 121px; display: block; }
 .xp-mount > .liss3d .mon-real-sh { display: none; }
 .liss3d.is-attack .mon-real-img { animation-duration: .42s; }
 .xp-player:has(.liss3d) .xp-name { top: 6px; }
