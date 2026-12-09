@@ -718,7 +718,7 @@ export const FEED_MIN_PET = 3;
 /* ------------------------------------------------------------------ */
 /* Montarias                                                           */
 /* ------------------------------------------------------------------ */
-export type MountDef = { id: string; name: string; r: number; speed: number; atk: number; hp: number; desc: string };
+export type MountDef = { id: string; name: string; r: number; speed: number; atk: number; hp: number; desc: string; exclusive?: boolean };
 /** r usa as cores de RARITIES (2 Raro … 6 Divino) */
 export const MOUNTS: MountDef[] = [
   { id: "lobo", name: "Lobo Sombrio", r: 2, speed: 30, atk: 3, hp: 3, desc: "Rápido e fiel." },
@@ -726,14 +726,17 @@ export const MOUNTS: MountDef[] = [
   { id: "cavalo", name: "Cavalo Celestial", r: 4, speed: 50, atk: 8, hp: 8, desc: "Crina de nuvem dourada." },
   { id: "dragao", name: "Dragão Ancestral", r: 5, speed: 60, atk: 12, hp: 10, desc: "Escamas que brilham em brasa." },
   { id: "fenix", name: "Fênix Primordial", r: 6, speed: 75, atk: 15, hp: 15, desc: "Renasce das próprias chamas." },
+  // exclusiva: só vem de presente (não cai em sorteio)
+  { id: "pata", name: "Pata Sombria Encantada", r: 6, speed: 85, atk: 18, hp: 18, desc: "Gata mística de chama violeta, com sela encantada.", exclusive: true },
 ];
 export const mountById = (id?: string | null) => MOUNTS.find((m) => m.id === id) ?? null;
 /** sorteia uma montaria: quanto maior a sorte, mais chance das raras */
 export function rollMount(luck = 1) {
-  const w = MOUNTS.map((m) => [50, 30, 14, 5, 1][m.r - 2] * (m.r >= 4 ? luck : 1));
+  const pool = MOUNTS.filter((m) => !m.exclusive);
+  const w = pool.map((m) => [50, 30, 14, 5, 1][m.r - 2] * (m.r >= 4 ? luck : 1));
   let x = Math.random() * w.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < MOUNTS.length; i++) { x -= w[i]; if (x <= 0) return MOUNTS[i]; }
-  return MOUNTS[0];
+  for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) return pool[i]; }
+  return pool[0];
 }
 
 /* ------------------------------------------------------------------ */
@@ -1613,7 +1616,9 @@ export class AdvStore {
   }
   /** busca no servidor o que foi concedido (apoio, Sala Secreta, presente) e aplica uma vez só */
   async syncGrants() {
-    const { data } = await supabase.from("hero_grants" as never).select("id,hero,source,extras").order("id", { ascending: true });
+    if (this.user === "anon") return [];
+    // só as concessões desta conta (owner/GM conseguem ler as de todo mundo)
+    const { data } = await supabase.from("hero_grants" as never).select("id,hero,source,extras").eq("user_id" as never, this.user as never).order("id", { ascending: true });
     const rows = (data ?? []) as unknown as { id: number; hero: HeroId; source: string; extras: Record<string, unknown> }[];
     const done = new Set(this.s.grantsDone ?? []);
     const fresh: typeof rows = [];
@@ -1625,6 +1630,10 @@ export class AdvStore {
       const x = g.extras ?? {};
       if (typeof x.tickets === "number") this.s.pets.tickets += x.tickets;
       if (typeof x.protect === "number") this.s.protect = (this.s.protect ?? 0) + x.protect;
+      if (typeof x.mount === "string") {
+        const mt = mountById(x.mount);
+        if (mt && !this.s.mounts.owned.includes(mt.id)) { this.giveMount(mt); this.s.mounts.active = mt.id; }
+      }
       if (typeof x.bag === "number") this.s.bagExtra = Math.min(BAG_MAX_EXTRA, (this.s.bagExtra ?? 0) + x.bag);
       if (typeof x.skin === "string") {
         const id = `sk-${g.hero}-${x.skin.replace(/^rubi-/, "")}`;

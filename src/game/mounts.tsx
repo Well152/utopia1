@@ -2,7 +2,16 @@ import type { ReactNode } from "react";
 import { MOUNTS, RARITIES, type useAdvStore } from "./adventure";
 
 /** Montarias desenhadas (vista de lado, olhando para a direita). Pernas animadas quando `moving`. */
-export function MountSprite({ id, moving = false, size = 96 }: { id: string; moving?: boolean; size?: number }) {
+export function MountSprite({ id, moving = false, size = 96, rider }: { id: string; moving?: boolean; size?: number; rider?: "liss" }) {
+  if (id in MOUNT_3D) {
+    // montaria 3D (modelo do Meshy renderizado no Blender); com a Liss já montada quando ela é a cavaleira
+    const m = MOUNT_3D[id];
+    return (
+      <span className={`mount mount-3d mount-${id} ${moving ? "is-moving" : ""}`} style={{ width: size, height: (size * m.h) / m.w }} aria-hidden>
+        <i className="mon-real-img" style={{ backgroundImage: `url(/selva/mount/${id}-${rider ?? "solo"}-${moving ? "move" : "idle"}.webp)`, ["--n" as string]: m.n }} />
+      </span>
+    );
+  }
   const body = ART[id] ?? ART.lobo;
   return (
     <svg viewBox="0 0 120 80" width={size} height={(size * 80) / 120} className={`mount mount-${id} ${moving ? "is-moving" : ""}`} aria-hidden>
@@ -11,6 +20,9 @@ export function MountSprite({ id, moving = false, size = 96 }: { id: string; mov
     </svg>
   );
 }
+
+/** montarias 3D: tamanho do quadro (px do render) e nº de quadros */
+export const MOUNT_3D: Record<string, { w: number; h: number; n: number }> = { pata: { w: 290, h: 315, n: 6 } };
 
 const legs = (c: string, dark: string, xs: number[], top = 50, len = 22, w = 7) => (
   <>

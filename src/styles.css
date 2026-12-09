@@ -2799,3 +2799,11 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 .liss3d.is-attack .mon-real-img { animation-duration: .42s; }
 .xp-player:has(.liss3d) .xp-name { top: 6px; }
 .xp-player:has(.liss3d) .xp-hp-p { top: 21px; }
+
+/* montarias 3D (Blender): quadro 155x168, chão a 87% da altura */
+.mount-3d { display: block; position: relative; }
+.mount-3d .mon-real-img { animation-duration: .9s; }
+.mount-3d.is-moving .mon-real-img { animation-duration: .5s; }
+.xp-mount.is-3d { width: 155px; height: 168px; margin: -86px 0 0 -29.5px; }
+.xp-mount.is-3d > svg, .xp-mount.is-3d > .mount-3d { filter: drop-shadow(0 4px 3px rgb(0 0 0 / .4)); }
+.xp-mount-o.is-3d { left: -49.5px; top: 2px; margin: 0; }

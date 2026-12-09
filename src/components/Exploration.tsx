@@ -19,7 +19,7 @@ import { Avatar } from "@/components/Avatar";
 import { CowArt, FeedTicker } from "@/components/LissAdventure";
 import { ALCHEMIST, AbyssEmperor, AlchemistArt, AltarArt, Camp, ExploreDeco, ExploreGround, ExploreParticles, GatherNode, MERCHANT, MerchantArt } from "@/game/exploreArt";
 import { PetSprite } from "@/game/pets";
-import { MountList, MountSprite } from "@/game/mounts";
+import { MountList, MountSprite, MOUNT_3D } from "@/game/mounts";
 import { ItemTile, LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel";
 import { useRoles } from "@/hooks/use-roles";
 import { FriendRowView, InspectModal, MarketModal, loadProfiles, profileName, useFriends } from "@/components/GameSocial";
@@ -1580,8 +1580,8 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
             )}
 
             {[...others.current.values()].map((o) => (
-              <div key={o.id} className={`xp-player ${o.dead ? "is-dead" : ""} ${o.gm ? "is-gm" : ""}`} style={{ left: o.rx - 28, top: o.ry - 86 - (o.mount && !o.dead ? 28 : 0) }}>
-                {o.mount && !o.dead && <span className={`xp-mount xp-mount-o ${mapId === 4 && o.hero === "liss" ? "has-liss" : ""}`} style={{ transform: `scaleX(${o.face})` }}><MountSprite id={o.mount} moving />{mapId === 4 && o.hero === "liss" && <Liss3D st="ride" />}</span>}
+              <div key={o.id} className={`xp-player ${o.dead ? "is-dead" : ""} ${o.gm ? "is-gm" : ""}`} style={{ left: o.rx - 28, top: o.ry - 86 - (o.mount && !o.dead ? (o.mount in MOUNT_3D ? 60 : 28) : 0) }}>
+                {o.mount && !o.dead && <span className={`xp-mount xp-mount-o ${o.mount in MOUNT_3D ? "is-3d" : mapId === 4 && o.hero === "liss" ? "has-liss" : ""}`} style={{ transform: `scaleX(${o.face})` }}><MountSprite id={o.mount} moving size={o.mount in MOUNT_3D ? 155 : 96} rider={o.mount in MOUNT_3D && mapId === 4 && o.hero === "liss" ? "liss" : undefined} />{mapId === 4 && o.hero === "liss" && !(o.mount in MOUNT_3D) && <Liss3D st="ride" />}</span>}
                 {o.pet && <span className="xp-pet" style={{ left: -34, top: 52 }}><PetSprite species={o.pet as never} size={30} /></span>}
                 {m.target === `p:${o.id}` && <span className="xp-tgt" style={{ bottom: -4 }} />}
                 <span className={`xp-name ${o.team && o.team === myTeam ? "is-team" : fr.friends.includes(o.id) ? "is-friend" : ""}`} style={!(o.team && o.team === myTeam) && o.mode && o.mode !== "paz" ? { color: MODE_INFO[o.mode].color } : undefined}>
@@ -1595,12 +1595,12 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
             ))}
 
             {m.riding && mount && !m.dead && (
-              <span className={`xp-mount ${mapId === 4 && hero === "liss" ? "has-liss" : ""}`} style={{ left: m.x - 48, top: m.y - 58, transform: `scaleX(${m.face})` }}>
-                <MountSprite id={mount.id} moving={now - m.mvAt < 140} />
-                {mapId === 4 && hero === "liss" && <Liss3D st="ride" />}
+              <span className={`xp-mount ${mount.id in MOUNT_3D ? "is-3d" : mapId === 4 && hero === "liss" ? "has-liss" : ""}`} style={{ left: m.x - 48, top: m.y - 58, transform: `scaleX(${m.face})` }}>
+                <MountSprite id={mount.id} moving={now - m.mvAt < 140} rider={mount.id in MOUNT_3D && mapId === 4 && hero === "liss" ? "liss" : undefined} size={mount.id in MOUNT_3D ? 155 : 96} />
+                {mapId === 4 && hero === "liss" && !(mount.id in MOUNT_3D) && <Liss3D st="ride" />}
               </span>
             )}
-            <div className={`xp-player is-me ${m.dead ? "is-dead" : ""} ${gmOn ? "is-gm" : ""}`} style={{ left: m.x - 28, top: m.y - 86 - (m.riding && mount && !m.dead ? 28 : 0) }}>
+            <div className={`xp-player is-me ${m.dead ? "is-dead" : ""} ${gmOn ? "is-gm" : ""}`} style={{ left: m.x - 28, top: m.y - 86 - (m.riding && mount && !m.dead ? (mount.id in MOUNT_3D ? 60 : 28) : 0) }}>
               <span className="xp-name is-me" style={mode !== "paz" ? { color: MODE_INFO[mode].color } : undefined}>{gmOn && <b className="xp-gm-tag">GM</b>}{mode !== "paz" ? `${MODE_INFO[mode].icon} ` : ""}{myName}</span>
               <span className="xp-hp xp-hp-p"><i style={{ width: `${(m.hp / st.hp) * 100}%` }} />{m.shield > 0 && <i className="xp-hp-shield" style={{ width: `${Math.min(100, (m.shield / st.hp) * 100)}%` }} />}</span>
               {m.shield > 0 && <span className="xp-shield-bubble" />}
