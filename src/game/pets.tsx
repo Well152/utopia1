@@ -6,7 +6,7 @@ export function PetSprite({ species, size = 44, glow }: { species: PetSpecies; s
     // Lupi: modelo 3D (Meshy) renderizado no Blender
     return (
       <span className="pet pet-3d pet-lupi" style={{ width: size * 1.2, height: size * 1.3, ...(glow ? { filter: `drop-shadow(0 0 4px ${glow})` } : null) }} aria-hidden>
-        <i className="mon-real-img" style={{ backgroundImage: "url(/selva/mount/pata-solo-idle.webp)", ["--n" as string]: 6 }} />
+        <i className="mon-real-img" style={{ backgroundImage: "url(/selva/mount/pata-solo-idle.webp)", ["--n" as string]: 8 }} />
       </span>
     );
   }

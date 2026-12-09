@@ -22,7 +22,7 @@ export function MountSprite({ id, moving = false, size = 96, rider }: { id: stri
 }
 
 /** montarias 3D: tamanho do quadro (px do render) e nº de quadros */
-export const MOUNT_3D: Record<string, { w: number; h: number; n: number }> = { pata: { w: 290, h: 315, n: 6 } };
+export const MOUNT_3D: Record<string, { w: number; h: number; n: number }> = { pata: { w: 290, h: 315, n: 8 } };
 
 const legs = (c: string, dark: string, xs: number[], top = 50, len = 22, w = 7) => (
   <>
