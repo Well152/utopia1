@@ -2807,3 +2807,10 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 .xp-mount.is-3d { width: 155px; height: 168px; margin: -86px 0 0 -29.5px; }
 .xp-mount.is-3d > svg, .xp-mount.is-3d > .mount-3d { filter: drop-shadow(0 4px 3px rgb(0 0 0 / .4)); }
 .xp-mount-o.is-3d { left: -49.5px; top: 2px; margin: 0; }
+
+/* Lupi (pet 3D) e foto das montarias 3D dentro dos cartões */
+.pet-3d { display: inline-block; position: relative; }
+.pet-3d .mon-real-img { animation-duration: .9s; }
+.xp-pet:has(.pet-3d) { width: 52px; height: 56px; margin: -14px 0 0 -6px; }
+.xp-pet > .pet-3d { width: 100% !important; height: 100% !important; filter: drop-shadow(0 3px 3px rgb(0 0 0 / .45)); }
+.xmt-fig .mount-3d { width: 74px !important; height: 80px !important; }

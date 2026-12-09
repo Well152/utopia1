@@ -2,6 +2,14 @@ import type { PetSpecies } from "./adventure";
 
 /** Pets fofinhos em SVG (viewBox 60x50, pés em y=48). */
 export function PetSprite({ species, size = 44, glow }: { species: PetSpecies; size?: number; glow?: string }) {
+  if (species === "lupi") {
+    // Lupi: modelo 3D (Meshy) renderizado no Blender
+    return (
+      <span className="pet pet-3d pet-lupi" style={{ width: size * 1.2, height: size * 1.3, ...(glow ? { filter: `drop-shadow(0 0 4px ${glow})` } : null) }} aria-hidden>
+        <i className="mon-real-img" style={{ backgroundImage: "url(/selva/mount/pata-solo-idle.webp)", ["--n" as string]: 6 }} />
+      </span>
+    );
+  }
   return (
     <svg viewBox="0 0 60 50" width={size} height={(size * 50) / 60} className={`pet pet-${species}`} aria-hidden style={glow ? { filter: `drop-shadow(0 0 4px ${glow})` } : undefined}>
       <ellipse cx="30" cy="48" rx="15" ry="2.2" fill="#000" opacity=".3" />
@@ -56,6 +64,7 @@ function quad(o: { body: string; belly: string; head?: string; ears: "pointy" | 
 }
 
 const BODIES: Record<PetSpecies, () => React.ReactNode> = {
+  lupi: () => null, // desenhado em 3D (ver PetSprite)
   chick: () => (
     <>
       <path d="M12 30 l-5 -3 l2 5 l-4 1 l6 2 Z" fill="#ffd34d" />

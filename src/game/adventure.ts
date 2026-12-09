@@ -508,11 +508,12 @@ export const PET_RARITIES = [
   { name: "Épico", color: "#c084fc", rate: 5 },
   { name: "Lendário", color: "#fb923c", rate: 1 },
 ];
-export type PetSpecies = "chick" | "bunny" | "fox" | "owl" | "wolf" | "turtle" | "unicorn" | "dragon" | "cat" | "tiger";
+export type PetSpecies = "chick" | "bunny" | "fox" | "owl" | "wolf" | "turtle" | "unicorn" | "dragon" | "cat" | "tiger" | "lupi";
 export type PetDef = {
   id: string; name: string; species: PetSpecies; r: number; desc: string;
   bonus: Partial<Record<"atk" | "hp" | "def" | "crit" | "gold" | "xp", number>>;
   special?: "revive" | "fire" | "heal";
+  exclusive?: boolean;
 };
 export const PETS: PetDef[] = [
   { id: "pintinho", name: "Pintinho", species: "chick", r: 0, desc: "+4% de ouro", bonus: { gold: 4 } },
@@ -525,6 +526,8 @@ export const PETS: PetDef[] = [
   { id: "dragao", name: "Dragãozinho", species: "dragon", r: 3, desc: "+8% de ataque e sopra fogo no inimigo a cada 8s", bonus: { atk: 8 }, special: "fire" },
   { id: "gato", name: "Gato Celestial", species: "cat", r: 4, desc: "+10% de vida e RESSUSCITA um herói que cair (1 vez por luta)", bonus: { hp: 10 }, special: "revive" },
   { id: "tigre", name: "Tigre Branco", species: "tiger", r: 4, desc: "+12% de ataque e +5% de crítico", bonus: { atk: 12, crit: 5 } },
+  // exclusivo: só vem de presente (não sai na invocação)
+  { id: "lupi", name: "Lupi", species: "lupi", r: 4, desc: "Gatinha mística de chama violeta: +12% de ataque, +12% de vida, +5% de crítico e RESSUSCITA um herói que cair (1 vez por luta)", bonus: { atk: 12, hp: 12, crit: 5 }, special: "revive", exclusive: true },
 ];
 export const PET_MAX_STARS = 5;
 export const petById = (id?: string | null) => PETS.find((p) => p.id === id);
@@ -1427,7 +1430,7 @@ export class AdvStore {
       let r = roll();
       if (n >= 10 && i === n - 1 && out.every((o) => o.pet.r < 2) && r < 2) r = 2;
       if (r === 4) s.pets.pity = 0;
-      const pool = PETS.filter((p) => p.r === r);
+      const pool = PETS.filter((p) => p.r === r && !p.exclusive);
       const pet = pool[Math.floor(Math.random() * pool.length)];
       const cur = s.pets.owned[pet.id] ?? 0;
       let gold = 0;
@@ -1630,6 +1633,10 @@ export class AdvStore {
       const x = g.extras ?? {};
       if (typeof x.tickets === "number") this.s.pets.tickets += x.tickets;
       if (typeof x.protect === "number") this.s.protect = (this.s.protect ?? 0) + x.protect;
+      if (typeof x.pet === "string" && petById(x.pet)) {
+        this.s.pets.owned[x.pet] = Math.max(this.s.pets.owned[x.pet] ?? 0, typeof x.stars === "number" ? Math.min(PET_MAX_STARS, x.stars) : 1);
+        this.s.pets.active = x.pet;
+      }
       if (typeof x.mount === "string") {
         const mt = mountById(x.mount);
         if (mt && !this.s.mounts.owned.includes(mt.id)) { this.giveMount(mt); this.s.mounts.active = mt.id; }
