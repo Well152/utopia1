@@ -68,13 +68,25 @@ export function RealMonster({ kind, moving, attacking }: { kind: string; moving?
   );
 }
 
-/** Liss 3D (modelo do Blender) renderizada em quadros — usada nas Terras Selvagens. */
+/** Liss 3D (modelo do Meshy, animada no Blender) — 5 ângulos renderizados; os outros 3 são espelhados (scaleX). */
+export type Dir5 = "s" | "se" | "e" | "ne" | "n";
+/** direção na tela (x para a direita, y para baixo) -> ângulo do sprite + lado (1 direita, -1 esquerda, 0 = mantém) */
+export function dir8(vx: number, vy: number): { d: Dir5; f: 1 | -1 | 0 } {
+  const a = (Math.atan2(vy, vx) * 180) / Math.PI; // 0 = direita, 90 = baixo
+  const A = Math.abs(a);
+  const side: 1 | -1 = A <= 90 ? 1 : -1;
+  if (a >= 67.5 && a <= 112.5) return { d: "s", f: 0 };
+  if (a <= -67.5 && a >= -112.5) return { d: "n", f: 0 };
+  if (A < 22.5 || A > 157.5) return { d: "e", f: side };
+  return { d: a > 0 ? "se" : "ne", f: side };
+}
 const LISS_N = { idle: 8, move: 12, attack: 6, ride: 4 } as const;
-export function Liss3D({ st }: { st: "idle" | "move" | "attack" | "ride" }) {
+export function Liss3D({ st, dir = "se" }: { st: "idle" | "move" | "attack" | "ride"; dir?: Dir5 }) {
+  const url = st === "ride" ? "/selva/mob/liss-ride.webp" : `/selva/mob/liss-${st}-${dir}.webp`;
   return (
     <span className={`liss3d is-${st}`} aria-hidden>
       <i className="mon-real-sh" />
-      <i className="mon-real-img" style={{ backgroundImage: `url(/selva/mob/liss-${st}.webp)`, ["--n" as string]: LISS_N[st] }} />
+      <i className="mon-real-img" style={{ backgroundImage: `url(${url})`, ["--n" as string]: LISS_N[st] }} />
     </span>
   );
 }

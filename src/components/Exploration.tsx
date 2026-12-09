@@ -11,7 +11,7 @@ import {
 } from "@/game/adventure";
 import { HeroFace, HeroSprite, lookOf } from "@/game/heroes";
 import { MonsterSprite } from "@/game/sprites";
-import { REAL_MONS, SelvaDeco, SelvaGround, Liss3D } from "@/game/selvaArt";
+import { REAL_MONS, SelvaDeco, SelvaGround, Liss3D, dir8, type Dir5 } from "@/game/selvaArt";
 import { SELVA, selvaBlocked, selvaPath } from "@/game/selvaMap";
 import { ItemIcon } from "@/game/ItemArt";
 import { sfx, unlockAudio } from "@/game/sfx";
@@ -71,7 +71,7 @@ type Node = { spot: number; kind: MatKind; x: number; y: number; readyAt: number
 const makeNodes = (): Node[] => XS().flatMap((sp, i) => [0.6, 2.7, 4.6].map((a) => ({ spot: i, kind: SPOT_MAT[i], ...freeSpot({ x: sp.x + Math.cos(a) * sp.r * 0.72, y: sp.y + Math.sin(a) * sp.r * 0.72 }), readyAt: 0 })));
 const altarPos = (i: number) => freeSpot({ x: XS()[i].x + XS()[i].r * 0.6, y: XS()[i].y - XS()[i].r * 0.58 });
 type Float = { id: number; x: number; y: number; t: string; c: string; at: number; big?: boolean };
-type Other = { id: string; name: string; hero: HeroId; x: number; y: number; rx: number; ry: number; hp: number; mhp: number; dead: boolean; team: string | null; act: number; face: 1 | -1; at: number; mode?: PvpMode; pet?: string | null; mount?: string | null; gm?: boolean };
+type Other = { id: string; name: string; hero: HeroId; x: number; y: number; rx: number; ry: number; hp: number; mhp: number; dead: boolean; team: string | null; act: number; face: 1 | -1; at: number; dir?: Dir5; mode?: PvpMode; pet?: string | null; mount?: string | null; gm?: boolean };
 type PvpMode = "paz" | "hostil" | "massacre";
 const MODE_INFO: Record<PvpMode, { label: string; icon: string; color: string; desc: string }> = {
   paz: { label: "Pacífico", icon: "🕊️", color: "#e5e7eb", desc: "Não ataca jogadores. Só quem está em Massacre pode te atacar." },
@@ -409,7 +409,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
     x: spawn?.x ?? EXPLORE_CAMP.x, y: spawn?.y ?? EXPLORE_CAMP.y, tx: null as number | null, ty: null as number | null, hp: spawn ? Math.max(1, Math.min(st.hp, spawn.hp)) : st.hp, dead: 0, cd: 0, face: 1 as 1 | -1, act: 0, hurtAt: 0,
     target: null as number | "boss" | string | null, cds: [0, 0, 0, 0], shield: 0,
     buffs: [] as { until: number; atk?: number; aspd?: number; crit?: number; def?: number; regen?: number; icon: string; name: string }[],
-    potCd: 0, castAt: 0, castName: "", riding: false, mvAt: 0,
+    potCd: 0, castAt: 0, castName: "", riding: false, mvAt: 0, dir: "se" as Dir5, svx: 1, svy: 0.4,
   });
   const mons = useRef<Mon[]>([]);
   const floats = useRef<Float[]>([]);
@@ -827,6 +827,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
       case "drain": {
         const tx = tgt === "boss" ? EXPLORE_BOSS_AREA.x : (tgt as Mon).x, ty = tgt === "boss" ? EXPLORE_BOSS_AREA.y - 60 : (tgt as Mon).y - 20;
         m.face = tx >= m.x ? 1 : -1;
+        { const dd = dir8(tx - m.x, ty - m.y); m.dir = dd.d; if (dd.f) m.face = dd.f; }
         sendFx({ kind: sk.fx, x: m.x, y: m.y - 40, x2: tx, y2: ty, color: sk.color, dur: 450 });
         const d = dmgOf(sk.mult ?? 2);
         if (tgt === "boss") hitBoss(d, e.crit); else hitMon(tgt as Mon, d, e.crit, true, sk);
@@ -1113,8 +1114,10 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           else if (walkable(m.x, py2)) m.y = py2;
           else if (!tgt) m.tx = null;
           if (Math.hypot(m.x - ox, m.y - oy) > 0.05) m.mvAt = now;
-          // só vira quando anda de verdade para o lado (evita ficar piscando esquerda/direita na diagonal)
-          if (Math.abs(vx) > len * 0.3) m.face = vx > 0 ? 1 : -1;
+          // vira para onde anda (8 direções), com a direção suavizada para não piscar no caminho em zigue-zague
+          const kk = Math.min(1, dt * 12);
+          m.svx += (vx / len - m.svx) * kk; m.svy += (vy / len - m.svy) * kk;
+          const dd = dir8(m.svx, m.svy); m.dir = dd.d; if (dd.f) m.face = dd.f;
         }
         // habilidades automáticas (como o auto do MIR4)
         if (autoSkillRef.current && now - lastAuto > 350) {
@@ -1136,6 +1139,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
           m.cd = 1 / e.aspd;
           m.act = now;
           m.face = tgt.x >= m.x ? 1 : -1;
+          { const dd = dir8(tgt.x - m.x, tgt.y - m.y); m.dir = dd.d; if (dd.f) m.face = dd.f; const l2 = Math.hypot(tgt.x - m.x, tgt.y - m.y) || 1; m.svx = (tgt.x - m.x) / l2; m.svy = (tgt.y - m.y) / l2; }
           const dmg = e.atk * rnd(0.9, 1.1);
           if (m.target === "boss") { hitBoss(dmg, e.crit); sfx(ranged ? "arrow" : "hit"); }
           else if (m.target === "gmboss") { hitGm(dmg, e.crit); sfx(ranged ? "arrow" : "hit"); }
@@ -1585,7 +1589,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
                 </span>
                 <span className="xp-hp xp-hp-p"><i style={{ width: `${(o.hp / Math.max(1, o.mhp)) * 100}%` }} /></span>
                 <span className="xp-fig" style={{ transform: `scaleX(${o.face})` }}>
-                  {mapId === 4 && o.hero === "liss" && !o.dead && o.mount ? null : mapId === 4 && o.hero === "liss" && !o.dead ? <Liss3D st={performance.now() - o.act < 250 ? "attack" : Math.hypot(o.x - o.rx, o.y - o.ry) > 2 ? "move" : "idle"} /> : <HeroSprite id={o.hero} pose={o.dead ? "dead" : performance.now() - o.act < 250 ? (RANGED.includes(o.hero) ? "shoot" : "attack") : "idle"} />}
+                  {mapId === 4 && o.hero === "liss" && !o.dead && o.mount ? null : mapId === 4 && o.hero === "liss" && !o.dead ? <Liss3D dir={Math.hypot(o.x - o.rx, o.y - o.ry) > 2 ? (o.dir = dir8(o.x - o.rx, o.y - o.ry).d) : o.dir ?? "se"} st={performance.now() - o.act < 250 ? "attack" : Math.hypot(o.x - o.rx, o.y - o.ry) > 2 ? "move" : "idle"} /> : <HeroSprite id={o.hero} pose={o.dead ? "dead" : performance.now() - o.act < 250 ? (RANGED.includes(o.hero) ? "shoot" : "attack") : "idle"} />}
                 </span>
               </div>
             ))}
@@ -1602,7 +1606,7 @@ function World({ uid, myName, hero, store, onExit, mapId, spawn, onCross }: { ui
               {m.shield > 0 && <span className="xp-shield-bubble" />}
               {m.buffs.length > 0 && <span className="xp-buff-aura" style={{ ["--c" as string]: HEROES[hero].color }} />}
               <span className="xp-fig" style={{ transform: `scaleX(${m.face})` }}>
-                {mapId === 4 && hero === "liss" && !m.dead ? (m.riding && mount ? null : <Liss3D st={now - m.act < 220 || now - m.castAt < 350 ? "attack" : now - m.mvAt < 140 ? "move" : "idle"} />) : <HeroSprite id={hero} weapon={lk.weapon} wr={lk.wr} look={lk.look} pose={m.dead ? "dead" : now - m.castAt < 350 ? "cast" : now - m.act < 220 ? (ranged ? "shoot" : "attack") : m.tx != null || keys.current.size ? "walk" : "idle"} />}
+                {mapId === 4 && hero === "liss" && !m.dead ? (m.riding && mount ? null : <Liss3D dir={m.dir} st={now - m.act < 220 || now - m.castAt < 350 ? "attack" : now - m.mvAt < 140 ? "move" : "idle"} />) : <HeroSprite id={hero} weapon={lk.weapon} wr={lk.wr} look={lk.look} pose={m.dead ? "dead" : now - m.castAt < 350 ? "cast" : now - m.act < 220 ? (ranged ? "shoot" : "attack") : m.tx != null || keys.current.size ? "walk" : "idle"} />}
               </span>
             </div>
 
