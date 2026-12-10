@@ -34,7 +34,7 @@ export async function fetchServers(): Promise<Mir4Server[]> {
     .sort((a, b) => a.serverName.localeCompare(b.serverName));
 }
 
-type RankRow = {
+export type RankRow = {
   name: string;
   power: number;
   charIndex: number | null;
@@ -64,7 +64,7 @@ function last<T>(list: (T | null | undefined)[] | undefined): T | null {
   return null;
 }
 
-async function fetchRankingPage(
+export async function fetchRankingPage(
   region: string,
   server: string,
   page: number,

@@ -4,8 +4,10 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   searchMir4Character,
   getMir4Profile,
+  getMir4ServerContext,
   type Mir4Char,
   type Mir4Profile,
+  type Mir4RankRow,
 } from "@/lib/mir4.functions";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -29,6 +31,9 @@ import {
   Sparkles,
   ArrowUp,
   ArrowDown,
+  Star,
+  GitCompare,
+  Medal,
 } from "lucide-react";
 import { toast } from "sonner";
 import Mir4LocalHistory from "@/components/Mir4LocalHistory";
@@ -130,6 +135,29 @@ function PowerChart({ points }: { points: { power: number; at: number }[] }) {
   );
 }
 
+const FAV_KEY = "nick-favoritos";
+type Fav = { name: string; power: number; className: string; icon: string | null; at: number };
+function readFavs(): Fav[] {
+  try { return JSON.parse(localStorage.getItem(FAV_KEY) ?? "[]"); } catch { return []; }
+}
+
+/** linha de ranking clicável */
+function RankLine({ r, me, onOpen }: { r: Mir4RankRow; me?: boolean; onOpen: (n: string) => void }) {
+  const medal = r.rank === 1 ? "text-amber-300" : r.rank === 2 ? "text-slate-300" : r.rank === 3 ? "text-orange-400" : "text-muted-foreground";
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(r.name)}
+      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-primary/10 ${me ? "border border-primary/50 bg-primary/15" : ""}`}
+    >
+      <span className={`w-10 shrink-0 font-bold tabular-nums ${medal}`}>#{r.rank ?? "?"}</span>
+      <span className="min-w-0 flex-1 truncate font-medium">{r.name}</span>
+      <span className="hidden max-w-[40%] truncate text-[11px] text-muted-foreground sm:block">{r.clan ?? ""}</span>
+      <span className="w-16 shrink-0 text-right font-semibold tabular-nums">{fmtShort(r.power)}</span>
+    </button>
+  );
+}
+
 const RECENT_KEY = "nick-recentes";
 function readRecent(): string[] {
   try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]").slice(0, 8); } catch { return []; }
@@ -138,6 +166,11 @@ function readRecent(): string[] {
 function NickPage() {
   const search = useServerFn(searchMir4Character);
   const loadProfile = useServerFn(getMir4Profile);
+  const loadContext = useServerFn(getMir4ServerContext);
+  const [ctx, setCtx] = useState<{ top: Mir4RankRow[]; around: Mir4RankRow[]; clan: Mir4RankRow[] } | null>(null);
+  const [ctxLoading, setCtxLoading] = useState(false);
+  const [favs, setFavs] = useState<Fav[]>([]);
+  const [cmp, setCmp] = useState<Mir4Profile | null>(null);
 
   const [nick, setNick] = useState("");
   const [loading, setLoading] = useState(false);
@@ -185,6 +218,13 @@ function NickPage() {
           return;
         }
         setProfile(res.profile);
+        // ranking do servidor ao redor (em segundo plano)
+        setCtx(null);
+        setCtxLoading(true);
+        loadContext({ data: { region: res.profile.region ?? "", server: res.profile.server ?? "", rank: res.profile.rank, clan: res.profile.clan } })
+          .then((c) => setCtx(c))
+          .catch(() => setCtx({ top: [], around: [], clan: [] }))
+          .finally(() => setCtxLoading(false));
         // guarda nas buscas recentes e deixa o link compartilhável (?q=nick)
         setRecent((prev) => {
           const next = [res.profile!.name, ...prev.filter((x) => x.toLowerCase() !== res.profile!.name.toLowerCase())].slice(0, 8);
@@ -211,7 +251,7 @@ function NickPage() {
         setProfileLoading(false);
       }
     },
-    [loadProfile, record],
+    [loadProfile, loadContext, record],
   );
 
   async function run(e?: React.FormEvent, forced?: string) {
@@ -284,6 +324,7 @@ function NickPage() {
   // link compartilhado (?q=nick) e buscas recentes
   useEffect(() => {
     setRecent(readRecent());
+    setFavs(readFavs());
     const q = new URLSearchParams(window.location.search).get("q");
     if (q && q.trim().length >= 2) void run(undefined, q.trim());
     else inputRef.current?.focus();
@@ -292,6 +333,27 @@ function NickPage() {
 
   const results = matches ? [...matches.active, ...matches.old].sort((a, b) => (a.mode === b.mode ? b.power - a.power : a.mode === "active" ? -1 : 1)) : [];
   const rankDelta = profile && profile.rank && profile.prevRank ? profile.prevRank - profile.rank : 0;
+
+  const isFav = !!profile && favs.some((f) => f.name.toLowerCase() === profile.name.toLowerCase());
+  function toggleFav() {
+    if (!profile) return;
+    const next = isFav
+      ? favs.filter((f) => f.name.toLowerCase() !== profile.name.toLowerCase())
+      : [{ name: profile.name, power: profile.power, className: profile.className, icon: profile.classIcon, at: Date.now() }, ...favs].slice(0, 20);
+    setFavs(next);
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(next)); } catch { /* */ }
+    toast.success(isFav ? "Removido dos favoritos" : "Salvo nos favoritos");
+  }
+  // estatísticas do poder no período
+  const stats = (() => {
+    const h = profile?.powerHistory ?? [];
+    if (h.length < 2) return null;
+    const days = Math.max(1, (h[h.length - 1].at - h[0].at) / 86_400_000);
+    let best = 0, bestAt = 0;
+    for (let i = 1; i < h.length; i++) { const d = h[i].power - h[i - 1].power; if (d > best) { best = d; bestAt = h[i].at; } }
+    const total = h[h.length - 1].power - h[0].power;
+    return { perDay: total / days, total, best, bestAt, days: Math.round(days) };
+  })();
 
   function copyNick() {
     if (!profile) return;
@@ -349,6 +411,25 @@ function NickPage() {
           </div>
         )}
       </section>
+
+      {favs.length > 0 && (
+        <section className="mb-5">
+          <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"><Star className="h-3.5 w-3.5 text-amber-300" /> Favoritos</p>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {favs.map((f) => (
+              <button key={f.name} type="button" onClick={() => run(undefined, f.name)} className={`command-panel flex min-w-[170px] shrink-0 items-center gap-2.5 p-2.5 text-left transition hover:-translate-y-0.5 hover:border-primary/60 ${profile?.name === f.name ? "border-primary/60" : ""}`}>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border/60 bg-black/30">
+                  {f.icon ? <img src={f.icon} alt="" referrerPolicy="no-referrer" className="h-7 w-7" /> : <Swords className="h-4 w-4 text-primary" />}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-semibold">{f.name}</span>
+                  <span className="text-[11px] text-muted-foreground">{fmtShort(f.power)} · {f.className}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ---------- carregando ---------- */}
       {loading && (
@@ -431,9 +512,13 @@ function NickPage() {
                     <Tag className="h-3 w-3" /> também conhecido como {profile.knownNames.filter((n) => n !== profile.name).join(", ")}
                   </p>
                 )}
-                <div className="mt-2 flex gap-1.5">
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   <button onClick={copyNick} className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-secondary/40 px-2.5 py-1 text-[11px] font-medium hover:border-primary/60"><Copy className="h-3 w-3" /> Copiar nick</button>
                   <button onClick={shareLink} className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-secondary/40 px-2.5 py-1 text-[11px] font-medium hover:border-primary/60"><Share2 className="h-3 w-3" /> Compartilhar</button>
+                  <button onClick={toggleFav} className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium hover:border-amber-300/70 ${isFav ? "border-amber-300/60 bg-amber-300/10 text-amber-200" : "border-border/70 bg-secondary/40"}`}><Star className={`h-3 w-3 ${isFav ? "fill-current" : ""}`} /> {isFav ? "Favorito" : "Favoritar"}</button>
+                  {cmp?.name !== profile.name && (
+                    <button onClick={() => { setCmp(profile); toast.success("Agora abra outro personagem para comparar"); }} className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-secondary/40 px-2.5 py-1 text-[11px] font-medium hover:border-primary/60"><GitCompare className="h-3 w-3" /> Comparar</button>
+                  )}
                 </div>
               </div>
             </div>
@@ -479,12 +564,92 @@ function NickPage() {
             </a>
           </article>
 
+          {cmp && cmp.name !== profile.name && (
+            <section className="command-panel mt-5 p-5">
+              <h2 className="mb-3 flex items-center gap-2 font-semibold">
+                <GitCompare className="h-4 w-4 text-primary" /> Comparação
+                <button onClick={() => setCmp(null)} className="ml-auto inline-flex items-center gap-1 text-[11px] font-normal text-muted-foreground hover:text-foreground"><X className="h-3 w-3" /> tirar</button>
+              </h2>
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 gap-y-2 text-xs">
+                <p className="truncate text-right font-display text-base">{cmp.name}</p><span className="text-[10px] uppercase text-muted-foreground">vs</span><p className="truncate font-display text-base">{profile.name}</p>
+                {([
+                  ["Poder", cmp.power, profile.power, true],
+                  ["Rank", cmp.rank ?? 0, profile.rank ?? 0, false],
+                ] as const).map(([label, a, b, higher]) => {
+                  const aWin = higher ? a > b : a > 0 && (b === 0 || a < b);
+                  const bWin = higher ? b > a : b > 0 && (a === 0 || b < a);
+                  const max = Math.max(a, b) || 1;
+                  return (
+                    <div key={label} className="contents">
+                      <div className="flex items-center justify-end gap-2">
+                        <span className={`font-bold tabular-nums ${aWin ? "text-emerald-400" : ""}`}>{label === "Rank" ? (a ? `#${fmt(a)}` : "—") : fmt(a)}</span>
+                        {label === "Poder" && <span className="h-2 rounded-full bg-primary/70" style={{ width: `${(a / max) * 90}px` }} />}
+                      </div>
+                      <span className="text-center text-[10px] uppercase text-muted-foreground">{label}</span>
+                      <div className="flex items-center gap-2">
+                        {label === "Poder" && <span className="h-2 rounded-full bg-primary/70" style={{ width: `${(b / max) * 90}px` }} />}
+                        <span className={`font-bold tabular-nums ${bWin ? "text-emerald-400" : ""}`}>{label === "Rank" ? (b ? `#${fmt(b)}` : "—") : fmt(b)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+                {([["Classe", cmp.className, profile.className], ["Servidor", cmp.server ?? "—", profile.server ?? "—"], ["Clã", cmp.clan ?? "Sem clã", profile.clan ?? "Sem clã"]] as const).map(([l, a, b]) => (
+                  <div key={l} className="contents">
+                    <p className="truncate text-right font-medium">{a}</p><span className="text-center text-[10px] uppercase text-muted-foreground">{l}</span><p className="truncate font-medium">{b}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-center text-[11px] text-muted-foreground">
+                Diferença de poder: <b className="text-foreground">{fmt(Math.abs(cmp.power - profile.power))}</b> ({profile.power >= cmp.power ? profile.name : cmp.name} na frente)
+              </p>
+            </section>
+          )}
+
+          {(ctxLoading || (ctx && (ctx.top.length > 0 || ctx.around.length > 0))) && (
+            <section className="command-panel mt-5 p-5">
+              <h2 className="mb-1 flex items-center gap-2 font-semibold"><Medal className="h-4 w-4 text-primary" /> No ranking do {profile.server}</h2>
+              <p className="mb-3 text-xs text-muted-foreground">Clique num nome para abrir o perfil.</p>
+              {ctxLoading ? (
+                <div className="grid gap-2 sm:grid-cols-2">{Array.from({ length: 2 }).map((_, i) => <div key={i} className="h-40 animate-pulse rounded-xl bg-secondary/40" />)}</div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Top 5 do servidor</p>
+                    <div className="space-y-0.5">{ctx!.top.map((r) => <RankLine key={r.name} r={r} me={r.name === profile.name} onOpen={openProfile} />)}</div>
+                  </div>
+                  {ctx!.around.length > 0 && (
+                    <div>
+                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Perto da posição dele</p>
+                      <div className="space-y-0.5">{ctx!.around.map((r) => <RankLine key={r.name} r={r} me={r.name === profile.name} onOpen={openProfile} />)}</div>
+                    </div>
+                  )}
+                </div>
+              )}
+              {ctx && ctx.clan.length > 0 && (
+                <div className="mt-4 border-t border-border/50 pt-4">
+                  <p className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                    <Users2 className="h-3.5 w-3.5 text-primary" /> {profile.clan} no top 300
+                    <span className="normal-case tracking-normal">· {ctx.clan.length} membro(s) · {fmtShort(ctx.clan.reduce((a, r) => a + r.power, 0))} de poder somado</span>
+                  </p>
+                  <div className="grid gap-x-4 sm:grid-cols-2">{ctx.clan.slice(0, 20).map((r) => <RankLine key={r.name} r={r} me={r.name === profile.name} onOpen={openProfile} />)}</div>
+                </div>
+              )}
+            </section>
+          )}
+
           {profile.powerHistory.length > 1 && (
             <section className="command-panel mt-5 p-5">
               <h2 className="mb-3 flex items-center gap-2 font-semibold">
                 <TrendingUp className="h-4 w-4 text-primary" /> Evolução de poder
                 <span className="ml-auto text-[11px] font-normal text-muted-foreground">passe o mouse nos pontos</span>
               </h2>
+              {stats && (
+                <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg border border-border/60 bg-secondary/30 p-2"><p className="text-[10px] uppercase text-muted-foreground">No período ({stats.days}d)</p><p className={`font-bold tabular-nums ${stats.total >= 0 ? "text-emerald-400" : "text-red-400"}`}>{stats.total >= 0 ? "+" : ""}{fmtShort(stats.total)}</p></div>
+                  <div className="rounded-lg border border-border/60 bg-secondary/30 p-2"><p className="text-[10px] uppercase text-muted-foreground">Média por dia</p><p className="font-bold tabular-nums">{stats.perDay >= 0 ? "+" : ""}{fmtShort(Math.round(stats.perDay))}</p></div>
+                  <div className="rounded-lg border border-border/60 bg-secondary/30 p-2"><p className="text-[10px] uppercase text-muted-foreground">Maior subida</p><p className="font-bold tabular-nums text-primary">{stats.best > 0 ? `+${fmtShort(stats.best)}` : "—"}</p>{stats.best > 0 && <p className="text-[10px] text-muted-foreground">{fmtDay(stats.bestAt)}</p>}</div>
+                </div>
+              )}
               <PowerChart points={profile.powerHistory} />
             </section>
           )}
