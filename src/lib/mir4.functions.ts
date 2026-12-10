@@ -85,14 +85,16 @@ export const getMir4ServerContext = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     if (!data.region || !data.server) return { top: [], around: [], clan: [] as Mir4RankRow[] };
     const { fetchRankingPage, fetchRanking } = await import("./mir4-crawl.server");
-    const strip = (rows: { name: string; power: number; clan: string | null; rank: number | null }[]) =>
-      rows.map((r) => ({ name: r.name, power: r.power, clan: r.clan, rank: r.rank }));
+    // a API devolve a página fora de ordem e o campo "rank" não é a posição no servidor:
+    // ordena por poder e numera pela posição real (página * limite + índice)
+    const strip = (rows: { name: string; power: number; clan: string | null }[], start = 1) =>
+      [...rows].sort((x, y) => y.power - x.power).map((r, i) => ({ name: r.name, power: r.power, clan: r.clan, rank: start + i }));
     const base = `${data.region}|${data.server}`;
     const [top, around, top300] = await Promise.all([
       cachedRanking(`${base}|top`, async () => strip(await fetchRankingPage(data.region, data.server, 1, 5))).catch(() => []),
       data.rank && data.rank > 5
         ? cachedRanking(`${base}|p${Math.ceil(data.rank / 10)}`, async () =>
-            strip(await fetchRankingPage(data.region, data.server, Math.ceil(data.rank! / 10), 10)),
+            strip(await fetchRankingPage(data.region, data.server, Math.ceil(data.rank! / 10), 10), (Math.ceil(data.rank! / 10) - 1) * 10 + 1),
           ).catch(() => [])
         : Promise.resolve([] as Mir4RankRow[]),
       data.clan
