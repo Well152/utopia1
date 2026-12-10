@@ -16,6 +16,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
 import { Route as AppRankingRouteImport } from './routes/_app/ranking'
+import { Route as AppGoldRouteImport } from './routes/_app/gold'
 import { Route as AppArenaRouteImport } from './routes/_app/arena'
 import { Route as AppAventuraRouteImport } from './routes/_app/aventura'
 import { Route as AppApoiarRouteImport } from './routes/_app/apoiar'
@@ -84,6 +85,11 @@ const AppRankingRoute = AppRankingRouteImport.update({
   path: '/ranking',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGoldRoute = AppGoldRouteImport.update({
+  id: '/gold',
+  path: '/gold',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMembrosRoute = AppMembrosRouteImport.update({
   id: '/membros',
   path: '/membros',
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/painel': typeof AppPainelRoute
   '/perfil': typeof AppPerfilRoute
   '/ranking': typeof AppRankingRoute
+  '/gold': typeof AppGoldRoute
   '/arena': typeof AppArenaRoute
   '/aventura': typeof AppAventuraRoute
   '/apoiar': typeof AppApoiarRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/painel': typeof AppPainelRoute
   '/perfil': typeof AppPerfilRoute
   '/ranking': typeof AppRankingRoute
+  '/gold': typeof AppGoldRoute
   '/arena': typeof AppArenaRoute
   '/aventura': typeof AppAventuraRoute
   '/apoiar': typeof AppApoiarRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/_app/painel': typeof AppPainelRoute
   '/_app/perfil': typeof AppPerfilRoute
   '/_app/ranking': typeof AppRankingRoute
+  '/_app/gold': typeof AppGoldRoute
   '/_app/arena': typeof AppArenaRoute
   '/_app/aventura': typeof AppAventuraRoute
   '/_app/apoiar': typeof AppApoiarRoute
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/perfil'
     | '/ranking'
+    | '/gold'
     | '/arena'
     | '/aventura'
     | '/apoiar'
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/perfil'
     | '/ranking'
+    | '/gold'
     | '/arena'
     | '/aventura'
     | '/apoiar'
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/_app/painel'
     | '/_app/perfil'
     | '/_app/ranking'
+    | '/_app/gold'
     | '/_app/arena'
     | '/_app/aventura'
     | '/_app/apoiar'
@@ -351,6 +363,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRankingRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/gold': {
+      id: '/_app/gold'
+      path: '/gold'
+      fullPath: '/gold'
+      preLoaderRoute: typeof AppGoldRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/membros': {
       id: '/_app/membros'
       path: '/membros'
@@ -425,6 +444,7 @@ interface AppRouteChildren {
   AppPainelRoute: typeof AppPainelRoute
   AppPerfilRoute: typeof AppPerfilRoute
   AppRankingRoute: typeof AppRankingRoute
+  AppGoldRoute: typeof AppGoldRoute
   AppArenaRoute: typeof AppArenaRoute
   AppAventuraRoute: typeof AppAventuraRoute
   AppApoiarRoute: typeof AppApoiarRoute
@@ -441,6 +461,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPainelRoute: AppPainelRoute,
   AppPerfilRoute: AppPerfilRoute,
   AppRankingRoute: AppRankingRoute,
+  AppGoldRoute: AppGoldRoute,
   AppArenaRoute: AppArenaRoute,
   AppAventuraRoute: AppAventuraRoute,
   AppApoiarRoute: AppApoiarRoute,

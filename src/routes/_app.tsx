@@ -70,6 +70,7 @@ function AppLayout() {
     };
   }, [user, navigate]);
   const { topRole, meIsAdmin } = useRoles();
+  const meIsStaff = ["owner", "admin", "gm", "mod"].includes(topRole(user?.id) ?? "");
   const { settings } = useSiteSettings();
   const { rolesOf } = useCustomRoles();
   const { t } = useI18n();
@@ -145,6 +146,7 @@ function AppLayout() {
       title: "Guilda",
       items: [
         { to: "/painel", label: "Painel de bosses", short: "Painel", icon: "dashboard" },
+        ...(meIsStaff ? [{ to: "/gold", label: "Painel Gold", short: "Gold", icon: "crown" as ProIconName }] : []),
         { to: "/ranking", label: "Ranking", short: "Ranking", icon: "trophy" },
         { to: "/aventura", label: "Aventura", short: "Jogo", icon: "gamepad" },
         { to: "/arena", label: "Arena", short: "Arena", icon: "swords" },
