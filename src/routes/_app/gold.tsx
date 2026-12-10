@@ -1,5 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  AlertTriangle,
+  BarChart3,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Coins,
+  CreditCard,
+  Download,
+  Flame,
+  Image as ImageIcon,
+  Megaphone,
+  Receipt,
+  Search,
+  ShieldAlert,
+  Trophy,
+  Users,
+  XCircle,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useRoles, type AppRole } from "@/hooks/use-roles";
@@ -45,11 +64,16 @@ const TIPO: Record<string, string> = { Main: "blue", Principal: "blue", Alt: "ro
 
 const fmt = (n: number) => Math.round(Number(n) || 0).toLocaleString("pt-BR");
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+const iniciais = (nome: string) => {
+  const limpo = String(nome).replace(/[^\p{L}\p{N}\s]/gu, " ").trim();
+  const partes = limpo.split(/\s+/).filter(Boolean);
+  return ((partes[0]?.[0] ?? "?") + (partes[1]?.[0] ?? "")).toUpperCase();
+};
 
 /* ---------- Dados ao vivo ---------- */
 function usePainelGold(ativo: boolean) {
   const [dados, setDados] = useState<Dados | null>(null);
-  const [recebidoEm, setRecebidoEm] = useState<string>("");
+  const [recebidoEm, setRecebidoEm] = useState("");
   const [carregado, setCarregado] = useState(false);
 
   useEffect(() => {
@@ -91,42 +115,42 @@ function GoldPage() {
   const [tipo, setTipo] = useState("Todos");
   const [status, setStatus] = useState("Todos");
 
-  if (!loaded) return <div className="gp-vazio">Carregando…</div>;
+  if (!loaded) return <div className="gp"><style>{CSS}</style><div className="gp-vazio">Carregando…</div></div>;
   if (!souStaff) {
     return (
       <div className="gp">
         <style>{CSS}</style>
-        <div className="gp-erro">O Painel Gold é só para a staff do clã (owner, admin, GM e mod).</div>
+        <div className="gp-aviso"><ShieldAlert size={18} /> O Painel Gold é só para a staff do clã (owner, admin, GM e mod).</div>
       </div>
     );
   }
+
+  const cargos = ["Todos", ...new Set((dados?.elenco ?? []).map((p) => p.cargo))];
 
   return (
     <div className="gp">
       <style>{CSS}</style>
       <Banner dados={dados} recebidoEm={recebidoEm} />
-      <div className="gp-filtros">
-        <label className="gp-f">
-          🔎 BUSCAR
-          <input className="gp-inp" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="nome no Discord ou no jogo…" />
+
+      <div className="gp-toolbar">
+        <label className="gp-search">
+          <Search size={15} />
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome no Discord ou no jogo" />
         </label>
-        <label className="gp-f">
-          CARGO
-          <select className="gp-inp" value={cargo} onChange={(e) => setCargo(e.target.value)}>
-            {["Todos", ...new Set((dados?.elenco ?? []).map((p) => p.cargo))].map((c) => (
-              <option key={c}>{c}</option>
-            ))}
+        <label className="gp-field">
+          <span>Cargo</span>
+          <select value={cargo} onChange={(e) => setCargo(e.target.value)}>
+            {cargos.map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>
-        <Seg rotulo="TIPO" opcoes={["Todos", "Main", "Alt"]} valor={tipo} onChange={setTipo} />
-        <Seg rotulo="STATUS" opcoes={["Todos", "Doou", "Falta", "S/ cadastro"]} valor={status} onChange={setStatus} />
+        <Seg rotulo="Tipo" opcoes={["Todos", "Main", "Alt"]} valor={tipo} onChange={setTipo} />
+        <Seg rotulo="Status" opcoes={["Todos", "Doou", "Falta", "S/ cadastro"]} valor={status} onChange={setStatus} />
       </div>
+
       {!carregado ? (
-        <div className="gp-vazio">Carregando os dados da planilha…</div>
+        <Carregando />
       ) : !dados ? (
-        <div className="gp-erro">
-          Ainda não chegou nenhum dado do bot. Confira se o bot está ligado e se o .env dele tem SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.
-        </div>
+        <div className="gp-aviso"><AlertTriangle size={18} /> Ainda não chegou nenhum dado do bot. Confira se o bot está ligado e se o .env dele tem SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.</div>
       ) : (
         <Corpo d={dados} filtros={{ busca, cargo, tipo, status }} />
       )}
@@ -134,13 +158,21 @@ function GoldPage() {
   );
 }
 
+function Carregando() {
+  return (
+    <div className="gp-body">
+      <div className="gp-kpis">{Array.from({ length: 5 }, (_, i) => <div key={i} className="gp-card gp-skel" />)}</div>
+    </div>
+  );
+}
+
 function Seg({ rotulo, opcoes, valor, onChange }: { rotulo: string; opcoes: string[]; valor: string; onChange: (v: string) => void }) {
   return (
-    <div className="gp-f">
-      {rotulo}
-      <div className="gp-seg">
+    <div className="gp-field">
+      <span>{rotulo}</span>
+      <div className="gp-seg" role="tablist">
         {opcoes.map((o) => (
-          <button key={o} type="button" className={o === valor ? "on" : ""} onClick={() => onChange(o)}>
+          <button key={o} type="button" role="tab" aria-selected={o === valor} className={o === valor ? "on" : ""} onClick={() => onChange(o)}>
             {o}
           </button>
         ))}
@@ -150,67 +182,77 @@ function Seg({ rotulo, opcoes, valor, onChange }: { rotulo: string; opcoes: stri
 }
 
 function Banner({ dados, recebidoEm }: { dados: Dados | null; recebidoEm: string }) {
-  const recebido = recebidoEm ? new Date(recebidoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+  const recebido = recebidoEm
+    ? new Date(recebidoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+    : "—";
+  const minutos = recebidoEm ? Math.round((Date.now() - new Date(recebidoEm).getTime()) / 60000) : null;
+  const vivo = minutos !== null && minutos <= 6;
   return (
-    <div className="gp-hdr">
+    <header className="gp-hdr">
       <svg className="gp-banner" viewBox="0 0 1460 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <linearGradient id="gpBg" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#1d1406" />
-            <stop offset=".45" stopColor="#0d0f17" />
-            <stop offset="1" stopColor="#0a0c11" />
+            <stop offset="0" stopColor="#1b1407" />
+            <stop offset=".5" stopColor="#0d0f16" />
+            <stop offset="1" stopColor="#0a0b10" />
           </linearGradient>
           <radialGradient id="gpLua" cx=".5" cy=".5" r=".5">
             <stop offset="0" stopColor="#ffe8ad" />
-            <stop offset=".55" stopColor="#e8b84a" stopOpacity=".55" />
+            <stop offset=".55" stopColor="#e8b84a" stopOpacity=".45" />
             <stop offset="1" stopColor="#e8b84a" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="gpOuro" x1="0" x2="1">
-            <stop offset="0" stopColor="#c8901f" />
-            <stop offset=".5" stopColor="#ffe7a6" />
-            <stop offset="1" stopColor="#c8901f" />
+            <stop offset="0" stopColor="#a8741a" />
+            <stop offset=".5" stopColor="#f3d38a" />
+            <stop offset="1" stopColor="#a8741a" />
+          </linearGradient>
+          <linearGradient id="gpFade" x1="0" x2="1">
+            <stop offset="0" stopColor="#0a0b10" stopOpacity=".92" />
+            <stop offset=".45" stopColor="#0a0b10" stopOpacity=".35" />
+            <stop offset="1" stopColor="#0a0b10" stopOpacity=".55" />
           </linearGradient>
         </defs>
         <rect width="1460" height="150" fill="url(#gpBg)" />
-        <circle cx="1060" cy="58" r="70" fill="url(#gpLua)" opacity=".7" />
-        <circle cx="1060" cy="58" r="26" fill="#f6d58a" opacity=".85" />
-        <path d="M520 150 L640 70 L700 105 L790 40 L880 110 L960 62 L1060 120 L1150 56 L1250 118 L1340 74 L1460 128 L1460 150 Z" fill="#161a26" />
-        <path d="M420 150 L560 96 L650 130 L760 84 L860 138 L980 92 L1100 140 L1220 100 L1340 140 L1460 110 L1460 150 Z" fill="#11141d" />
-        <g fill="none" stroke="url(#gpOuro)" strokeLinecap="round" opacity=".9">
-          <path d="M760 118 C 820 70, 880 130, 940 88 S 1040 40, 1110 78 S 1200 120, 1260 70" strokeWidth="5" />
-          <path d="M760 118 C 820 70, 880 130, 940 88 S 1040 40, 1110 78 S 1200 120, 1260 70" strokeWidth="1.5" stroke="#2a2312" strokeDasharray="3 9" />
-          <path d="M1260 70 l22 -14 l-6 14 l14 4 l-26 6 z" fill="#e8b84a" strokeWidth="1" />
-          <path d="M1270 60 l10 -18 M1276 64 l16 -12" strokeWidth="2" />
+        <circle cx="1040" cy="56" r="70" fill="url(#gpLua)" opacity=".55" />
+        <circle cx="1040" cy="56" r="24" fill="#f3d38a" opacity=".7" />
+        <path d="M520 150 L640 70 L700 105 L790 40 L880 110 L960 62 L1060 120 L1150 56 L1250 118 L1340 74 L1460 128 L1460 150 Z" fill="#151925" />
+        <path d="M420 150 L560 96 L650 130 L760 84 L860 138 L980 92 L1100 140 L1220 100 L1340 140 L1460 110 L1460 150 Z" fill="#10131b" />
+        <g fill="none" stroke="url(#gpOuro)" strokeLinecap="round" opacity=".75">
+          <path d="M760 118 C 820 70, 880 130, 940 88 S 1040 40, 1110 78 S 1200 120, 1260 70" strokeWidth="3.5" />
+          <path d="M1260 70 l20 -13 l-5 13 l13 4 l-24 5 z" fill="#e8b84a" strokeWidth="1" />
         </g>
-        <g fill="#e8b84a" opacity=".55">
-          {[[610, 40], [700, 22], [880, 30], [1180, 24], [1320, 38], [1400, 18]].map(([x, y]) => (
-            <circle key={x} cx={x} cy={y} r="1.4" />
-          ))}
-        </g>
+        <rect width="1460" height="150" fill="url(#gpFade)" />
       </svg>
-      <div className="gp-logo">
-        <svg viewBox="0 0 40 40" width="30" height="30">
-          <path d="M20 3 L35 11.5 L35 28.5 L20 37 L5 28.5 L5 11.5 Z" fill="none" stroke="#3a2600" strokeWidth="2.2" />
-          <text x="20" y="26" textAnchor="middle" fontSize="16" fontWeight="900" fill="#3a2600" fontFamily="Georgia,serif">U</text>
-        </svg>
-      </div>
-      <div>
-        <h1>
-          UTOPIA <span>· PAINEL GOLD</span>
-        </h1>
-        <div className="gp-sub">Clã do MIR4 · doação semanal de gold{dados ? ` · meta ${fmt(dados.meta)} por pessoa` : ""}</div>
-        <div className="gp-tags">
-          <span>⚔ MIR4</span>
-          <span>🏯 CLÃ 014QHGF022</span>
-          <span>🪙 DARKSTEEL &amp; GOLD</span>
+
+      <div className="gp-brand">
+        <div className="gp-logo" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="26" height="26">
+            <path d="M20 3 L35 11.5 L35 28.5 L20 37 L5 28.5 L5 11.5 Z" fill="none" stroke="#3a2600" strokeWidth="2.4" />
+            <text x="20" y="26" textAnchor="middle" fontSize="15" fontWeight="900" fill="#3a2600" fontFamily="Georgia,serif">U</text>
+          </svg>
+        </div>
+        <div>
+          <p className="gp-eyebrow">Clã 014QHGF022 · MIR4</p>
+          <h1>Utopia <span>Painel Gold</span></h1>
+          <p className="gp-sub">Doação semanal de gold{dados ? ` · meta de ${fmt(dados.meta)} por pessoa` : ""}</p>
         </div>
       </div>
-      <div className="gp-status">
-        <div className="gp-stbox">ÚLTIMA PRINT<b>{dados?.ultimaPrint ?? "—"}</b></div>
-        <div className="gp-stbox live"><span className="gp-dot" />ATUALIZADO<b>{recebido}</b></div>
-        <div className="gp-stbox">ÚLTIMO BACKUP<b>{dados?.backup || "—"}</b></div>
-      </div>
-    </div>
+
+      <dl className="gp-meta">
+        <div>
+          <dt>Última print</dt>
+          <dd>{dados?.ultimaPrint ?? "—"}</dd>
+        </div>
+        <div>
+          <dt><span className={`gp-dot ${vivo ? "" : "off"}`} />Sincronizado</dt>
+          <dd>{recebido}</dd>
+        </div>
+        <div>
+          <dt>Último backup</dt>
+          <dd title={dados?.backup}>{(dados?.backup || "—").replace(/\s*·.*$/, "")}</dd>
+        </div>
+      </dl>
+    </header>
   );
 }
 
@@ -227,21 +269,6 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
   const faltaConf = Math.max(0, d.total - d.noControle);
   const semGold = elenco.filter((p) => p.doou && !p.gold).length;
 
-  const maxG = Math.max(1, ...d.dias.map((x) => Math.max(x.gold, x.passada)));
-  const media = d.dias.length ? d.dias.reduce((s, x) => s + x.gold, 0) / d.dias.length : 0;
-  const maxC = Math.max(1, ...d.calor.flat());
-  let pico: { n: number; d: number; b: number } | null = null;
-  d.calor.forEach((linha, di) => linha.forEach((n, b) => { if (n && (!pico || n > pico.n)) pico = { n, d: di, b }; }));
-  const picoInfo = pico as { n: number; d: number; b: number } | null;
-  const corCalor = (n: number) => {
-    if (!n) return "#1a1f2c";
-    const t = n / maxC;
-    const de = [42, 35, 18], ate = [246, 213, 138];
-    return `rgb(${de.map((v, i) => Math.round(v + (ate[i] - v) * t)).join(",")})`;
-  };
-  const maxR = Math.max(1, ...d.ranking.map((r) => r.gold));
-  const cobr = d.cobranca.filter((p) => bate(p.nome) && (filtros.cargo === "Todos" || p.cargo === filtros.cargo));
-
   const porCargo = useMemo(() => {
     const m: Record<string, { pessoas: number; doaram: number; gold: number }> = {};
     for (const p of elenco) {
@@ -252,11 +279,6 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
     }
     return Object.entries(m).sort((a, b) => b[1].pessoas - a[1].pessoas);
   }, [elenco]);
-  const corAdesao = (t: number) => (t >= 0.8 ? "var(--gp-ok)" : t < 0.6 ? "var(--gp-no)" : "var(--gp-warn)");
-  const mains = d.lista.filter((p) => p.tipo !== "Alt");
-  const alts = d.lista.filter((p) => p.tipo === "Alt");
-  const mainsOk = mains.filter((p) => p.doou).length;
-  const altsOk = alts.filter((p) => p.doou).length;
 
   const lista = d.lista
     .filter(
@@ -271,279 +293,478 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
     )
     .sort((a, b) => Number(a.doou) - Number(b.doou) || a.nome.localeCompare(b.nome));
   const prints = d.prints.filter((p) => bate(p.discord) || bate(p.servidor));
-  const totalAlertas = d.alertas.reduce((s, a) => s + a.n, 0);
+  const cobr = d.cobranca.filter((p) => bate(p.nome) && (filtros.cargo === "Todos" || p.cargo === filtros.cargo));
+  const mains = d.lista.filter((p) => p.tipo !== "Alt");
+  const alts = d.lista.filter((p) => p.tipo === "Alt");
+
+  const exportar = () => {
+    const linhas = [["Nome", "Tipo", "Cargo", "Crédito", "Gold", "Doação"], ...lista.map((p) => [p.nome, p.tipo, p.cargo, p.credito, p.gold, p.doou ? "SIM" : "NÃO"])];
+    const csv = linhas.map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
+    const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `elenco-gold-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="gp-body">
-      <div className="gp-grid gp-kpis">
-        <div className="gp-card accent">
-          <div className="gp-stripe" style={{ background: "var(--gp-gold)" }} />
-          <div className="gp-lbl"><span>🪙 TOTAL DOADO</span><span className="gp-badge gold">{pct(d.total, metaCla)}% da meta</span></div>
-          <div className="gp-val" style={{ color: "var(--gp-gold)" }}>{fmt(d.total)}</div>
-          <Barra pct={pct(d.total, metaCla)} cor="linear-gradient(90deg,#c8901f,#f6d58a)" />
-          <div className="gp-foot">
-            {varGold === null ? "sem semana anterior no backup" : (
-              <><span className={varGold >= 0 ? "up" : "down"}>{varGold >= 0 ? "▲" : "▼"} {Math.abs(Math.round(varGold * 100))}%</span> vs semana passada ({fmt(sp.gold)})</>
-            )}{" "}· meta do clã {fmt(metaCla)}
-          </div>
-        </div>
-        <Kpi cor="var(--gp-ok)" rotulo="✓ MARCARAM" badge={`${pct(marcaram, total)}%`} badgeTom="ok" valor={<>{marcaram}<small> / {total}</small></>} barra={pct(marcaram, total)}
-          foot={sp.pessoas ? <><span className={marcaram >= sp.pessoas ? "up" : "down"}>{marcaram >= sp.pessoas ? "▲" : "▼"} {Math.abs(marcaram - sp.pessoas)}</span> vs semana passada</> : "no elenco ativo"} />
-        <Kpi cor="var(--gp-no)" rotulo="✕ AINDA NÃO" badge={String(naoFez)} badgeTom="no" valor={naoFez} barra={pct(naoFez, total)} foot={`${podemCredito} podem pagar com crédito`} />
-        <Kpi cor="var(--gp-warn)" rotulo="⚠ FALTA CONFERIR" badge={`${semGold} pessoas`} badgeTom="warn" valor={fmt(faltaConf)} foot={`no controle: ${fmt(d.noControle)} de ${fmt(d.total)}`} />
-        <Kpi cor="var(--gp-blue)" rotulo="💳 CRÉDITO EM CAIXA" valor={fmt(d.creditoCaixa)}
-          foot={<>{d.creditoPessoas} pessoas com saldo<br />cobre {Math.floor(d.creditoCaixa / (d.meta || 1))} doações de {fmt(d.meta)}</>} />
-      </div>
+      {/* KPIs */}
+      <section className="gp-kpis">
+        <Kpi destaque icone={<Coins size={16} />} cor="var(--gp-gold)" rotulo="Total doado" valor={fmt(d.total)}
+          chip={`${pct(d.total, metaCla)}% da meta`} barra={pct(d.total, metaCla)}
+          rodape={<>{varGold === null ? "Sem semana anterior no backup" : <Delta v={varGold * 100} sufixo="%" texto={`vs semana passada (${fmt(sp.gold)})`} />}<span className="gp-sep">·</span>Meta do clã {fmt(metaCla)}</>} />
+        <Kpi icone={<CheckCircle2 size={16} />} cor="var(--gp-ok)" rotulo="Marcaram" valor={<>{marcaram}<small>/{total}</small></>} chip={`${pct(marcaram, total)}%`} barra={pct(marcaram, total)}
+          rodape={sp.pessoas ? <Delta v={marcaram - sp.pessoas} texto="vs semana passada" /> : "No elenco ativo"} />
+        <Kpi icone={<XCircle size={16} />} cor="var(--gp-no)" rotulo="Ainda não" valor={naoFez} barra={pct(naoFez, total)} rodape={`${podemCredito} podem pagar com crédito`} />
+        <Kpi icone={<AlertTriangle size={16} />} cor="var(--gp-warn)" rotulo="Falta conferir" valor={fmt(faltaConf)} chip={semGold ? `${semGold} pessoas` : undefined} rodape={`No controle: ${fmt(d.noControle)} de ${fmt(d.total)}`} />
+        <Kpi icone={<CreditCard size={16} />} cor="var(--gp-blue)" rotulo="Crédito em caixa" valor={fmt(d.creditoCaixa)}
+          rodape={`${d.creditoPessoas} com saldo · cobre ${Math.floor(d.creditoCaixa / (d.meta || 1))} doações`} />
+      </section>
 
-      <div className="gp-grid gp-row2">
-        <div className="gp-card">
-          <div className="gp-sec">📊 GOLD POR DIA <span className="r">média {fmt(media)} / dia</span></div>
-          {d.dias.length ? (
-            <>
-              <div className="gp-chart">
-                <div className="gp-avg" style={{ bottom: `${(media / maxG) * 86}%` }}><span>média</span></div>
-                {d.dias.map((x, i) => (
-                  <div key={x.data} className={`gp-col ${i === d.dias.length - 1 ? "today" : ""}`} title={`${x.prints} prints`}>
-                    <div className="v">{fmt(x.gold)}</div>
-                    <div className="pair">
-                      <div className="b" style={{ height: `${(x.gold / maxG) * 100}%` }} />
-                      <div className="p" style={{ height: `${(x.passada / maxG) * 100}%` }} title={`semana passada: ${fmt(x.passada)}`} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="gp-days">{d.dias.map((x) => <div key={x.data}><b>{x.dia}</b>{x.data}</div>)}</div>
-              <div className="gp-legend"><span><i style={{ background: "var(--gp-gold)" }} />esta semana</span><span><i style={{ background: "#3a4560" }} />semana passada</span></div>
-            </>
-          ) : <div className="gp-vazio">Sem prints nesta semana ainda.</div>}
-        </div>
-        <div className="gp-card">
-          <div className="gp-sec">🚨 ALERTAS <span className="r">{totalAlertas ? "confere antes do backup" : "tudo em ordem ✓"}</span></div>
-          {d.alertas.map((a) => (
-            <div key={a.titulo} className={`gp-alert ${a.n ? "" : "zero"}`} style={{ borderColor: COR[a.cor] }}>
-              <div><div className="t">{a.titulo}</div><div className="d">{a.detalhe}</div></div>
-              <div className="n" style={{ color: COR[a.cor] }}>{a.n}</div>
-            </div>
-          ))}
-        </div>
-        <div className="gp-card">
-          <div className="gp-sec">🕒 QUANDO O CLÃ DOA</div>
-          <div className="gp-heat">
-            <div className="h" />
-            {BUCKETS.map((b) => <div key={b} className="h">{b}</div>)}
-            {d.calor.map((linha, di) => [
-              <div key={`d${di}`} className="h">{DIAS[di]}</div>,
-              ...linha.map((n, b) => <div key={`${di}-${b}`} style={{ background: corCalor(n) }} title={`${n} prints`}>{n || ""}</div>),
-            ])}
-          </div>
-          <div className="gp-foot" style={{ marginTop: 10 }}>
-            {picoInfo ? <>Pico: <b style={{ color: "var(--gp-gold)" }}>{DIAS[picoInfo.d]} {BUCKETS[picoInfo.b]}</b> → bom horário para a cobrança.</> : "Sem prints ainda."}
-          </div>
-        </div>
-      </div>
+      {/* Gráfico, alertas, horários */}
+      <section className="gp-row gp-row-a">
+        <Card icone={<BarChart3 size={15} />} titulo="Gold por dia" meta={d.dias.length ? `média ${fmt(d.dias.reduce((s, x) => s + x.gold, 0) / d.dias.length)} / dia` : undefined}>
+          <Grafico dias={d.dias} />
+        </Card>
+        <Card icone={<Megaphone size={15} />} titulo="Alertas" meta={d.alertas.some((a) => a.n) ? "confira antes do backup" : "tudo em ordem"}>
+          <ul className="gp-alerts">
+            {d.alertas.map((a) => (
+              <li key={a.titulo} className={a.n ? "" : "zero"}>
+                <span className="bar" style={{ background: COR[a.cor] }} />
+                <div>
+                  <strong>{a.titulo}</strong>
+                  <small>{a.detalhe}</small>
+                </div>
+                <span className="n" style={{ color: a.n ? COR[a.cor] : undefined }}>{a.n}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card icone={<Clock size={15} />} titulo="Quando o clã doa">
+          <Calor calor={d.calor} />
+        </Card>
+      </section>
 
-      <div className="gp-grid gp-row3">
-        <div className="gp-card">
-          <div className="gp-sec">🏆 RANKING DA TEMPORADA <span className="r">soma dos backups</span></div>
+      {/* Ranking, cobrança, cargos */}
+      <section className="gp-row gp-row-b">
+        <Card icone={<Trophy size={15} />} titulo="Ranking da temporada" meta="soma dos backups">
           {d.ranking.length ? (
-            <table className="gp-t"><thead><tr><th>Jogador</th><th className="r">Gold total</th><th className="c">Semanas</th><th style={{ width: "28%" }} /></tr></thead>
-              <tbody>{d.ranking.filter((r) => bate(r.nome)).map((r) => {
+            <ol className="gp-rank">
+              {d.ranking.filter((r) => bate(r.nome)).map((r) => {
                 const i = d.ranking.indexOf(r);
+                const max = d.ranking[0]?.gold || 1;
                 return (
-                  <tr key={r.nome}>
-                    <td className="name"><span className={`gp-medal ${i < 3 ? `m${i + 1}` : "mx"}`}>{i + 1}</span>{r.nome}</td>
-                    <td className="r" style={{ color: "var(--gp-gold)" }}>{fmt(r.gold)}</td>
-                    <td className={`c ${r.semanas >= 8 ? "streak" : ""}`}>{r.semanas >= 8 ? "🔥 " : ""}{r.semanas}</td>
-                    <td><Barra pct={(r.gold / maxR) * 100} cor="var(--gp-gold)" fina /></td>
-                  </tr>
+                  <li key={r.nome}>
+                    <span className={`pos p${i < 3 ? i + 1 : 0}`}>{i + 1}</span>
+                    <div className="info">
+                      <div className="linha"><strong>{r.nome}</strong><span className="ouro">{fmt(r.gold)}</span></div>
+                      <div className="linha sub">
+                        <div className="gp-bar fina"><i style={{ width: `${(r.gold / max) * 100}%` }} /></div>
+                        <span className={r.semanas >= 8 ? "fogo" : ""}>{r.semanas >= 8 && <Flame size={11} />}{r.semanas} sem.</span>
+                      </div>
+                    </div>
+                  </li>
                 );
-              })}</tbody></table>
-          ) : <div className="gp-vazio">Sem histórico de backup ainda.</div>}
-        </div>
-        <div className="gp-card">
-          <div className="gp-sec">📣 LISTA DE COBRANÇA <span className="r">quem falta, do mais atrasado</span></div>
-          {cobr.length ? (
-            <>
-              <table className="gp-t"><thead><tr><th>Jogador</th><th className="c">Semanas</th><th className="r">Crédito</th><th className="c">Tipo</th></tr></thead>
-                <tbody>{cobr.map((p) => (
-                  <tr key={p.nome}>
-                    <td className="name">{p.nome}<div className="sm">{p.cargo}</div></td>
-                    <td className="c" style={{ color: p.semanas ? "var(--gp-txt)" : "var(--gp-no)" }}>{p.semanas}</td>
-                    <td className="r" style={{ color: p.credito >= d.meta ? "var(--gp-ok)" : "var(--gp-mut)" }}>{fmt(p.credito)}{p.credito >= d.meta ? " ✓" : ""}</td>
-                    <td className="c"><span className={`gp-pill ${TIPO[p.tipo] || "blue"}`}>{p.tipo || "—"}</span></td>
-                  </tr>
-                ))}</tbody></table>
-              <div className="gp-foot" style={{ marginTop: 8 }}>💡 Quem tem crédito ✓ dá para quitar no bloco de crédito da planilha com "Pagar EXP".</div>
-            </>
-          ) : <div className="gp-vazio">Ninguém faltando 🎉</div>}
-        </div>
-        <div className="gp-card">
-          <div className="gp-sec">👥 POR CARGO</div>
-          <table className="gp-t"><thead><tr><th>Cargo</th><th className="c">Doaram</th><th className="r">Gold</th><th style={{ width: "38%" }}>Adesão</th></tr></thead>
-            <tbody>{porCargo.map(([nome, c]) => {
-              const t = c.doaram / c.pessoas;
-              return (
-                <tr key={nome}>
-                  <td className="name">{nome}</td><td className="c">{c.doaram}/{c.pessoas}</td>
-                  <td className="r" style={{ color: "var(--gp-gold)" }}>{fmt(c.gold)}</td>
-                  <td><div className="gp-mini"><Barra pct={t * 100} cor={corAdesao(t)} fina /><span>{Math.round(t * 100)}%</span></div></td>
-                </tr>
-              );
-            })}</tbody></table>
-          <div className="gp-sec" style={{ marginTop: 16 }}>⚔ MAIN × ALT</div>
-          <div className="gp-mini" style={{ marginBottom: 8 }}><b className="lbl">Main</b><Barra pct={pct(mainsOk, mains.length)} cor="var(--gp-ok)" /><span>{mainsOk}/{mains.length}</span></div>
-          <div className="gp-mini"><b className="lbl">Alt</b><Barra pct={pct(altsOk, alts.length)} cor="var(--gp-roxo)" /><span>{altsOk}/{alts.length}</span></div>
-          <div className="gp-sec" style={{ marginTop: 16 }}>🧾 ÚLTIMOS MOVIMENTOS DE CRÉDITO</div>
-          {d.movimentos.length ? (
-            <div className="gp-hist">{d.movimentos.map((m, i) => (
-              <div key={i}><span><b>{m.nome}</b> <span className="sm">{m.acao}</span></span><span className={m.valor >= 0 ? "up" : "down"}>{m.valor >= 0 ? "+" : "−"}{fmt(Math.abs(m.valor))}</span><span className="sm">saldo {fmt(m.saldo)} · {m.quando}</span></div>
-            ))}</div>
-          ) : <div className="gp-vazio" style={{ padding: "12px 0" }}>Sem movimentos ainda.</div>}
-        </div>
-      </div>
+              })}
+            </ol>
+          ) : <Vazio texto="Sem histórico de backup ainda." />}
+        </Card>
 
-      <div className="gp-grid gp-row4">
-        <div className="gp-card">
-          <div className="gp-sec">📋 ELENCO <span className="r"><span className="gp-pill ok">{lista.filter((p) => p.doou).length} ✓</span> <span className="gp-pill no">{lista.filter((p) => !p.doou).length} ✕</span> <span className="gp-pill gold">{lista.filter((p) => p.tipo === "Sem cadastro").length} s/ cad.</span></span></div>
+        <Card icone={<Megaphone size={15} />} titulo="Lista de cobrança" meta={`${cobr.length} pendentes`}>
+          {cobr.length ? (
+            <div className="gp-tablewrap">
+              <table className="gp-t">
+                <thead><tr><th>Jogador</th><th className="c">Semanas</th><th className="r">Crédito</th><th className="c">Tipo</th></tr></thead>
+                <tbody>
+                  {cobr.map((p) => (
+                    <tr key={p.nome}>
+                      <td><Nome nome={p.nome} sub={p.cargo} /></td>
+                      <td className="c num" style={{ color: p.semanas ? undefined : "var(--gp-no)" }}>{p.semanas}</td>
+                      <td className="r num" style={{ color: p.credito >= d.meta ? "var(--gp-ok)" : "var(--gp-mut)" }}>{fmt(p.credito)}</td>
+                      <td className="c"><span className={`gp-pill ${TIPO[p.tipo] || "blue"}`}>{p.tipo || "—"}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <Vazio texto="Ninguém faltando. 🎉" />}
+        </Card>
+
+        <Card icone={<Users size={15} />} titulo="Adesão por cargo">
+          <ul className="gp-cargos">
+            {porCargo.map(([nome, c]) => {
+              const t = c.doaram / c.pessoas;
+              const cor = t >= 0.8 ? "var(--gp-ok)" : t < 0.6 ? "var(--gp-no)" : "var(--gp-warn)";
+              return (
+                <li key={nome}>
+                  <div className="linha"><strong>{nome}</strong><span className="num">{c.doaram}/{c.pessoas} · <b style={{ color: cor }}>{Math.round(t * 100)}%</b></span></div>
+                  <div className="gp-bar fina"><i style={{ width: `${t * 100}%`, background: cor }} /></div>
+                </li>
+              );
+            })}
+            <li className="divisor" />
+            <li>
+              <div className="linha"><strong>Main</strong><span className="num">{mains.filter((p) => p.doou).length}/{mains.length}</span></div>
+              <div className="gp-bar fina"><i style={{ width: `${pct(mains.filter((p) => p.doou).length, mains.length)}%`, background: "var(--gp-ok)" }} /></div>
+            </li>
+            <li>
+              <div className="linha"><strong>Alt</strong><span className="num">{alts.filter((p) => p.doou).length}/{alts.length}</span></div>
+              <div className="gp-bar fina"><i style={{ width: `${pct(alts.filter((p) => p.doou).length, alts.length)}%`, background: "var(--gp-roxo)" }} /></div>
+            </li>
+          </ul>
+        </Card>
+      </section>
+
+      {/* Elenco, prints, movimentos */}
+      <section className="gp-row gp-row-c">
+        <Card icone={<ClipboardList size={15} />} titulo="Elenco"
+          meta={<span className="gp-chips"><span className="gp-pill ok">{lista.filter((p) => p.doou).length} doaram</span><span className="gp-pill no">{lista.filter((p) => !p.doou).length} faltam</span><button type="button" className="gp-btn" onClick={exportar}><Download size={13} /> CSV</button></span>}>
           {lista.length ? (
-            <div className="gp-scroll"><table className="gp-t"><thead><tr><th>Nome</th><th className="c">Tipo</th><th className="r">Crédito</th><th className="r">Gold</th><th className="c">Doação</th></tr></thead>
-              <tbody>{lista.map((p) => (
-                <tr key={p.nome}>
-                  <td className="name">{p.nome}<div className="sm">{p.cargo}</div></td>
-                  <td className="c"><span className={`gp-pill ${TIPO[p.tipo]}`}>{p.tipo === "Sem cadastro" ? "S/ cad." : p.tipo}</span></td>
-                  <td className="r" style={{ color: p.credito ? "var(--gp-blue)" : "var(--gp-mut)" }}>{fmt(p.credito)}</td>
-                  <td className="r" style={{ color: p.gold && p.gold < d.meta ? "var(--gp-warn)" : "var(--gp-txt)" }}>{p.gold ? fmt(p.gold) + (p.gold < d.meta ? " ⚠" : "") : "—"}</td>
-                  <td className="c"><span className={`gp-pill ${p.doou ? "ok" : "no"}`}>{p.doou ? "SIM" : "NÃO"}</span></td>
-                </tr>
-              ))}</tbody></table></div>
-          ) : <div className="gp-vazio">Ninguém neste filtro.</div>}
+            <div className="gp-tablewrap alto">
+              <table className="gp-t">
+                <thead><tr><th>Nome</th><th className="c">Tipo</th><th className="r">Crédito</th><th className="r">Gold</th><th className="c">Doação</th></tr></thead>
+                <tbody>
+                  {lista.map((p) => (
+                    <tr key={p.nome}>
+                      <td><Nome nome={p.nome} sub={p.cargo} /></td>
+                      <td className="c"><span className={`gp-pill ${TIPO[p.tipo]}`}>{p.tipo === "Sem cadastro" ? "S/ cadastro" : p.tipo}</span></td>
+                      <td className="r num" style={{ color: p.credito ? "var(--gp-blue)" : "var(--gp-dim)" }}>{fmt(p.credito)}</td>
+                      <td className="r num" style={{ color: p.gold && p.gold < d.meta ? "var(--gp-warn)" : p.gold ? "var(--gp-txt)" : "var(--gp-dim)" }}>{p.gold ? fmt(p.gold) : "—"}</td>
+                      <td className="c"><span className={`gp-pill ${p.doou ? "ok" : "no"}`}>{p.doou ? "Doou" : "Falta"}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <Vazio texto="Ninguém neste filtro." />}
+        </Card>
+
+        <div className="gp-stack">
+          <Card icone={<ImageIcon size={15} />} titulo="Prints do clã" meta={`${prints.length} prints`}>
+            {prints.length ? (
+              <div className="gp-tablewrap">
+                <table className="gp-t">
+                  <thead><tr><th>Jogador</th><th className="r">Gold</th><th className="c">Quando</th><th className="c">Situação</th><th /></tr></thead>
+                  <tbody>
+                    {prints.map((p, i) => (
+                      <tr key={`${p.link}-${i}`}>
+                        <td><Nome nome={p.servidor} sub={p.discord} /></td>
+                        <td className="r num" style={{ color: p.gold < d.meta ? "var(--gp-warn)" : "var(--gp-gold)" }}>{fmt(p.gold)}</td>
+                        <td className="c num dim">{p.data} {p.hora}</td>
+                        <td className="c"><span className={`gp-pill ${PILULA[p.situacao] || "gold"}`}>{p.situacao}</span></td>
+                        <td className="c">{/^https:\/\//.test(p.link) ? <a className="gp-link" href={p.link} target="_blank" rel="noopener noreferrer">Abrir</a> : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <Vazio texto="Nenhuma print neste filtro." />}
+          </Card>
+
+          <Card icone={<Receipt size={15} />} titulo="Movimentos de crédito">
+            {d.movimentos.length ? (
+              <ul className="gp-movs">
+                {d.movimentos.map((m, i) => (
+                  <li key={i}>
+                    <Nome nome={m.nome} sub={`${m.acao} · ${m.quando}`} />
+                    <span className={`num ${m.valor >= 0 ? "up" : "down"}`}>{m.valor >= 0 ? "+" : "−"}{fmt(Math.abs(m.valor))}</span>
+                    <span className="num dim">saldo {fmt(m.saldo)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <Vazio texto="Sem movimentos ainda." />}
+          </Card>
         </div>
-        <div className="gp-card">
-          <div className="gp-sec">🖨 PRINTS DO CLÃ <span className="r"><span className="gp-pill gold">{prints.length} prints</span></span></div>
-          {prints.length ? (
-            <div className="gp-scroll"><table className="gp-t"><thead><tr><th>Servidor</th><th className="r">Gold</th><th className="c">Quando</th><th className="c">Situação</th><th className="c">Print</th></tr></thead>
-              <tbody>{prints.map((p, i) => (
-                <tr key={`${p.link}-${i}`}>
-                  <td className="name">{p.servidor}<div className="sm">{p.discord}</div></td>
-                  <td className="r" style={{ color: p.gold < d.meta ? "var(--gp-warn)" : "var(--gp-gold)" }}>{fmt(p.gold)}</td>
-                  <td className="c">{p.data} {p.hora}</td>
-                  <td className="c"><span className={`gp-pill ${PILULA[p.situacao] || "gold"}`}>{p.situacao}</span></td>
-                  <td className="c">{/^https:\/\//.test(p.link) ? <a className="gp-link" href={p.link} target="_blank" rel="noopener noreferrer">abrir ↗</a> : "—"}</td>
-                </tr>
-              ))}</tbody></table></div>
-          ) : <div className="gp-vazio">Nenhuma print neste filtro.</div>}
-        </div>
-      </div>
+      </section>
     </div>
   );
 }
 
-function Barra({ pct: p, cor, fina }: { pct: number; cor: string; fina?: boolean }) {
-  return <div className={`gp-bar ${fina ? "fina" : ""}`}><i style={{ width: `${Math.max(0, Math.min(100, p))}%`, background: cor }} /></div>;
-}
-
-function Kpi({ cor, rotulo, badge, badgeTom, valor, barra, foot }: {
-  cor: string; rotulo: string; badge?: string; badgeTom?: string; valor: React.ReactNode; barra?: number; foot: React.ReactNode;
-}) {
+/* ---------- Peças ---------- */
+function Card({ icone, titulo, meta, children }: { icone: ReactNode; titulo: string; meta?: ReactNode; children: ReactNode }) {
   return (
     <div className="gp-card">
-      <div className="gp-stripe" style={{ background: cor }} />
-      <div className="gp-lbl"><span>{rotulo}</span>{badge ? <span className={`gp-badge ${badgeTom}`}>{badge}</span> : null}</div>
-      <div className="gp-val md" style={{ color: cor }}>{valor}</div>
-      {barra !== undefined ? <Barra pct={barra} cor={cor} /> : null}
-      <div className="gp-foot">{foot}</div>
+      <div className="gp-card-h">
+        <span className="ic">{icone}</span>
+        <h2>{titulo}</h2>
+        {meta ? <span className="meta">{meta}</span> : null}
+      </div>
+      <div className="gp-card-b">{children}</div>
     </div>
+  );
+}
+
+function Kpi({ icone, cor, rotulo, valor, chip, barra, rodape, destaque }: {
+  icone: ReactNode; cor: string; rotulo: string; valor: ReactNode; chip?: string; barra?: number; rodape: ReactNode; destaque?: boolean;
+}) {
+  return (
+    <div className={`gp-card gp-kpi ${destaque ? "destaque" : ""}`} style={{ "--k": cor } as React.CSSProperties}>
+      <div className="top">
+        <span className="ic">{icone}</span>
+        <span className="rot">{rotulo}</span>
+        {chip ? <span className="chip">{chip}</span> : null}
+      </div>
+      <div className="val num">{valor}</div>
+      {barra !== undefined ? <div className="gp-bar"><i style={{ width: `${Math.max(0, Math.min(100, barra))}%` }} /></div> : <div className="gp-bar vazia" />}
+      <div className="rod">{rodape}</div>
+    </div>
+  );
+}
+
+function Delta({ v, sufixo = "", texto }: { v: number; sufixo?: string; texto: string }) {
+  const sobe = v >= 0;
+  return <span><b className={sobe ? "up" : "down"}>{sobe ? "▲" : "▼"} {Math.abs(Math.round(v))}{sufixo}</b> {texto}</span>;
+}
+
+function Nome({ nome, sub }: { nome: string; sub?: string }) {
+  return (
+    <span className="gp-nome">
+      <span className="av">{iniciais(nome)}</span>
+      <span className="tx"><strong>{nome}</strong>{sub ? <small>{sub}</small> : null}</span>
+    </span>
+  );
+}
+
+function Vazio({ texto }: { texto: string }) {
+  return <div className="gp-vazio">{texto}</div>;
+}
+
+function Grafico({ dias }: { dias: Dia[] }) {
+  if (!dias.length) return <Vazio texto="Sem prints nesta semana ainda." />;
+  const max = Math.max(1, ...dias.map((x) => Math.max(x.gold, x.passada)));
+  const topo = Math.ceil(max / 100) * 100 || 100;
+  const media = dias.reduce((s, x) => s + x.gold, 0) / dias.length;
+  return (
+    <div className="gp-chart">
+      <div className="area">
+        {[1, 0.5, 0].map((f) => (
+          <div key={f} className="grid" style={{ bottom: `${f * 100}%` }}><span>{fmt(topo * f)}</span></div>
+        ))}
+        <div className="avg" style={{ bottom: `${(media / topo) * 100}%` }}><span>média</span></div>
+        <div className="cols">
+          {dias.map((x, i) => (
+            <div key={x.data} className={`col ${i === dias.length - 1 ? "hoje" : ""}`} title={`${x.dia} ${x.data}: ${fmt(x.gold)} gold · ${x.prints} prints · semana passada ${fmt(x.passada)}`}>
+              <span className="v num">{fmt(x.gold)}</span>
+              <div className="pair">
+                <div className="b" style={{ height: `${(x.gold / topo) * 100}%` }} />
+                <div className="p" style={{ height: `${(x.passada / topo) * 100}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="dias">{dias.map((x) => <div key={x.data}><b>{x.dia}</b>{x.data}</div>)}</div>
+      <div className="leg"><span><i className="a" />Esta semana</span><span><i className="b" />Semana passada</span></div>
+    </div>
+  );
+}
+
+function Calor({ calor }: { calor: number[][] }) {
+  const max = Math.max(1, ...calor.flat());
+  let pico: { n: number; d: number; b: number } | null = null;
+  calor.forEach((linha, di) => linha.forEach((n, b) => { if (n && (!pico || n > pico.n)) pico = { n, d: di, b }; }));
+  const p = pico as { n: number; d: number; b: number } | null;
+  const cor = (n: number) => {
+    if (!n) return "var(--gp-s2)";
+    const t = 0.25 + 0.75 * (n / max);
+    return `color-mix(in oklab, var(--gp-gold) ${Math.round(t * 100)}%, var(--gp-s2))`;
+  };
+  return (
+    <>
+      <div className="gp-heat">
+        <span />
+        {BUCKETS.map((b) => <span key={b} className="h">{b}</span>)}
+        {calor.map((linha, di) => [
+          <span key={`d${di}`} className="h dia">{DIAS[di]}</span>,
+          ...linha.map((n, b) => <span key={`${di}-${b}`} className="cel" style={{ background: cor(n), color: n / max > 0.55 ? "#2b1d00" : "var(--gp-txt)" }} title={`${DIAS[di]} ${BUCKETS[b]}: ${n} prints`}>{n || ""}</span>),
+        ])}
+      </div>
+      <div className="gp-heat-leg">
+        <span>menos</span><i style={{ background: "var(--gp-s2)" }} /><i style={{ background: cor(max * 0.35) }} /><i style={{ background: cor(max * 0.7) }} /><i style={{ background: cor(max) }} /><span>mais</span>
+      </div>
+      <p className="gp-nota">{p ? <>Pico: <b>{DIAS[p.d]}, {BUCKETS[p.b]}</b> — bom horário para a cobrança.</> : "Sem prints ainda."}</p>
+    </>
   );
 }
 
 const CSS = `
-.gp{--gp-canvas:#0a0c11;--gp-s1:#131720;--gp-s2:#1a1f2c;--gp-s3:#242b3d;--gp-line:#283044;--gp-txt:#eef0f4;--gp-mut:#8a91a3;
---gp-gold:#e8b84a;--gp-gold2:#f6d58a;--gp-goldbg:#2a2312;--gp-ok:#5fd19a;--gp-okbg:#11261c;--gp-no:#ef7f7a;--gp-nobg:#2c1617;
---gp-warn:#f0a94a;--gp-warnbg:#2b2113;--gp-blue:#7aa7ff;--gp-bluebg:#141d33;--gp-roxo:#a78bfa;--gp-roxobg:#211a38;
-background:var(--gp-canvas);color:var(--gp-txt);font-size:13px;border:1px solid #1a1f2b;border-radius:14px;overflow:hidden}
+.gp{--gp-bg:#0b0c11;--gp-s1:#12151d;--gp-s2:#191d28;--gp-s3:#232937;--gp-line:#232838;--gp-line2:#2d3446;
+--gp-txt:#eceef3;--gp-mut:#8b92a5;--gp-dim:#5c6378;--gp-gold:#e5b54a;--gp-gold2:#f3d38a;
+--gp-ok:#4fc995;--gp-no:#ec7a74;--gp-warn:#eea64a;--gp-blue:#7ca6ff;--gp-roxo:#a48bf6;
+container-type:inline-size;color:var(--gp-txt);font-size:13px;line-height:1.45;background:var(--gp-bg);
+border:1px solid var(--gp-line);border-radius:16px;overflow:hidden;box-shadow:0 20px 60px -30px #000}
 .gp *{box-sizing:border-box}
-.gp-hdr{position:relative;overflow:hidden;min-height:150px;display:flex;align-items:center;gap:18px;padding:16px 22px;border-bottom:2px solid var(--gp-gold);flex-wrap:wrap}
+.gp .num{font-variant-numeric:tabular-nums}
+.gp .up{color:var(--gp-ok)}.gp .down{color:var(--gp-no)}.gp .dim{color:var(--gp-mut)}
+
+/* cabeçalho */
+.gp-hdr{position:relative;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:26px 28px;min-height:132px;border-bottom:1px solid #3a2f14;overflow:hidden;flex-wrap:wrap}
+.gp-hdr::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--gp-gold),transparent);opacity:.7}
 .gp-hdr>*{position:relative;z-index:1}
-.gp-hdr .gp-banner{position:absolute;inset:0;width:100%;height:100%;z-index:0}
-.gp-logo{width:58px;height:58px;border-radius:14px;background:radial-gradient(circle at 35% 30%,#ffe7a6,#c8901f 70%);display:grid;place-items:center;box-shadow:0 0 24px #e8b84a55;flex:none}
-.gp-hdr h1{font-size:30px;letter-spacing:5px;font-family:Georgia,"Times New Roman",serif;text-shadow:0 2px 10px #000;margin:0;font-weight:700}
-.gp-hdr h1 span{color:var(--gp-gold);font-size:20px;letter-spacing:3px}
-.gp-sub{color:var(--gp-mut);font-size:12px;margin-top:3px}
-.gp-tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.gp-tags span{font-size:10px;font-weight:800;letter-spacing:1px;color:var(--gp-gold2);background:#0a0c11cc;border:1px solid #5a4718;border-radius:20px;padding:3px 9px}
-.gp-status{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
-.gp-stbox{background:#0a0c11cc;border:1px solid var(--gp-line);border-radius:8px;padding:7px 12px;font-size:10.5px;color:var(--gp-mut);text-align:right;letter-spacing:.5px}
-.gp-stbox b{display:block;color:var(--gp-txt);font-size:13px;margin-top:2px;letter-spacing:0}
-.gp-stbox.live b{color:var(--gp-ok)}
-.gp-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--gp-ok);box-shadow:0 0 8px var(--gp-ok);margin-right:5px}
-.gp-filtros{display:flex;gap:16px;align-items:center;padding:12px 22px;background:var(--gp-s1);border-bottom:1px solid var(--gp-line);flex-wrap:wrap}
-.gp-f{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--gp-mut);font-weight:700;letter-spacing:1px}
-.gp-inp{background:var(--gp-s2);border:1px solid var(--gp-line);border-radius:6px;padding:7px 11px;color:var(--gp-txt);font-size:12.5px;outline:none}
-.gp-inp:focus{border-color:var(--gp-gold)}
-input.gp-inp{min-width:210px}
-.gp-seg{display:flex;background:var(--gp-s2);border:1px solid var(--gp-line);border-radius:6px;overflow:hidden}
-.gp-seg button{padding:7px 12px;font-size:12px;color:var(--gp-mut);background:none;border:0;cursor:pointer}
-.gp-seg button.on{background:var(--gp-gold);color:#2b1d00;font-weight:800}
-.gp-body{padding:16px 22px 26px}
-.gp-grid{display:grid;gap:14px;margin-top:14px}
-.gp-grid:first-child{margin-top:0}
-.gp-kpis{grid-template-columns:1.45fr 1fr 1fr 1fr 1fr}
-.gp-row2{grid-template-columns:1.35fr 1fr 1fr}
-.gp-row3{grid-template-columns:1fr 1.15fr 1fr}
-.gp-row4{grid-template-columns:1fr 1.25fr}
-.gp-card{background:var(--gp-s1);border:1px solid var(--gp-line);border-radius:10px;padding:15px 17px;position:relative;overflow:hidden;min-width:0}
-.gp-card.accent{border-color:#5a4718;background:linear-gradient(160deg,#1e1809 0%,var(--gp-s1) 60%)}
-.gp-stripe{position:absolute;left:0;top:0;bottom:0;width:4px}
-.gp-lbl{font-size:10.5px;color:var(--gp-mut);font-weight:700;letter-spacing:1.3px;display:flex;justify-content:space-between;align-items:center;gap:6px}
-.gp-val{font-size:38px;font-weight:800;margin-top:7px;letter-spacing:-1px}
-.gp-val.md{font-size:30px}
-.gp-val small{font-size:16px;color:var(--gp-mut);letter-spacing:0}
-.gp-foot{font-size:11.5px;color:var(--gp-mut);margin-top:5px;line-height:1.4}
-.gp .up{color:var(--gp-ok);font-weight:700}.gp .down{color:var(--gp-no);font-weight:700}
-.gp-bar{height:7px;background:var(--gp-s3);border-radius:6px;margin-top:11px;overflow:hidden;flex:1}
-.gp-bar.fina{height:6px;margin-top:0}
-.gp-bar i{display:block;height:100%;border-radius:6px;transition:width .4s}
-.gp-badge,.gp-pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:10.5px;font-weight:800;text-align:center}
-.gp-pill{font-size:10px;min-width:40px}
-.gp .ok{background:var(--gp-okbg);color:var(--gp-ok)}.gp .no{background:var(--gp-nobg);color:var(--gp-no)}.gp .gold{background:var(--gp-goldbg);color:var(--gp-gold)}
-.gp .warn{background:var(--gp-warnbg);color:var(--gp-warn)}.gp .blue{background:var(--gp-bluebg);color:var(--gp-blue)}.gp .roxo{background:var(--gp-roxobg);color:var(--gp-roxo)}
-.gp-sec{font-size:12.5px;font-weight:800;letter-spacing:1px;display:flex;align-items:center;gap:7px;margin-bottom:12px}
-.gp-sec .r{margin-left:auto;font-size:11px;color:var(--gp-mut);font-weight:400;letter-spacing:0}
-.gp-chart{display:flex;align-items:flex-end;gap:12px;height:180px;padding:0 4px;border-bottom:1px solid var(--gp-line);position:relative}
-.gp-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
-.gp-col .v{font-size:11.5px;font-weight:700;color:var(--gp-gold2);margin-bottom:4px}
-.gp-col .pair{display:flex;gap:3px;width:100%;max-width:62px;align-items:flex-end;height:86%}
-.gp-col .b{flex:1;border-radius:5px 5px 0 0;background:linear-gradient(180deg,#f6d58a,#c8901f);min-height:2px}
-.gp-col .p{flex:.6;border-radius:4px 4px 0 0;background:#3a4560;min-height:2px}
-.gp-col.today .b{background:linear-gradient(180deg,#fff0c4,#e8b84a);box-shadow:0 0 14px #e8b84a55}
-.gp-avg{position:absolute;left:0;right:0;border-top:1px dashed #f6d58a88;pointer-events:none}
-.gp-avg span{position:absolute;right:0;top:-16px;font-size:10px;color:var(--gp-gold2)}
-.gp-days{display:flex;gap:12px;padding:7px 4px 0}
-.gp-days div{flex:1;text-align:center;font-size:10.5px;color:var(--gp-mut)}.gp-days b{display:block;color:var(--gp-txt);font-size:11.5px}
-.gp-legend{display:flex;gap:14px;font-size:11px;color:var(--gp-mut);margin-top:9px}
-.gp-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-.gp-vazio{color:var(--gp-mut);font-size:12px;padding:24px 0;text-align:center}
-.gp-erro{margin:30px auto;max-width:640px;background:var(--gp-nobg);color:var(--gp-no);border:1px solid #5a2a2a;border-radius:10px;padding:18px;text-align:center}
-.gp-t{width:100%;border-collapse:collapse;font-size:12px}
-.gp-t th{font-size:10px;color:var(--gp-mut);letter-spacing:1px;text-align:left;padding:7px 9px;background:var(--gp-s2);font-weight:700;position:sticky;top:0}
+.gp-banner{position:absolute!important;inset:0;width:100%;height:100%;z-index:0!important}
+.gp-brand{display:flex;align-items:center;gap:16px}
+.gp-logo{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex:none;background:linear-gradient(145deg,#ffe7a6,#c8901f);box-shadow:0 8px 24px -8px #e5b54a88,inset 0 1px 0 #fff6}
+.gp-eyebrow{margin:0 0 4px;font-size:10.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--gp-gold)}
+.gp-hdr h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:28px;letter-spacing:.06em;line-height:1.1}
+.gp-hdr h1 span{margin-left:10px;font-size:17px;letter-spacing:.14em;text-transform:uppercase;background:linear-gradient(90deg,#f3d38a,#c8901f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gp-sub{margin:4px 0 0;color:var(--gp-mut);font-size:12.5px}
+.gp-meta{display:flex;margin:0;background:#0b0c11cc;border:1px solid var(--gp-line2);border-radius:12px;backdrop-filter:blur(6px)}
+.gp-meta div{padding:9px 16px;border-left:1px solid var(--gp-line)}.gp-meta div:first-child{border-left:0}
+.gp-meta dt{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--gp-mut)}
+.gp-meta dd{margin:3px 0 0;font-weight:600;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gp-dot{width:7px;height:7px;border-radius:50%;background:var(--gp-ok);box-shadow:0 0 0 3px #4fc99533;animation:gpPulse 2s infinite}
+.gp-dot.off{background:var(--gp-warn);box-shadow:none;animation:none}
+@keyframes gpPulse{50%{box-shadow:0 0 0 6px #4fc99500}}
+
+/* filtros */
+.gp-toolbar{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;padding:14px 28px;background:var(--gp-s1);border-bottom:1px solid var(--gp-line)}
+.gp-search{display:flex;align-items:center;gap:8px;flex:1 1 260px;max-width:380px;height:36px;padding:0 12px;border-radius:10px;background:var(--gp-bg);border:1px solid var(--gp-line2);color:var(--gp-mut)}
+.gp-search:focus-within{border-color:var(--gp-gold);box-shadow:0 0 0 3px #e5b54a22}
+.gp-search input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--gp-txt);font-size:13px}
+.gp-field{display:flex;align-items:center;gap:8px}
+.gp-field>span{font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--gp-mut)}
+.gp-field select{height:36px;padding:0 10px;border-radius:10px;background:var(--gp-bg);border:1px solid var(--gp-line2);color:var(--gp-txt);font-size:13px;outline:none}
+.gp-seg{display:flex;padding:3px;gap:2px;border-radius:10px;background:var(--gp-bg);border:1px solid var(--gp-line2)}
+.gp-seg button{height:28px;padding:0 12px;border:0;border-radius:7px;background:none;color:var(--gp-mut);font-size:12.5px;cursor:pointer;transition:.15s}
+.gp-seg button:hover{color:var(--gp-txt)}
+.gp-seg button.on{background:var(--gp-gold);color:#241800;font-weight:700}
+
+/* corpo */
+.gp-body{padding:22px 28px 30px;display:grid;gap:16px}
+.gp-card{background:var(--gp-s1);border:1px solid var(--gp-line);border-radius:14px;min-width:0;transition:border-color .2s}
+.gp-card:hover{border-color:var(--gp-line2)}
+.gp-card-h{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--gp-line)}
+.gp-card-h .ic{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#e5b54a14;color:var(--gp-gold)}
+.gp-card-h h2{margin:0;font-size:13.5px;font-weight:650;letter-spacing:.01em}
+.gp-card-h .meta{margin-left:auto;font-size:11.5px;color:var(--gp-mut)}
+.gp-card-b{padding:14px 18px 16px}
+
+/* KPIs */
+.gp-kpis{display:grid;gap:14px;grid-template-columns:1.4fr repeat(4,1fr)}
+.gp-kpi{padding:16px 18px;position:relative;overflow:hidden}
+.gp-kpi::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--k)}
+.gp-kpi.destaque{background:linear-gradient(160deg,#1c170b,var(--gp-s1) 65%);border-color:#3a2f14}
+.gp-kpi .top{display:flex;align-items:center;gap:8px}
+.gp-kpi .ic{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;color:var(--k);background:color-mix(in oklab,var(--k) 14%,transparent)}
+.gp-kpi .rot{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--gp-mut)}
+.gp-kpi .chip{margin-left:auto;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;color:var(--k);background:color-mix(in oklab,var(--k) 14%,transparent)}
+.gp-kpi .val{margin-top:12px;font-size:32px;font-weight:750;letter-spacing:-.02em;line-height:1;color:var(--k)}
+.gp-kpi.destaque .val{font-size:40px}
+.gp-kpi .val small{margin-left:4px;font-size:16px;font-weight:500;color:var(--gp-mut)}
+.gp-kpi .rod{margin-top:10px;font-size:11.5px;color:var(--gp-mut)}
+.gp-sep{margin:0 6px;opacity:.5}
+.gp-bar{height:6px;margin-top:14px;border-radius:99px;background:var(--gp-s3);overflow:hidden}
+.gp-bar i{display:block;height:100%;border-radius:99px;background:var(--k,var(--gp-gold));transition:width .5s}
+.gp-kpi.destaque .gp-bar i{background:linear-gradient(90deg,#b07a16,#f3d38a)}
+.gp-bar.fina{height:5px;margin-top:6px}
+.gp-bar.vazia{background:transparent}
+.gp-skel{height:150px;background:linear-gradient(90deg,var(--gp-s1),var(--gp-s2),var(--gp-s1));background-size:200% 100%;animation:gpSk 1.2s infinite}
+@keyframes gpSk{to{background-position:-200% 0}}
+
+/* linhas */
+.gp-row{display:grid;gap:16px}
+.gp-row-a{grid-template-columns:1.35fr 1fr 1fr}
+.gp-row-b{grid-template-columns:1fr 1.15fr 1fr}
+.gp-row-c{grid-template-columns:1.1fr 1fr}
+.gp-stack{display:grid;gap:16px;align-content:start}
+
+/* gráfico */
+.gp-chart .area{position:relative;height:190px;margin:8px 0 0 34px}
+.gp-chart .grid{position:absolute;left:0;right:0;border-top:1px dashed var(--gp-line)}
+.gp-chart .grid span{position:absolute;left:-34px;top:-7px;width:28px;text-align:right;font-size:10px;color:var(--gp-dim)}
+.gp-chart .avg{position:absolute;left:0;right:0;border-top:1px dashed #e5b54a88;z-index:1}
+.gp-chart .avg span{position:absolute;right:0;top:-16px;font-size:10px;color:var(--gp-gold2)}
+.gp-chart .cols{position:absolute;inset:0;display:flex;gap:10px;align-items:flex-end}
+.gp-chart .col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.gp-chart .v{font-size:11px;font-weight:700;color:var(--gp-gold2);margin-bottom:4px}
+.gp-chart .pair{display:flex;gap:3px;align-items:flex-end;width:100%;max-width:56px;height:calc(100% - 18px)}
+.gp-chart .b{flex:1;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#f3d38a,#b07a16);min-height:2px}
+.gp-chart .p{flex:.55;border-radius:5px 5px 2px 2px;background:#353d52;min-height:2px}
+.gp-chart .hoje .b{background:linear-gradient(180deg,#fff2c9,#e5b54a);box-shadow:0 0 18px -2px #e5b54a77}
+.gp-chart .dias{display:flex;gap:10px;margin:8px 0 0 34px}
+.gp-chart .dias div{flex:1;text-align:center;font-size:10.5px;color:var(--gp-mut)}
+.gp-chart .dias b{display:block;color:var(--gp-txt);font-size:11.5px;font-weight:600}
+.gp-chart .leg{display:flex;gap:16px;margin-top:12px;font-size:11px;color:var(--gp-mut)}
+.gp-chart .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.gp-chart .leg .a{background:var(--gp-gold)}.gp-chart .leg .b{background:#353d52}
+
+/* alertas */
+.gp-alerts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.gp-alerts li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:var(--gp-s2);border:1px solid var(--gp-line)}
+.gp-alerts li.zero{opacity:.5}
+.gp-alerts .bar{width:3px;align-self:stretch;border-radius:3px}
+.gp-alerts strong{display:block;font-size:12.5px;font-weight:600}
+.gp-alerts small{color:var(--gp-mut);font-size:11px}
+.gp-alerts .n{margin-left:auto;font-size:18px;font-weight:750;font-variant-numeric:tabular-nums;color:var(--gp-dim)}
+
+/* mapa de horários */
+.gp-heat{display:grid;grid-template-columns:34px repeat(5,1fr);gap:4px;font-size:10px}
+.gp-heat .h{color:var(--gp-mut);text-align:center;padding-bottom:2px}
+.gp-heat .h.dia{text-align:left;align-self:center;padding:0}
+.gp-heat .cel{height:28px;border-radius:6px;display:grid;place-items:center;font-weight:700;font-size:11px;font-variant-numeric:tabular-nums}
+.gp-heat-leg{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:10px;font-size:10px;color:var(--gp-mut)}
+.gp-heat-leg i{width:14px;height:10px;border-radius:3px}
+.gp-nota{margin:10px 0 0;font-size:11.5px;color:var(--gp-mut)}.gp-nota b{color:var(--gp-gold2);font-weight:600}
+
+/* ranking */
+.gp-rank{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.gp-rank li{display:flex;align-items:center;gap:12px}
+.gp-rank .pos{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;flex:none;font-size:11px;font-weight:800;background:var(--gp-s3);color:var(--gp-mut)}
+.gp-rank .p1{background:linear-gradient(145deg,#ffe7a6,#c8901f);color:#2b1d00}
+.gp-rank .p2{background:linear-gradient(145deg,#eef0f5,#9ea5b5);color:#1b1f2a}
+.gp-rank .p3{background:linear-gradient(145deg,#e9a46b,#9c5a26);color:#22120a}
+.gp-rank .info{flex:1;min-width:0}
+.gp-rank .linha{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gp-rank .linha strong{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gp-rank .ouro{color:var(--gp-gold);font-weight:700;font-variant-numeric:tabular-nums}
+.gp-rank .sub .gp-bar{flex:1;margin-top:0}
+.gp-rank .sub span{font-size:10.5px;color:var(--gp-mut);white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.gp-rank .sub .fogo{color:var(--gp-warn);font-weight:700}
+
+/* cargos */
+.gp-cargos{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.gp-cargos .linha{display:flex;justify-content:space-between;gap:10px;font-size:12.5px}
+.gp-cargos strong{font-weight:600}
+.gp-cargos .linha span{color:var(--gp-mut)}
+.gp-cargos .divisor{height:1px;background:var(--gp-line);margin:2px 0}
+
+/* tabelas */
+.gp-tablewrap{max-height:340px;overflow:auto;margin:-4px -8px 0;padding:0 8px}
+.gp-tablewrap.alto{max-height:560px}
+.gp-t{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+.gp-t th{position:sticky;top:0;z-index:1;background:var(--gp-s1);padding:8px 10px;border-bottom:1px solid var(--gp-line);text-align:left;font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--gp-mut)}
+.gp-t td{padding:8px 10px;border-bottom:1px solid #1b1f2b;white-space:nowrap}
+.gp-t tbody tr{transition:background .12s}
+.gp-t tbody tr:hover td{background:#171b25}
 .gp-t .r{text-align:right}.gp-t .c{text-align:center}
-.gp-t td{padding:7px 9px;border-bottom:1px solid #1c2130;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
-.gp-t tr:nth-child(even) td{background:#10131b}
-.gp .name{font-weight:700}.gp .sm{color:var(--gp-mut);font-size:10.5px;font-weight:400}
-.gp-mini{display:flex;align-items:center;gap:7px}.gp-mini span{font-size:10.5px;min-width:44px;text-align:right;color:var(--gp-mut)}
-.gp-mini .lbl{min-width:36px;font-size:12px}
-.gp-link{color:var(--gp-gold);font-weight:700;text-decoration:none}.gp-link:hover{text-decoration:underline}
-.gp-medal{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:10.5px;font-weight:900;margin-right:6px}
-.gp-medal.m1{background:#e8b84a;color:#2b1d00}.gp-medal.m2{background:#c7ccd8;color:#1b1f2a}.gp-medal.m3{background:#c07a3f;color:#22120a}.gp-medal.mx{background:var(--gp-s3);color:var(--gp-mut)}
-.gp .streak{color:var(--gp-warn);font-weight:800}
-.gp-scroll{max-height:420px;overflow:auto;border-radius:6px}
-.gp-alert{display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:8px;background:var(--gp-s2);margin-bottom:8px;font-size:12px;border-left:3px solid}
-.gp-alert .t{font-weight:800}.gp-alert .d{color:var(--gp-mut);font-size:11px;margin-top:2px}
-.gp-alert .n{margin-left:auto;font-weight:800;font-size:16px}.gp-alert.zero{opacity:.45}
-.gp-heat{display:grid;grid-template-columns:38px repeat(5,1fr);gap:4px;font-size:10px;color:var(--gp-mut)}
-.gp-heat div{height:26px;border-radius:4px;display:grid;place-items:center;font-weight:700;color:#2b1d00}
-.gp-heat .h{background:none;height:auto;color:var(--gp-mut);font-weight:400}
-.gp-hist div{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;padding:7px 0;border-bottom:1px dashed #262c3d}
-@media (max-width:1100px){.gp-kpis,.gp-row2,.gp-row3,.gp-row4{grid-template-columns:1fr 1fr}}
-@media (max-width:700px){.gp-kpis,.gp-row2,.gp-row3,.gp-row4{grid-template-columns:1fr}.gp-status{margin-left:0}}
+.gp-nome{display:inline-flex;align-items:center;gap:10px;max-width:240px;min-width:0}
+.gp-nome .av{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;flex:none;font-size:10.5px;font-weight:700;color:var(--gp-gold2);background:linear-gradient(145deg,#2a2312,#1a1d28);border:1px solid #3a2f14}
+.gp-nome .tx{display:flex;flex-direction:column;min-width:0}
+.gp-nome strong{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.gp-nome small{font-size:10.5px;color:var(--gp-mut);overflow:hidden;text-overflow:ellipsis}
+.gp-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.gp-pill.ok{color:var(--gp-ok);background:#4fc9951a}.gp-pill.no{color:var(--gp-no);background:#ec7a741a}
+.gp-pill.warn{color:var(--gp-warn);background:#eea64a1a}.gp-pill.gold{color:var(--gp-gold);background:#e5b54a1a}
+.gp-pill.blue{color:var(--gp-blue);background:#7ca6ff1a}.gp-pill.roxo{color:var(--gp-roxo);background:#a48bf61a}
+.gp-chips{display:inline-flex;align-items:center;gap:6px}
+.gp-btn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:8px;border:1px solid var(--gp-line2);background:var(--gp-bg);color:var(--gp-txt);font-size:11.5px;cursor:pointer}
+.gp-btn:hover{border-color:var(--gp-gold);color:var(--gp-gold2)}
+.gp-link{color:var(--gp-gold);font-weight:600;font-size:12px;text-decoration:none}.gp-link:hover{text-decoration:underline}
+
+/* movimentos */
+.gp-movs{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.gp-movs li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:14px;padding:6px 0;border-bottom:1px solid #1b1f2b}
+.gp-movs li:last-child{border-bottom:0}
+.gp-movs .num{font-size:12.5px;font-weight:700}.gp-movs .dim{font-weight:400;font-size:11.5px}
+
+/* estados */
+.gp-vazio{padding:28px 0;text-align:center;color:var(--gp-mut);font-size:12.5px}
+.gp-aviso{display:flex;align-items:center;gap:10px;margin:24px 28px;padding:14px 16px;border-radius:12px;background:#ec7a7414;border:1px solid #ec7a7440;color:#f1a29d;font-size:13px}
+
+/* responsivo pelo tamanho do painel (não da tela) */
+@container (max-width:1180px){.gp-kpis{grid-template-columns:repeat(3,1fr)}.gp-kpis>:first-child{grid-column:span 3}.gp-row-a,.gp-row-b{grid-template-columns:1fr 1fr}.gp-row-a>:first-child,.gp-row-b>:first-child{grid-column:span 2}}
+@container (max-width:860px){.gp-row-c{grid-template-columns:1fr}.gp-meta{width:100%}.gp-meta div{flex:1}}
+@container (max-width:640px){.gp-kpis{grid-template-columns:1fr 1fr}.gp-kpis>:first-child{grid-column:span 2}.gp-row-a,.gp-row-b{grid-template-columns:1fr}.gp-row-a>:first-child,.gp-row-b>:first-child{grid-column:auto}.gp-hdr,.gp-toolbar,.gp-body{padding-left:16px;padding-right:16px}.gp-hdr h1{font-size:22px}.gp-hdr h1 span{display:block;margin:4px 0 0}}
 `;
