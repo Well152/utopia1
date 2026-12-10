@@ -469,6 +469,7 @@ function PainelPage() {
                     <span className="h-1.5 w-1.5 rounded-full bg-current" />
                     {u.who > 0 ? `${u.who} já marcaram` : "Ninguém marcou"}
                   </p>
+                  {user && <MyMark done={!myPending(u.boss.key)} />}
                 </button>
               ))}
             </div>
@@ -511,6 +512,7 @@ function PainelPage() {
                   <span className="mt-3 block h-1 overflow-hidden rounded-full bg-secondary">
                     <span className="block h-full rounded-full bar-fill" style={{ width: `${pct}%` }} />
                   </span>
+                  {user && <MyMark done={!myPending(u.boss.key)} />}
                 </button>
               );
             })}
@@ -847,5 +849,16 @@ function ProgressRing({ value, total }: { value: number; total: number }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** selo "Já fiz" / "Não fiz" do jogador logado, nos cartões de spawn */
+function MyMark({ done }: { done: boolean }) {
+  return (
+    <span
+      className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${done ? "bg-success/15 text-success" : "bg-white/5 text-muted-foreground"}`}
+    >
+      {done ? "✓ Já fiz" : "✗ Não fiz"}
+    </span>
   );
 }
