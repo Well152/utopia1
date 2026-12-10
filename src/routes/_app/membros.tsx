@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Users, Search, Swords, CalendarDays } from "lucide-react";
+import { Users, Search, Swords, CalendarDays, X } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 import { useGuildData } from "@/hooks/use-guild-data";
 import { useRoles, type AppRole } from "@/hooks/use-roles";
 import { useCustomRoles } from "@/hooks/use-custom-roles";
@@ -19,7 +20,11 @@ const ROLE_ORDER: AppRole[] = ["owner", "admin", "gm", "mod", "vip", "member"];
 
 function MembrosPage() {
   const { kills, profiles, loaded } = useGuildData();
-  const { topRole } = useRoles();
+  const { topRole, roles } = useRoles();
+  const { user } = useAuth();
+  // o owner pode clicar na foto de qualquer membro para ver em tamanho grande
+  const isOwner = !!user && (roles[user.id] ?? []).includes("owner");
+  const [photo, setPhoto] = useState<{ url: string | null; nome: string } | null>(null);
   const { rolesOf } = useCustomRoles();
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"cargo" | "online" | "kills" | "nome">("cargo");
@@ -96,12 +101,23 @@ function MembrosPage() {
             return (
               <article key={p.id} className="command-panel member-card flex flex-col items-center p-5 text-center">
                 <div className="relative">
-                  <Avatar
-                    url={p.avatar_url}
-                    nome={p.nome}
-                    className="h-16 w-16 rounded-full border-2 border-border ring-4 ring-primary/5"
-                    textClass="text-base"
-                  />
+                  {isOwner ? (
+                    <button type="button" onClick={() => setPhoto({ url: p.avatar_url, nome: p.nome })} className="block rounded-full transition hover:scale-105 hover:ring-2 hover:ring-primary/60" title="Ver foto do perfil">
+                      <Avatar
+                        url={p.avatar_url}
+                        nome={p.nome}
+                        className="h-16 w-16 rounded-full border-2 border-border ring-4 ring-primary/5"
+                        textClass="text-base"
+                      />
+                    </button>
+                  ) : (
+                    <Avatar
+                      url={p.avatar_url}
+                      nome={p.nome}
+                      className="h-16 w-16 rounded-full border-2 border-border ring-4 ring-primary/5"
+                      textClass="text-base"
+                    />
+                  )}
                   <span
                     className={`absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full border-2 border-card ${online ? "bg-success" : "bg-muted-foreground/40"}`}
                     title={online ? "Online" : "Offline"}
@@ -132,6 +148,18 @@ function MembrosPage() {
             <div className="command-panel col-span-full p-10 text-center text-muted-foreground">Nenhum membro encontrado.</div>
           )}
         </section>
+      )}
+      {photo && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setPhoto(null)} role="dialog" aria-label={`Foto de ${photo.nome}`}>
+          <div className="command-panel relative flex flex-col items-center gap-3 p-5" onClick={(e) => e.stopPropagation()}>
+            <button type="button" onClick={() => setPhoto(null)} className="absolute right-2 top-2 rounded-full p-1.5 text-muted-foreground hover:bg-white/10 hover:text-foreground" aria-label="Fechar">
+              <X className="h-4 w-4" />
+            </button>
+            <Avatar url={photo.url} nome={photo.nome} className="h-72 w-72 max-h-[70vh] max-w-[80vw] rounded-2xl! border-2 border-border" textClass="text-6xl" />
+            <p className="font-semibold text-foreground">{photo.nome}</p>
+            {!photo.url && <p className="text-xs text-muted-foreground">Este membro ainda não colocou foto.</p>}
+          </div>
+        </div>
       )}
     </main>
   );
