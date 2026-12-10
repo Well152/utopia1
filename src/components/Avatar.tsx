@@ -13,7 +13,9 @@ export function Avatar({
 }) {
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(null);
   const initials = (nome ?? "?").slice(0, 2).toUpperCase();
-  const raw = (url ?? "").trim();
+  const raw0 = (url ?? "").trim();
+  // fotos antigas do Lovable ("storage:avatars/...") não existem mais: mostra as iniciais direto
+  const raw = raw0.startsWith("storage:") ? "" : raw0;
   // Normaliza links do Imgur: qualquer variante (imgur.com/abc, imgur.com/gallery/abc,
   // i.imgur.com/abc sem extensão) → imagem direta i.imgur.com/{id}.jpg
   const candidates = useMemo(() => {

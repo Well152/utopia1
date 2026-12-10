@@ -99,7 +99,9 @@ function AppLayout() {
         : typeof user.user_metadata?.picture === "string"
           ? user.user_metadata.picture
           : null;
-      if (!data.avatar_url && accountPhoto) {
+      // "storage:..." = foto que ficou no armazenamento antigo do Lovable (não existe mais): troca pela foto da conta
+      const brokenPhoto = !!data.avatar_url && data.avatar_url.startsWith("storage:");
+      if ((!data.avatar_url || brokenPhoto) && accountPhoto) {
         const next = { ...data, avatar_url: accountPhoto };
         setProfile(next);
         await supabase.from("profiles").update({ avatar_url: accountPhoto }).eq("id", user.id);
