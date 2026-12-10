@@ -90,8 +90,10 @@ function PowerChart({ points }: { points: { power: number; at: number }[] }) {
   if (points.length < 2) return null;
   const W = 600, H = 150, P = 10;
   const values = points.map((p) => p.power);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  // escala com folga mínima de 3% do poder: variações pequenas não viram "picos" falsos
+  const pad = Math.max(0, Math.max(...values) * 0.03 - (Math.max(...values) - Math.min(...values))) / 2;
+  const min = Math.min(...values) - pad;
+  const max = Math.max(...values) + pad;
   const span = max - min || 1;
   const xy = points.map((p, i) => [P + (i / (points.length - 1)) * (W - 2 * P), H - P - ((p.power - min) / span) * (H - 2 * P - 14)] as const);
   const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
