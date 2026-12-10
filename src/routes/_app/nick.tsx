@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   searchMir4Character,
@@ -21,6 +21,14 @@ import {
   TrendingDown,
   ArrowRight,
   Tag,
+  X,
+  Copy,
+  Share2,
+  Clock3,
+  Trophy,
+  Sparkles,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import Mir4LocalHistory from "@/components/Mir4LocalHistory";
@@ -62,24 +70,67 @@ function fmtDate(ms: number) {
   });
 }
 
-function Sparkline({ points }: { points: { power: number; at: number }[] }) {
+/** número curto: 1.234.567 -> 1,23M */
+function fmtShort(n: number) {
+  const a = Math.abs(n);
+  if (a >= 1e9) return `${(n / 1e9).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}B`;
+  if (a >= 1e6) return `${(n / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}M`;
+  if (a >= 1e3) return `${(n / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}K`;
+  return fmt(n);
+}
+
+function fmtDay(ms: number) {
+  if (!ms) return "—";
+  return new Date(ms).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+}
+
+/** gráfico de evolução do poder: área com gradiente, pontos e valores de início/fim */
+function PowerChart({ points }: { points: { power: number; at: number }[] }) {
+  const [hover, setHover] = useState<number | null>(null);
   if (points.length < 2) return null;
+  const W = 600, H = 150, P = 10;
   const values = points.map((p) => p.power);
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = max - min || 1;
-  const d = points
-    .map((p, i) => {
-      const x = (i / (points.length - 1)) * 100;
-      const y = 30 - ((p.power - min) / span) * 26 - 2;
-      return `${i === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`;
-    })
-    .join(" ");
+  const xy = points.map((p, i) => [P + (i / (points.length - 1)) * (W - 2 * P), H - P - ((p.power - min) / span) * (H - 2 * P - 14)] as const);
+  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const area = `${line} L${xy[xy.length - 1][0].toFixed(1)},${H - P} L${xy[0][0].toFixed(1)},${H - P} Z`;
+  const h = hover ?? points.length - 1;
   return (
-    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="h-14 w-full">
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.4" className="text-primary" />
-    </svg>
+    <div className="relative">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-40 w-full" preserveAspectRatio="none" onMouseLeave={() => setHover(null)}>
+        <defs>
+          <linearGradient id="pw-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="currentColor" stopOpacity=".35" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <g className="text-primary">
+          <path d={area} fill="url(#pw-fill)" />
+          <path d={line} fill="none" stroke="currentColor" strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+          {xy.map(([x, y], i) => (
+            <g key={i}>
+              <rect x={x - (W / points.length) / 2} y={0} width={W / points.length} height={H} fill="transparent" onMouseEnter={() => setHover(i)} />
+              <circle cx={x} cy={y} r={i === h ? 5 : 2.6} fill={i === h ? "#fff" : "currentColor"} stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+            </g>
+          ))}
+        </g>
+      </svg>
+      <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+        <span>{fmtDay(points[0].at)} · {fmtShort(points[0].power)}</span>
+        <span className="rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 font-semibold text-primary">
+          {fmtDate(points[h].at)} — {fmt(points[h].power)}
+        </span>
+        <span>{fmtDay(points[points.length - 1].at)} · {fmtShort(points[points.length - 1].power)}</span>
+      </div>
+    </div>
   );
+}
+
+const RECENT_KEY = "nick-recentes";
+function readRecent(): string[] {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]").slice(0, 8); } catch { return []; }
 }
 
 function NickPage() {
@@ -91,6 +142,8 @@ function NickPage() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [matches, setMatches] = useState<{ active: Mir4Char[]; old: Mir4Char[] } | null>(null);
   const [profile, setProfile] = useState<Mir4Profile | null>(null);
+  const [recent, setRecent] = useState<string[]>([]);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [localHistory, setLocalHistory] = useState<
     { clan: string | null; server: string | null; created_at: string }[]
   >([]);
@@ -130,6 +183,13 @@ function NickPage() {
           return;
         }
         setProfile(res.profile);
+        // guarda nas buscas recentes e deixa o link compartilhável (?q=nick)
+        setRecent((prev) => {
+          const next = [res.profile!.name, ...prev.filter((x) => x.toLowerCase() !== res.profile!.name.toLowerCase())].slice(0, 8);
+          try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* */ }
+          return next;
+        });
+        try { window.history.replaceState(null, "", `?q=${encodeURIComponent(res.profile.name)}`); } catch { /* */ }
         const aliases = res.profile.knownNames.length > 0 ? res.profile.knownNames : [res.profile.name];
         const { data: snapshots } = await supabase
           .from("mir4_snapshots")
@@ -152,9 +212,10 @@ function NickPage() {
     [loadProfile, record],
   );
 
-  async function run(e: React.FormEvent) {
-    e.preventDefault();
-    const q = nick.trim();
+  async function run(e?: React.FormEvent, forced?: string) {
+    e?.preventDefault();
+    const q = (forced ?? nick).trim();
+    if (forced) setNick(forced);
     if (q.length < 2) return toast.error("Digite pelo menos 2 letras do nick");
     setLoading(true);
     setProfile(null);
@@ -164,7 +225,12 @@ function NickPage() {
       setMatches(res);
       const total = res.active.length + res.old.length;
       if (total === 0) toast.error("Nenhum personagem encontrado");
-      else if (res.active.length === 1) await openProfile(res.active[0].name);
+      else {
+        // abre direto quando há só um, ou quando o nick digitado bate exatamente
+        const exact = res.active.find((c) => c.name.toLowerCase() === q.toLowerCase());
+        if (res.active.length === 1) await openProfile(res.active[0].name);
+        else if (exact) await openProfile(exact.name);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha na busca");
       setMatches({ active: [], old: [] });
@@ -213,282 +279,312 @@ function NickPage() {
       ? profile.power - profile.powerHistory[0].power
       : 0;
 
+  // link compartilhado (?q=nick) e buscas recentes
+  useEffect(() => {
+    setRecent(readRecent());
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q && q.trim().length >= 2) void run(undefined, q.trim());
+    else inputRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const results = matches ? [...matches.active, ...matches.old].sort((a, b) => (a.mode === b.mode ? b.power - a.power : a.mode === "active" ? -1 : 1)) : [];
+  const rankDelta = profile && profile.rank && profile.prevRank ? profile.prevRank - profile.rank : 0;
+
+  function copyNick() {
+    if (!profile) return;
+    void navigator.clipboard?.writeText(profile.name).then(() => toast.success("Nick copiado"));
+  }
+  function shareLink() {
+    if (!profile) return;
+    const url = `${window.location.origin}/nick?q=${encodeURIComponent(profile.name)}`;
+    void navigator.clipboard?.writeText(url).then(() => toast.success("Link do perfil copiado"));
+  }
+
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6">
-      <section className="panel p-5 mb-5">
-        <h1 className="font-display text-2xl gold-text mb-1">Buscar Nick</h1>
-        <p className="text-xs text-muted-foreground mb-4">
-          Digite parte do nick. Buscamos nicks atuais e também nicks antigos de personagens
-          renomeados, e o perfil traz servidor, clã, poder, transferências de servidor e trocas de
-          clã.
+    <main className="mx-auto max-w-4xl px-4 py-6">
+      {/* ---------- busca ---------- */}
+      <section className="command-panel nick-hero relative mb-5 overflow-hidden p-5 sm:p-6">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-primary/20 blur-3xl" />
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">Ferramenta Mir4</p>
+        <h1 className="font-display text-2xl gold-text sm:text-3xl">Buscar Nick</h1>
+        <p className="mb-4 mt-1 max-w-2xl text-xs text-muted-foreground sm:text-sm">
+          Digite parte do nick. Achamos nicks atuais e também nicks antigos de quem renomeou, com poder, rank, servidor, clã,
+          transferências e trocas de clã.
         </p>
-        <form onSubmit={run} className="flex gap-2">
+        <form onSubmit={(e) => run(e)} className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
+              ref={inputRef}
               value={nick}
               onChange={(e) => setNick(e.target.value)}
               placeholder="Ex: PATRON"
-              className="w-full rounded-md border border-border bg-secondary/40 pl-9 pr-3 py-2.5 text-sm outline-none focus:border-primary/60"
+              autoComplete="off"
+              spellCheck={false}
+              className="w-full rounded-xl border border-border bg-background/60 py-3 pl-10 pr-10 text-sm outline-none transition focus:border-primary/70 focus:ring-4 focus:ring-primary/15"
             />
+            {nick && (
+              <button type="button" onClick={() => { setNick(""); inputRef.current?.focus(); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-white/10 hover:text-foreground" aria-label="Limpar">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
-          <button type="submit" disabled={loading} className="btn btn-primary px-4 py-2.5">
+          <button type="submit" disabled={loading} className="btn btn-primary justify-center rounded-xl px-6 py-3">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             Buscar
           </button>
         </form>
-      </section>
-
-      {matches && (matches.active.length > 0 || matches.old.length > 0) && (
-        <section className="panel mb-5 p-5">
-          <h2 className="mb-3 text-sm font-semibold">Resultados</h2>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {[...matches.active, ...matches.old].map((c) => (
-              <button
-                key={`${c.mode}-${c.name}`}
-                onClick={() => openProfile(c.name)}
-                className={`flex items-center gap-3 rounded-md border px-3 py-2 text-left transition hover:border-primary/60 hover:bg-primary/5 ${
-                  c.mode === "old" ? "border-border/50 opacity-80" : "border-border"
-                }`}
-              >
-                {c.classIcon ? (
-                  <img
-                    src={c.classIcon}
-                    alt={c.className}
-                    referrerPolicy="no-referrer"
-                    className="h-7 w-7"
-                  />
-                ) : (
-                  <Swords className="h-5 w-5 text-primary" />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{c.name}</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {c.className} · {fmt(c.power)} PC
-                  </span>
-                </span>
-                {c.mode === "old" && (
-                  <span className="inline-flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
-                    <Tag className="h-3 w-3" /> nick antigo
-                  </span>
-                )}
+        {recent.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground"><Clock3 className="h-3 w-3" /> Recentes:</span>
+            {recent.map((r) => (
+              <button key={r} type="button" onClick={() => run(undefined, r)} className="rounded-full border border-border/70 bg-secondary/40 px-2.5 py-1 text-[11px] font-medium text-foreground/90 transition hover:border-primary/60 hover:bg-primary/10">
+                {r}
               </button>
             ))}
+            <button type="button" onClick={() => { setRecent([]); try { localStorage.removeItem(RECENT_KEY); } catch { /* */ } }} className="ml-1 text-[11px] text-muted-foreground underline-offset-2 hover:underline">limpar</button>
+          </div>
+        )}
+      </section>
+
+      {/* ---------- carregando ---------- */}
+      {loading && (
+        <section className="command-panel mb-5 grid gap-2 p-5 sm:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-secondary/40" />)}
+        </section>
+      )}
+
+      {/* ---------- resultados ---------- */}
+      {!loading && results.length > 0 && (
+        <section className="command-panel mb-5 p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Resultados</h2>
+            <span className="text-[11px] text-muted-foreground">{matches!.active.length} atuais · {matches!.old.length} nicks antigos</span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {results.map((c) => {
+              const sel = profile?.name === c.name;
+              return (
+                <button
+                  key={`${c.mode}-${c.name}`}
+                  onClick={() => openProfile(c.name)}
+                  className={`group flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition hover:-translate-y-0.5 hover:border-primary/60 hover:bg-primary/5 ${
+                    sel ? "border-primary/70 bg-primary/10" : c.mode === "old" ? "border-border/50 opacity-80" : "border-border"
+                  }`}
+                >
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-border/60 bg-black/30">
+                    {c.classIcon ? <img src={c.classIcon} alt={c.className} referrerPolicy="no-referrer" className="h-8 w-8" /> : <Swords className="h-5 w-5 text-primary" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{c.name}</span>
+                    <span className="text-[11px] text-muted-foreground">{c.className}</span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block text-sm font-bold tabular-nums text-foreground">{fmtShort(c.power)}</span>
+                    {c.mode === "old" ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] uppercase text-muted-foreground"><Tag className="h-3 w-3" /> nick antigo</span>
+                    ) : (
+                      <span className="text-[10px] uppercase text-muted-foreground">poder</span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </section>
       )}
 
       {profileLoading && (
-        <p className="panel flex items-center justify-center gap-2 p-6 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Carregando histórico...
-        </p>
+        <section className="command-panel mb-5 space-y-3 p-5">
+          <div className="flex items-center gap-4">
+            <div className="h-16 w-16 animate-pulse rounded-xl bg-secondary/50" />
+            <div className="flex-1 space-y-2"><div className="h-5 w-40 animate-pulse rounded bg-secondary/50" /><div className="h-3 w-64 animate-pulse rounded bg-secondary/40" /></div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-secondary/40" />)}</div>
+          <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando histórico...</p>
+        </section>
       )}
 
       {profile && (
         <>
-          <article className="panel overflow-hidden border-primary/20 bg-gradient-to-br from-slate-950 to-slate-900">
-            <div className="flex items-center gap-4 p-4">
-              {profile.classIcon ? (
-                <img
-                  src={profile.classIcon}
-                  alt={profile.className}
-                  referrerPolicy="no-referrer"
-                  className="h-16 w-16 rounded-md border border-primary/30 bg-black/40 object-contain p-1"
-                />
-              ) : (
-                <div className="grid h-16 w-16 place-items-center rounded-md border border-primary/30 bg-black/40">
-                  <Swords className="h-6 w-6 text-primary" />
-                </div>
-              )}
+          {/* ---------- cartão do personagem ---------- */}
+          <article className="command-panel relative overflow-hidden border-primary/25 p-0">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(124,92,255,.22),transparent_60%)]" />
+            <div className="relative flex flex-wrap items-center gap-4 p-5">
+              <span className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl border border-primary/40 bg-black/40 shadow-[0_0_30px_rgba(124,92,255,.25)]">
+                {profile.classIcon ? (
+                  <img src={profile.classIcon} alt={profile.className} referrerPolicy="no-referrer" className="h-16 w-16 object-contain" />
+                ) : (
+                  <Swords className="h-8 w-8 text-primary" />
+                )}
+              </span>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h2 className="truncate font-display text-xl">{profile.name}</h2>
-                  <span className="rounded-md border border-border bg-secondary/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
-                    {profile.className}
-                  </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="truncate font-display text-2xl">{profile.name}</h2>
+                  <span className="rounded-md border border-primary/40 bg-primary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">{profile.className}</span>
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1">
-                    <Crown className="h-3.5 w-3.5 text-primary" />
-                    {profile.rank ? `Rank #${fmt(profile.rank)}` : "Sem rank"}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Server className="h-3.5 w-3.5" /> {profile.server ?? "—"}
-                    {profile.region ? ` (${profile.region})` : ""}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Users2 className="h-3.5 w-3.5" /> {profile.clan ?? "Sem clã"}
-                  </span>
+                {profile.knownNames.length > 1 && (
+                  <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                    <Tag className="h-3 w-3" /> também conhecido como {profile.knownNames.filter((n) => n !== profile.name).join(", ")}
+                  </p>
+                )}
+                <div className="mt-2 flex gap-1.5">
+                  <button onClick={copyNick} className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-secondary/40 px-2.5 py-1 text-[11px] font-medium hover:border-primary/60"><Copy className="h-3 w-3" /> Copiar nick</button>
+                  <button onClick={shareLink} className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-secondary/40 px-2.5 py-1 text-[11px] font-medium hover:border-primary/60"><Share2 className="h-3 w-3" /> Compartilhar</button>
                 </div>
               </div>
-              <div className="text-right">
-                <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
-                  Poder
-                </div>
-                <div className="font-display text-2xl gold-text">{fmt(profile.power)}</div>
+            </div>
+            <div className="relative grid grid-cols-2 gap-px border-t border-border/60 bg-border/40 sm:grid-cols-4">
+              <div className="bg-card/90 p-3.5">
+                <p className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-muted-foreground"><Sparkles className="h-3 w-3" /> Poder</p>
+                <p className="mt-0.5 font-display text-xl gold-text">{fmt(profile.power)}</p>
                 {powerDelta !== 0 && (
-                  <div
-                    className={`inline-flex items-center gap-1 text-[11px] ${
-                      powerDelta > 0 ? "text-emerald-400" : "text-red-400"
-                    }`}
-                  >
-                    {powerDelta > 0 ? (
-                      <TrendingUp className="h-3 w-3" />
-                    ) : (
-                      <TrendingDown className="h-3 w-3" />
-                    )}
-                    {powerDelta > 0 ? "+" : ""}
-                    {fmt(powerDelta)}
-                  </div>
+                  <p className={`inline-flex items-center gap-1 text-[11px] ${powerDelta > 0 ? "text-emerald-400" : "text-red-400"}`}>
+                    {powerDelta > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                    {powerDelta > 0 ? "+" : ""}{fmtShort(powerDelta)}
+                  </p>
                 )}
+              </div>
+              <div className="bg-card/90 p-3.5">
+                <p className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-muted-foreground"><Trophy className="h-3 w-3" /> Rank</p>
+                <p className="mt-0.5 text-xl font-bold tabular-nums">{profile.rank ? `#${fmt(profile.rank)}` : "—"}</p>
+                {rankDelta !== 0 && (
+                  <p className={`inline-flex items-center gap-1 text-[11px] ${rankDelta > 0 ? "text-emerald-400" : "text-red-400"}`}>
+                    {rankDelta > 0 ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
+                    {Math.abs(rankDelta)} posições
+                  </p>
+                )}
+              </div>
+              <div className="bg-card/90 p-3.5">
+                <p className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-muted-foreground"><Server className="h-3 w-3" /> Servidor</p>
+                <p className="mt-0.5 truncate text-base font-bold">{profile.server ?? "—"}</p>
+                {profile.region && <p className="text-[11px] text-muted-foreground">{profile.region}</p>}
+              </div>
+              <div className="bg-card/90 p-3.5">
+                <p className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-muted-foreground"><Users2 className="h-3 w-3" /> Clã</p>
+                <p className="mt-0.5 truncate text-base font-bold">{profile.clan ?? "Sem clã"}</p>
+                <p className="text-[11px] text-muted-foreground">{clanHistory.length > 1 ? `${clanHistory.length} clãs no histórico` : "\u00a0"}</p>
               </div>
             </div>
             <a
               href={`https://forum.mir4global.com/rank?ranktype=1&searchname=${encodeURIComponent(profile.name)}`}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center justify-center gap-2 border-t border-border/60 bg-black/30 px-4 py-2 text-xs font-semibold text-primary transition hover:bg-primary/10"
+              className="relative flex items-center justify-center gap-2 border-t border-border/60 bg-black/30 px-4 py-2.5 text-xs font-semibold text-primary transition hover:bg-primary/10"
             >
               Ver no ranking oficial <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </article>
 
           {profile.powerHistory.length > 1 && (
-            <section className="panel mt-5 p-5">
-              <h2 className="mb-1 flex items-center gap-2 font-semibold">
+            <section className="command-panel mt-5 p-5">
+              <h2 className="mb-3 flex items-center gap-2 font-semibold">
                 <TrendingUp className="h-4 w-4 text-primary" /> Evolução de poder
+                <span className="ml-auto text-[11px] font-normal text-muted-foreground">passe o mouse nos pontos</span>
               </h2>
-              <p className="mb-2 text-xs text-muted-foreground">
-                {fmtDate(profile.powerHistory[0].at)} →{" "}
-                {fmtDate(profile.powerHistory[profile.powerHistory.length - 1].at)}
-              </p>
-              <Sparkline points={profile.powerHistory} />
-              <div className="mt-2 flex flex-wrap gap-1">
-                {profile.powerHistory.map((p) => (
-                  <span
-                    key={p.at}
-                    className="rounded border border-border/60 bg-secondary/30 px-2 py-0.5 text-[11px]"
-                    title={fmtDate(p.at)}
-                  >
-                    {fmt(p.power)}
-                  </span>
-                ))}
-              </div>
+              <PowerChart points={profile.powerHistory} />
             </section>
           )}
 
           <Mir4LocalHistory nick={profile.name} />
 
-
-
           {(clanHistory.length > 0 || serverHistory.length > 0) && (
-            <section className="panel mt-5 p-5">
-              <h2 className="mb-1 flex items-center gap-2 font-semibold">
-                <Users2 className="h-4 w-4 text-primary" /> Clãs por onde já passou
-              </h2>
-              <p className="mb-3 text-xs text-muted-foreground">
-                {clanHistory.length} clã(s) identificado(s) no histórico deste nick.
-              </p>
+            <section className="command-panel mt-5 p-5">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <h2 className="mb-1 flex items-center gap-2 font-semibold"><Users2 className="h-4 w-4 text-primary" /> Clãs por onde passou</h2>
+                  <p className="mb-3 text-xs text-muted-foreground">{clanHistory.length} clã(s) no histórico deste nick.</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {clanHistory.length === 0 && <span className="text-xs text-muted-foreground">Nenhum clã registrado.</span>}
+                    {clanHistory.map((c) => (
+                      <span key={c.name} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${c.current ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-secondary/40 text-muted-foreground"}`}>
+                        <Users2 className="h-3 w-3" /> {c.name}
+                        {c.current && <span className="text-[9px] uppercase">atual</span>}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <h2 className="mb-1 flex items-center gap-2 font-semibold"><Server className="h-4 w-4 text-primary" /> Servidores</h2>
+                  <p className="mb-3 text-xs text-muted-foreground">{serverHistory.length} servidor(es).</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {serverHistory.map((sv) => (
+                      <span key={sv} className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${sv === profile.server ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-secondary/40 text-muted-foreground"}`}>
+                        <Server className="h-3 w-3" /> {sv}
+                        {sv === profile.server && <span className="text-[9px] uppercase">atual</span>}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
               {!profile.fullHistoryAvailable && (
-                <p className="mb-3 rounded-md border border-border bg-secondary/30 px-3 py-2 text-xs text-muted-foreground">
-                  A API pública do Mirkit limita a ligação entre nicks antigos. Exibimos todas as
-                  mudanças públicas disponíveis e os clãs acumulados pelas consultas deste site.
+                <p className="mt-4 rounded-lg border border-border bg-secondary/30 px-3 py-2 text-[11px] text-muted-foreground">
+                  A API pública do Mirkit limita a ligação entre nicks antigos. Mostramos todas as mudanças públicas e os clãs juntados pelas buscas deste site.
                 </p>
               )}
-              {profile.knownNames.length > 1 && (
-                <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  <Tag className="h-3.5 w-3.5 text-primary" /> Nicks relacionados:
-                  {profile.knownNames.map((knownName) => (
-                    <span key={knownName} className="rounded border border-border px-2 py-0.5">
-                      {knownName}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div className="mb-4 flex flex-wrap gap-1.5">
-                {clanHistory.length === 0 && (
-                  <span className="text-xs text-muted-foreground">Nenhum clã registrado.</span>
-                )}
-                {clanHistory.map((c) => (
-                  <span
-                    key={c.name}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold ${
-                      c.current
-                        ? "border-primary/50 bg-primary/10 text-primary"
-                        : "border-border bg-secondary/40 text-muted-foreground"
-                    }`}
-                  >
-                    <Users2 className="h-3 w-3" /> {c.name}
-                    {c.current && <span className="text-[9px] uppercase">atual</span>}
-                  </span>
-                ))}
-              </div>
-              <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
-                <Server className="h-3.5 w-3.5 text-primary" /> Servidores
-              </h3>
-              <div className="flex flex-wrap gap-1.5">
-                {serverHistory.map((sv) => (
-                  <span
-                    key={sv}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold ${
-                      sv === profile.server
-                        ? "border-primary/50 bg-primary/10 text-primary"
-                        : "border-border bg-secondary/40 text-muted-foreground"
-                    }`}
-                  >
-                    {sv}
-                    {sv === profile.server && <span className="text-[9px] uppercase">atual</span>}
-                  </span>
-                ))}
-              </div>
             </section>
           )}
 
-          <section className="panel mt-5 p-5">
-            <h2 className="mb-1 flex items-center gap-2 font-semibold">
-              <History className="h-4 w-4 text-primary" /> Histórico de servidor e clã
-            </h2>
+          {/* ---------- linha do tempo ---------- */}
+          <section className="command-panel mt-5 p-5">
+            <h2 className="mb-1 flex items-center gap-2 font-semibold"><History className="h-4 w-4 text-primary" /> Linha do tempo</h2>
             <p className="mb-4 text-xs text-muted-foreground">
-              Transferências de servidor: {serverChanges.length} · Trocas de clã:{" "}
-              {clanChanges.length}
+              {serverChanges.length} transferência(s) de servidor · {clanChanges.length} troca(s) de clã
             </p>
-
-            {profile.logs.length === 0 && (
-              <p className="text-xs text-muted-foreground">
-                Nenhuma mudança registrada para este personagem.
-              </p>
+            {profile.logs.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Nenhuma mudança registrada para este personagem.</p>
+            ) : (
+              <ol className="relative ml-2 space-y-3 border-l border-primary/30 pl-5">
+                {[...profile.logs].reverse().map((l) => {
+                  const sv = l.serverFrom !== l.serverTo;
+                  const cl = l.clanFrom !== l.clanTo;
+                  return (
+                    <li key={`${l.at}-${l.serverTo}-${l.clanTo}`} className="relative">
+                      <span className={`absolute -left-[27px] top-1 grid h-3.5 w-3.5 place-items-center rounded-full border-2 border-card ${sv ? "bg-amber-400" : "bg-primary"}`} />
+                      <p className="text-[11px] text-muted-foreground">{fmtDate(l.at)}</p>
+                      <div className="mt-1 space-y-1 rounded-lg border border-border/60 bg-secondary/30 px-3 py-2 text-xs">
+                        {sv && (
+                          <p className="flex flex-wrap items-center gap-1 font-medium">
+                            <Server className="h-3 w-3 text-amber-400" /> Mudou de servidor: {l.serverFrom ?? "?"} <ArrowRight className="h-3 w-3" /> <b>{l.serverTo ?? "?"}</b>
+                          </p>
+                        )}
+                        {cl && (
+                          <p className="flex flex-wrap items-center gap-1 font-medium">
+                            <Users2 className="h-3 w-3 text-primary" /> {l.clanTo ? (l.clanFrom ? "Trocou de clã:" : "Entrou no clã:") : "Saiu do clã:"} {l.clanFrom || "sem clã"} <ArrowRight className="h-3 w-3" /> <b>{l.clanTo || "sem clã"}</b>
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
             )}
-
-            <div className="space-y-2">
-              {[...profile.logs].reverse().map((l) => (
-                <div
-                  key={`${l.at}-${l.serverTo}-${l.clanTo}`}
-                  className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
-                >
-                  <span className="text-muted-foreground">{fmtDate(l.at)}</span>
-                  {l.serverFrom !== l.serverTo && (
-                    <div className="mt-0.5 inline-flex items-center gap-1 pl-2 font-medium">
-                      <Server className="h-3 w-3 text-primary" /> {l.serverFrom ?? "?"}
-                      <ArrowRight className="h-3 w-3" /> {l.serverTo ?? "?"}
-                    </div>
-                  )}
-                  {l.clanFrom !== l.clanTo && (
-                    <div className="mt-0.5 flex items-center gap-1 pl-2 font-medium">
-                      <Users2 className="h-3 w-3 text-primary" /> {l.clanFrom || "sem clã"}
-                      <ArrowRight className="h-3 w-3" /> {l.clanTo || "sem clã"}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
           </section>
         </>
       )}
 
       {matches && matches.active.length === 0 && matches.old.length === 0 && !loading && (
-        <p className="panel p-6 text-center text-sm text-muted-foreground">
-          Nada encontrado. Tente escrever outra parte do nick.
-        </p>
+        <section className="command-panel p-8 text-center">
+          <Search className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
+          <p className="text-sm font-semibold">Nenhum personagem encontrado</p>
+          <p className="mt-1 text-xs text-muted-foreground">Tente só um pedaço do nick (ex.: 3 ou 4 letras) ou confira a grafia.</p>
+        </section>
+      )}
+
+      {!matches && !profile && !loading && !profileLoading && (
+        <section className="grid gap-3 sm:grid-cols-3">
+          {[
+            { i: <Tag className="h-4 w-4" />, t: "Nicks antigos", d: "Acha quem trocou de nome e liga ao nick atual." },
+            { i: <History className="h-4 w-4" />, t: "Histórico", d: "Transferências de servidor e trocas de clã com data." },
+            { i: <TrendingUp className="h-4 w-4" />, t: "Poder", d: "Evolução do poder de combate e posição no rank." },
+          ].map((x) => (
+            <div key={x.t} className="command-panel p-4">
+              <p className="flex items-center gap-2 text-sm font-semibold text-foreground"><span className="text-primary">{x.i}</span> {x.t}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{x.d}</p>
+            </div>
+          ))}
+        </section>
       )}
     </main>
   );
