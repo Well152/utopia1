@@ -41,3 +41,31 @@ export const crawlMir4Server = createServerFn({ method: "POST" })
     const { crawlServer } = await import("./mir4-crawl.server");
     return { result: await crawlServer(data.region, data.server, data.pages) };
   });
+
+/**
+ * Varredura automática: quando alguém abre um perfil, lê o top 300 do servidor dele
+ * (no máximo 1x a cada 20h por servidor). Assim a base própria vai detectando
+ * trocas de nick sozinha, sem depender de um admin apertar o botão.
+ */
+export const autoCrawlMir4Server = createServerFn({ method: "POST" })
+  .inputValidator((data: { region: string; server: string }) => ({
+    region: String(data?.region ?? "").trim().slice(0, 20),
+    server: String(data?.server ?? "").trim().slice(0, 20),
+  }))
+  .handler(async ({ data }) => {
+    if (!data.region || !data.server) return { ran: false };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: last } = await supabaseAdmin
+      .from("mir4_snapshots")
+      .select("created_at")
+      .eq("server", data.server)
+      .eq("source", "crawl")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const lastAt = last ? new Date((last as { created_at: string }).created_at).getTime() : 0;
+    if (Date.now() - lastAt < 20 * 3_600_000) return { ran: false };
+    const { crawlServer } = await import("./mir4-crawl.server");
+    const result = await crawlServer(data.region, data.server, 3).catch(() => null);
+    return { ran: !!result, renames: result?.renames ?? 0 };
+  });

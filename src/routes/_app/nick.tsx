@@ -10,6 +10,7 @@ import {
   type Mir4RankRow,
 } from "@/lib/mir4.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { autoCrawlMir4Server, getMir4LocalHistory } from "@/lib/mir4-crawl.functions";
 import {
   Search,
   Loader2,
@@ -167,6 +168,13 @@ function NickPage() {
   const search = useServerFn(searchMir4Character);
   const loadProfile = useServerFn(getMir4Profile);
   const loadContext = useServerFn(getMir4ServerContext);
+  const autoCrawl = useServerFn(autoCrawlMir4Server);
+  const loadAlias = useServerFn(getMir4LocalHistory);
+  const [alias, setAlias] = useState<{
+    names: string[];
+    links: { oldName: string; newName: string; server: string | null; clan: string | null; confidence: number; detectedAt: string }[];
+    clans: string[];
+  } | null>(null);
   const [ctx, setCtx] = useState<{ top: Mir4RankRow[]; around: Mir4RankRow[]; clan: Mir4RankRow[] } | null>(null);
   const [ctxLoading, setCtxLoading] = useState(false);
   const [favs, setFavs] = useState<Fav[]>([]);
@@ -218,6 +226,13 @@ function NickPage() {
           return;
         }
         setProfile(res.profile);
+        // nicks antigos da nossa base + varredura automática do servidor (segundo plano)
+        setAlias(null);
+        loadAlias({ data: { nick: res.profile.name } })
+          .then((r) => setAlias(r.history as never))
+          .catch(() => setAlias({ names: [], links: [], clans: [] }));
+        if (res.profile.region && res.profile.server)
+          void autoCrawl({ data: { region: res.profile.region, server: res.profile.server } }).catch(() => {});
         // ranking do servidor ao redor (em segundo plano)
         setCtx(null);
         setCtxLoading(true);
@@ -251,7 +266,7 @@ function NickPage() {
         setProfileLoading(false);
       }
     },
-    [loadProfile, loadContext, record],
+    [loadProfile, loadContext, loadAlias, autoCrawl, record],
   );
 
   async function run(e?: React.FormEvent, forced?: string) {
@@ -316,6 +331,64 @@ function NickPage() {
     if (profile.server) set.add(profile.server);
     return [...set];
   })();
+  /** Todos os nicks da conta: API (nome antigo) + trocas detectadas pela nossa base. */
+  const allNicks = (() => {
+    if (!profile) return [] as { name: string; current: boolean; source: string; at?: string; conf?: number }[];
+    const map = new Map<string, { name: string; current: boolean; source: string; at?: string; conf?: number }>();
+    const add = (name: string, source: string, at?: string, conf?: number) => {
+      const k = name.trim().toLowerCase();
+      if (!k) return;
+      const cur = map.get(k);
+      if (!cur) map.set(k, { name: name.trim(), current: k === profile.name.toLowerCase(), source, at, conf });
+      else if (at && !cur.at) Object.assign(cur, { at, conf });
+    };
+    add(profile.name, "atual");
+    for (const n of profile.knownNames) add(n, "Mirkit");
+    for (const l of alias?.links ?? []) {
+      add(l.oldName, "detectado", l.detectedAt, l.confidence);
+      add(l.newName, "detectado", l.detectedAt, l.confidence);
+    }
+    for (const n of alias?.names ?? []) add(n, "nossa base");
+    return [...map.values()].sort((a, b) => Number(b.current) - Number(a.current) || (a.at ?? "").localeCompare(b.at ?? ""));
+  })();
+  /** Clãs com período: entrada, saída e quanto tempo ficou. */
+  const clanPeriods = (() => {
+    if (!profile) return [] as { name: string; from: number | null; to: number | null; current: boolean }[];
+    const out: { name: string; from: number | null; to: number | null; current: boolean }[] = [];
+    const changes = [...profile.logs].filter((l) => l.clanFrom !== l.clanTo).sort((a, b) => a.at - b.at);
+    let open: { name: string; from: number | null } | null = null;
+    for (const l of changes) {
+      const fromName = (l.clanFrom ?? "").trim();
+      if (open && open.name === fromName) out.push({ ...open, to: l.at, current: false });
+      else if (fromName) out.push({ name: fromName, from: null, to: l.at, current: false });
+      const toName = (l.clanTo ?? "").trim();
+      open = toName ? { name: toName, from: l.at } : null;
+    }
+    const current = (profile.clan ?? "").trim();
+    if (open && open.name === current) out.push({ ...open, to: null, current: true });
+    else {
+      if (open) out.push({ ...open, to: null, current: false });
+      if (current) out.push({ name: current, from: null, to: null, current: true });
+    }
+    // clãs vistos só pela nossa base (snapshots / histórico próprio)
+    const known = new Set(out.map((c) => c.name));
+    const seen = new Map<string, { a: number; b: number }>();
+    for (const sn of localHistory) {
+      const n = (sn.clan ?? "").trim();
+      if (!n || known.has(n)) continue;
+      const t = new Date(sn.created_at).getTime();
+      const e = seen.get(n);
+      seen.set(n, e ? { a: Math.min(e.a, t), b: Math.max(e.b, t) } : { a: t, b: t });
+    }
+    for (const [name, r] of seen) out.push({ name, from: r.a, to: r.b, current: false });
+    for (const n of alias?.clans ?? []) if (n && !out.some((c) => c.name === n)) out.push({ name: n, from: null, to: null, current: false });
+    return out.sort((a, b) => Number(b.current) - Number(a.current) || (b.to ?? b.from ?? 0) - (a.to ?? a.from ?? 0));
+  })();
+  const dur = (a: number | null, b: number | null) => {
+    if (!a) return null;
+    const d = Math.max(0, Math.round(((b ?? Date.now()) - a) / 86_400_000));
+    return d >= 365 ? `${(d / 365).toFixed(1).replace(".", ",")} ano(s)` : d >= 30 ? `${Math.round(d / 30)} mês(es)` : `${d} dia(s)`;
+  };
   const powerDelta =
     profile && profile.powerHistory.length > 1
       ? profile.power - profile.powerHistory[0].power
@@ -654,12 +727,67 @@ function NickPage() {
             </section>
           )}
 
+          <section className="command-panel mt-5 p-5">
+            <h2 className="mb-1 flex items-center gap-2 font-semibold"><Tag className="h-4 w-4 text-primary" /> Dossiê da conta</h2>
+            <p className="mb-4 text-xs text-muted-foreground">
+              {allNicks.length} nick(s) · {clanPeriods.length} clã(s) · {serverHistory.length} servidor(es) já usados por esta conta
+            </p>
+            <div className="grid gap-5 lg:grid-cols-2">
+              <div>
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Nicks antigos</p>
+                {alias === null && <div className="h-16 animate-pulse rounded-lg bg-secondary/40" />}
+                <ol className="space-y-1.5">
+                  {allNicks.map((n) => (
+                    <li key={n.name}>
+                      <button type="button" disabled={n.current} onClick={() => openProfile(n.name)} className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs transition ${n.current ? "border-primary/50 bg-primary/10" : "border-border/60 bg-secondary/30 hover:border-primary/50"}`}>
+                        <Tag className={`h-3.5 w-3.5 shrink-0 ${n.current ? "text-primary" : "text-muted-foreground"}`} />
+                        <span className="min-w-0 flex-1 truncate font-semibold">{n.name}</span>
+                        {n.current ? (
+                          <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">atual</span>
+                        ) : (
+                          <span className="text-[10px] text-muted-foreground">
+                            {n.at ? `trocou ~${fmtDay(new Date(n.at).getTime())}` : n.source}
+                            {n.conf ? ` · ${Math.round(n.conf * 100)}%` : ""}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                {allNicks.length <= 1 && alias !== null && (
+                  <p className="mt-2 text-[11px] text-muted-foreground">Nenhum nick antigo encontrado ainda. A base deste site lê o ranking do servidor sozinha quando alguém busca um perfil, então trocas futuras de nick serão detectadas.</p>
+                )}
+              </div>
+              <div>
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Todos os clãs</p>
+                <ol className="space-y-1.5">
+                  {clanPeriods.length === 0 && <li className="text-xs text-muted-foreground">Nenhum clã registrado.</li>}
+                  {clanPeriods.map((c, i) => (
+                    <li key={`${c.name}-${i}`} className={`rounded-lg border px-3 py-2 text-xs ${c.current ? "border-primary/50 bg-primary/10" : "border-border/60 bg-secondary/30"}`}>
+                      <div className="flex items-center gap-2">
+                        <Users2 className={`h-3.5 w-3.5 shrink-0 ${c.current ? "text-primary" : "text-muted-foreground"}`} />
+                        <span className="min-w-0 flex-1 truncate font-semibold">{c.name}</span>
+                        {c.current && <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-primary">atual</span>}
+                        {dur(c.from, c.to) && <span className="text-[10px] font-semibold text-foreground/80">{dur(c.from, c.to)}</span>}
+                      </div>
+                      {(c.from || c.to) && (
+                        <p className="mt-0.5 pl-5 text-[10px] text-muted-foreground">
+                          {c.from ? `entrou ${fmtDay(c.from)}` : "entrada desconhecida"} · {c.current ? "até hoje" : c.to ? `saiu ${fmtDay(c.to)}` : "saída desconhecida"}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          </section>
+
           <Mir4LocalHistory nick={profile.name} />
 
-          {(clanHistory.length > 0 || serverHistory.length > 0) && (
+          {serverHistory.length > 0 && (
             <section className="command-panel mt-5 p-5">
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
+              <div className="grid gap-5">
+                <div className="hidden">
                   <h2 className="mb-1 flex items-center gap-2 font-semibold"><Users2 className="h-4 w-4 text-primary" /> Clãs por onde passou</h2>
                   <p className="mb-3 text-xs text-muted-foreground">{clanHistory.length} clã(s) no histórico deste nick.</p>
                   <div className="flex flex-wrap gap-1.5">
