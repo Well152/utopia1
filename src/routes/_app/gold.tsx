@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   Trophy,
   Users,
+  X,
   XCircle,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -125,7 +126,8 @@ function GoldPage() {
     );
   }
 
-  const cargos = ["Todos", ...new Set((dados?.elenco ?? []).map((p) => p.cargo))];
+  const cargos = ["Todos", ...new Set([...(dados?.elenco ?? []), ...(dados?.lista ?? [])].map((p) => p.cargo).filter(Boolean))];
+  const filtroAtivo = !!busca.trim() || cargo !== "Todos" || tipo !== "Todos" || status !== "Todos";
 
   return (
     <div className="gp">
@@ -145,6 +147,11 @@ function GoldPage() {
         </label>
         <Seg rotulo="Tipo" opcoes={["Todos", "Main", "Alt"]} valor={tipo} onChange={setTipo} />
         <Seg rotulo="Status" opcoes={["Todos", "Doou", "Falta", "S/ cadastro"]} valor={status} onChange={setStatus} />
+        {filtroAtivo ? (
+          <button type="button" className="gp-btn gp-limpar" onClick={() => { setBusca(""); setCargo("Todos"); setTipo("Todos"); setStatus("Todos"); }}>
+            <X size={13} /> Limpar filtros
+          </button>
+        ) : null}
       </div>
 
       {!carregado ? (
@@ -257,16 +264,38 @@ function Banner({ dados, recebidoEm }: { dados: Dados | null; recebidoEm: string
 }
 
 function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: string; tipo: string; status: string } }) {
-  const bate = (nome: string) => !filtros.busca || String(nome).toLowerCase().includes(filtros.busca.toLowerCase());
-  const elenco = d.elenco;
+  const termo = filtros.busca.trim().toLowerCase();
+  const bate = (nome: string) => !termo || String(nome ?? "").toLowerCase().includes(termo);
+  const ativo = !!termo || filtros.cargo !== "Todos" || filtros.tipo !== "Todos" || filtros.status !== "Todos";
+  const chave = (n: string) => String(n ?? "").trim().toLowerCase();
+  const tipoDe = new Map(d.lista.map((p) => [chave(p.nome), p.tipo]));
+  const passa = (p: { nome: string; cargo: string; doou: boolean }) => {
+    const t = tipoDe.get(chave(p.nome)) ?? "Sem cadastro";
+    return (
+      bate(p.nome) &&
+      (filtros.cargo === "Todos" || p.cargo === filtros.cargo) &&
+      (filtros.tipo === "Todos" || (filtros.tipo === "Alt" ? t === "Alt" : t === "Main")) &&
+      (filtros.status === "Todos" ||
+        (filtros.status === "Doou" && p.doou) ||
+        (filtros.status === "Falta" && !p.doou) ||
+        (filtros.status === "S/ cadastro" && t === "Sem cadastro"))
+    );
+  };
+  const lista = d.lista.filter(passa).sort((a, b) => Number(a.doou) - Number(b.doou) || a.nome.localeCompare(b.nome));
+  const nomes = new Set(lista.map((p) => chave(p.nome)));
+  const noFiltro = (nome: string) => !ativo || nomes.has(chave(nome));
+  const elenco = ativo ? d.elenco.filter(passa) : d.elenco;
   const marcaram = elenco.filter((p) => p.doou).length;
   const total = elenco.length;
   const naoFez = total - marcaram;
   const metaCla = d.meta * total;
+  const totalGold = ativo ? lista.reduce((s, p) => s + (Number(p.gold) || 0), 0) : d.total;
+  const creditoCaixa = ativo ? elenco.reduce((s, p) => s + (Number(p.credito) || 0), 0) : d.creditoCaixa;
+  const creditoPessoas = ativo ? elenco.filter((p) => p.credito > 0).length : d.creditoPessoas;
   const sp = d.semanaPassada;
-  const varGold = sp.gold ? d.total / sp.gold - 1 : null;
+  const varGold = !ativo && sp.gold ? d.total / sp.gold - 1 : null;
   const podemCredito = elenco.filter((p) => !p.doou && p.credito >= d.meta).length;
-  const faltaConf = Math.max(0, d.total - d.noControle);
+  const faltaConf = ativo ? elenco.filter((p) => p.doou && !p.gold).length : Math.max(0, d.total - d.noControle);
   const semGold = elenco.filter((p) => p.doou && !p.gold).length;
 
   const porCargo = useMemo(() => {
@@ -280,22 +309,12 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
     return Object.entries(m).sort((a, b) => b[1].pessoas - a[1].pessoas);
   }, [elenco]);
 
-  const lista = d.lista
-    .filter(
-      (p) =>
-        bate(p.nome) &&
-        (filtros.cargo === "Todos" || p.cargo === filtros.cargo) &&
-        (filtros.tipo === "Todos" || (filtros.tipo === "Alt" ? p.tipo === "Alt" : p.tipo !== "Alt")) &&
-        (filtros.status === "Todos" ||
-          (filtros.status === "Doou" && p.doou) ||
-          (filtros.status === "Falta" && !p.doou) ||
-          (filtros.status === "S/ cadastro" && p.tipo === "Sem cadastro")),
-    )
-    .sort((a, b) => Number(a.doou) - Number(b.doou) || a.nome.localeCompare(b.nome));
-  const prints = d.prints.filter((p) => bate(p.discord) || bate(p.servidor));
-  const cobr = d.cobranca.filter((p) => bate(p.nome) && (filtros.cargo === "Todos" || p.cargo === filtros.cargo));
-  const mains = d.lista.filter((p) => p.tipo !== "Alt");
-  const alts = d.lista.filter((p) => p.tipo === "Alt");
+  const prints = ativo ? d.prints.filter((p) => nomes.has(chave(p.discord)) || nomes.has(chave(p.servidor)) || (!!termo && (bate(p.discord) || bate(p.servidor)))) : d.prints;
+  const cobr = d.cobranca.filter((p) => noFiltro(p.nome));
+  const ranking = d.ranking.filter((r) => noFiltro(r.nome));
+  const movimentos = d.movimentos.filter((m) => noFiltro(m.nome));
+  const mains = lista.filter((p) => p.tipo === "Main");
+  const alts = lista.filter((p) => p.tipo === "Alt");
 
   const exportar = () => {
     const linhas = [["Nome", "Tipo", "Cargo", "Crédito", "Gold", "Doação"], ...lista.map((p) => [p.nome, p.tipo, p.cargo, p.credito, p.gold, p.doou ? "SIM" : "NÃO"])];
@@ -310,17 +329,22 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
 
   return (
     <div className="gp-body">
+      {ativo ? (
+        <div className="gp-filtro-info">
+          Mostrando <b>{lista.length}</b> de {d.lista.length} jogadores · números, gráficos de cargo, ranking, cobrança e prints abaixo seguem o filtro
+        </div>
+      ) : null}
       {/* KPIs */}
       <section className="gp-kpis">
-        <Kpi destaque icone={<Coins size={16} />} cor="var(--gp-gold)" rotulo="Total doado" valor={fmt(d.total)}
-          chip={`${pct(d.total, metaCla)}% da meta`} barra={pct(d.total, metaCla)}
-          rodape={<>{varGold === null ? "Sem semana anterior no backup" : <Delta v={varGold * 100} sufixo="%" texto={`vs semana passada (${fmt(sp.gold)})`} />}<span className="gp-sep">·</span>Meta do clã {fmt(metaCla)}</>} />
+        <Kpi destaque icone={<Coins size={16} />} cor="var(--gp-gold)" rotulo="Total doado" valor={fmt(totalGold)}
+          chip={`${pct(totalGold, metaCla)}% da meta`} barra={pct(totalGold, metaCla)}
+          rodape={<>{ativo ? `${lista.length} jogadores no filtro` : varGold === null ? "Sem semana anterior no backup" : <Delta v={varGold * 100} sufixo="%" texto={`vs semana passada (${fmt(sp.gold)})`} />}<span className="gp-sep">·</span>Meta do clã {fmt(metaCla)}</>} />
         <Kpi icone={<CheckCircle2 size={16} />} cor="var(--gp-ok)" rotulo="Marcaram" valor={<>{marcaram}<small>/{total}</small></>} chip={`${pct(marcaram, total)}%`} barra={pct(marcaram, total)}
-          rodape={sp.pessoas ? <Delta v={marcaram - sp.pessoas} texto="vs semana passada" /> : "No elenco ativo"} />
+          rodape={!ativo && sp.pessoas ? <Delta v={marcaram - sp.pessoas} texto="vs semana passada" /> : "No elenco ativo"} />
         <Kpi icone={<XCircle size={16} />} cor="var(--gp-no)" rotulo="Ainda não" valor={naoFez} barra={pct(naoFez, total)} rodape={`${podemCredito} podem pagar com crédito`} />
-        <Kpi icone={<AlertTriangle size={16} />} cor="var(--gp-warn)" rotulo="Falta conferir" valor={fmt(faltaConf)} chip={semGold ? `${semGold} pessoas` : undefined} rodape={`No controle: ${fmt(d.noControle)} de ${fmt(d.total)}`} />
-        <Kpi icone={<CreditCard size={16} />} cor="var(--gp-blue)" rotulo="Crédito em caixa" valor={fmt(d.creditoCaixa)}
-          rodape={`${d.creditoPessoas} com saldo · cobre ${Math.floor(d.creditoCaixa / (d.meta || 1))} doações`} />
+        <Kpi icone={<AlertTriangle size={16} />} cor="var(--gp-warn)" rotulo="Falta conferir" valor={fmt(faltaConf)} chip={semGold ? `${semGold} pessoas` : undefined} rodape={ativo ? "Marcaram sem gold lançado" : `No controle: ${fmt(d.noControle)} de ${fmt(d.total)}`} />
+        <Kpi icone={<CreditCard size={16} />} cor="var(--gp-blue)" rotulo="Crédito em caixa" valor={fmt(creditoCaixa)}
+          rodape={`${creditoPessoas} com saldo · cobre ${Math.floor(creditoCaixa / (d.meta || 1))} doações`} />
       </section>
 
       {/* Gráfico, alertas, horários */}
@@ -350,9 +374,9 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
       {/* Ranking, cobrança, cargos */}
       <section className="gp-row gp-row-b">
         <Card icone={<Trophy size={15} />} titulo="Ranking da temporada" meta="soma dos backups">
-          {d.ranking.length ? (
+          {ranking.length ? (
             <ol className="gp-rank">
-              {d.ranking.filter((r) => bate(r.nome)).map((r) => {
+              {ranking.map((r) => {
                 const i = d.ranking.indexOf(r);
                 const max = d.ranking[0]?.gold || 1;
                 return (
@@ -369,7 +393,7 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
                 );
               })}
             </ol>
-          ) : <Vazio texto="Sem histórico de backup ainda." />}
+          ) : <Vazio texto={ativo ? "Ninguém deste filtro no ranking." : "Sem histórico de backup ainda."} />}
         </Card>
 
         <Card icone={<Megaphone size={15} />} titulo="Lista de cobrança" meta={`${cobr.length} pendentes`}>
@@ -389,7 +413,7 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
                 </tbody>
               </table>
             </div>
-          ) : <Vazio texto="Ninguém faltando. 🎉" />}
+          ) : <Vazio texto={ativo ? "Ninguém deste filtro na cobrança." : "Ninguém faltando. 🎉"} />}
         </Card>
 
         <Card icone={<Users size={15} />} titulo="Adesão por cargo">
@@ -464,9 +488,9 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
           </Card>
 
           <Card icone={<Receipt size={15} />} titulo="Movimentos de crédito">
-            {d.movimentos.length ? (
+            {movimentos.length ? (
               <ul className="gp-movs">
-                {d.movimentos.map((m, i) => (
+                {movimentos.map((m, i) => (
                   <li key={i}>
                     <Nome nome={m.nome} sub={`${m.acao} · ${m.quando}`} />
                     <span className={`num ${m.valor >= 0 ? "up" : "down"}`}>{m.valor >= 0 ? "+" : "−"}{fmt(Math.abs(m.valor))}</span>
@@ -759,6 +783,9 @@ border:1px solid var(--gp-line);border-radius:16px;overflow:hidden;box-shadow:0 
 .gp-movs li:last-child{border-bottom:0}
 .gp-movs .num{font-size:12.5px;font-weight:700}.gp-movs .dim{font-weight:400;font-size:11.5px}
 
+.gp-filtro-info{padding:10px 14px;border-radius:10px;background:#e5b54a12;border:1px solid #e5b54a40;color:var(--gp-mut);font-size:12.5px}
+.gp-filtro-info b{color:var(--gp-gold2)}
+.gp-limpar{height:34px;margin-left:auto}
 /* estados */
 .gp-vazio{padding:28px 0;text-align:center;color:var(--gp-mut);font-size:12.5px}
 .gp-aviso{display:flex;align-items:center;gap:10px;margin:24px 28px;padding:14px 16px;border-radius:12px;background:#ec7a7414;border:1px solid #ec7a7440;color:#f1a29d;font-size:13px}
