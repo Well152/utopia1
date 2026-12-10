@@ -16,6 +16,9 @@ export const Route = createFileRoute("/_app/membros")({
   component: MembrosPage,
 });
 
+/** foto em tamanho grande: as do Google vêm em 96px, pede a de 640px */
+const bigPhoto = (u: string | null) => (u ? u.replace(/=s\d+(-c)?$/, "=s640-c") : u);
+
 const ROLE_ORDER: AppRole[] = ["owner", "admin", "gm", "mod", "vip", "member"];
 
 function MembrosPage() {
@@ -99,10 +102,15 @@ function MembrosPage() {
           {list.map((p) => {
             const online = p.last_seen_at && Date.now() - new Date(p.last_seen_at).getTime() < 300_000;
             return (
-              <article key={p.id} className="command-panel member-card flex flex-col items-center p-5 text-center">
+              <article
+                key={p.id}
+                className={`command-panel member-card flex flex-col items-center p-5 text-center ${isOwner ? "cursor-pointer transition hover:border-primary/50" : ""}`}
+                onClick={isOwner ? () => setPhoto({ url: p.avatar_url, nome: p.nome }) : undefined}
+                title={isOwner ? "Ver foto do perfil" : undefined}
+              >
                 <div className="relative">
                   {isOwner ? (
-                    <button type="button" onClick={() => setPhoto({ url: p.avatar_url, nome: p.nome })} className="block rounded-full transition hover:scale-105 hover:ring-2 hover:ring-primary/60" title="Ver foto do perfil">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); setPhoto({ url: p.avatar_url, nome: p.nome }); }} className="block rounded-full transition hover:scale-105 hover:ring-2 hover:ring-primary/60" title="Ver foto do perfil">
                       <Avatar
                         url={p.avatar_url}
                         nome={p.nome}
@@ -155,7 +163,7 @@ function MembrosPage() {
             <button type="button" onClick={() => setPhoto(null)} className="absolute right-2 top-2 rounded-full p-1.5 text-muted-foreground hover:bg-white/10 hover:text-foreground" aria-label="Fechar">
               <X className="h-4 w-4" />
             </button>
-            <Avatar url={photo.url} nome={photo.nome} className="h-72 w-72 max-h-[70vh] max-w-[80vw] rounded-2xl! border-2 border-border" textClass="text-6xl" />
+            <Avatar url={bigPhoto(photo.url)} nome={photo.nome} className="h-[min(70vh,28rem)] w-[min(80vw,28rem)] rounded-2xl! border-2 border-border" textClass="text-7xl" />
             <p className="font-semibold text-foreground">{photo.nome}</p>
             {!photo.url && <p className="text-xs text-muted-foreground">Este membro ainda não colocou foto.</p>}
           </div>

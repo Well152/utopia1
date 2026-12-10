@@ -1,5 +1,5 @@
-import { isMuted } from "./sfx";
-import { ensureNeural, neuralSay, neuralState, onNeuralChange, stopNeural } from "./neuralVoice";
+import { isMuted, onMuteChange } from "./sfx";
+import { ensureNeural, neuralCached, neuralSay, neuralState, neuralSupported, onNeuralChange, stopNeural, unlockAudio } from "./neuralVoice";
 
 /**
  * Voz falada da Liss — voz neural (Kokoro, ver neuralVoice.ts) com "jeitos" de anime
@@ -18,12 +18,13 @@ export const ANIME_VOICES: AnimeStyle[] = [
   { id: "chibi", name: "Chibi", emoji: "🍬", desc: "mascote mini, voz bem fininha", pitch: 2, rate: 1.42, excite: 0.06, pre: ["Nya~ ", "Pii! "], happyPre: ["Nyaa! ", "Waaai! "], tail: ", nya!", sample: "Nyaa! Eu sou pequenininha mas caço boss igual gente grande, nya!", np: 1.22, nr: 1.12 },
 ];
 
-const KEY = "liss-voice";
+// chave nova: a voz começa DESLIGADA para todo mundo; só liga quando a pessoa ativa
+const KEY = "liss-voice-on";
 const SKEY = "liss-voice-style2";
-let on = true;
+let on = false;
 let style = "kawaii";
 try {
-  on = localStorage.getItem(KEY) !== "0";
+  on = localStorage.getItem(KEY) === "1";
   style = localStorage.getItem(SKEY) || "kawaii";
 } catch { /* */ }
 if (!ANIME_VOICES.some((v) => v.id === style)) style = "kawaii";
@@ -37,6 +38,7 @@ export function setVoice(v: boolean) {
   on = v;
   try { localStorage.setItem(KEY, v ? "1" : "0"); } catch { /* */ }
   if (!v) { stopNeural(); pending = null; }
+  else ensureNeural();
   emit();
 }
 export function setVoiceStyle(id: string) {
@@ -84,6 +86,15 @@ function say(text: string, st: AnimeStyle) {
   ensureNeural();
 }
 if (typeof window !== "undefined") {
+  // silenciar (botão de som) corta a fala na hora, inclusive o que já estava na fila
+  onMuteChange(() => { if (isMuted()) { stopNeural(); pending = null; } });
+  // a voz (modelo de ~80 MB) só é baixada/carregada se a pessoa ligou a voz
+  if (neuralSupported()) {
+    if (on && neuralCached()) setTimeout(() => ensureNeural(), 1500);
+    const first = () => { unlockAudio(); if (on) ensureNeural(); window.removeEventListener("pointerdown", first); window.removeEventListener("keydown", first); };
+    window.addEventListener("pointerdown", first);
+    window.addEventListener("keydown", first);
+  }
   onNeuralChange(() => {
     if (neuralState() === "ready" && pending && Date.now() - pending.at < 20000 && on && !isMuted()) {
       const p = pending; pending = null;

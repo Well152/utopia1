@@ -203,10 +203,5 @@ export function neuralSay(text: string, pitch = 1.12, rate = 1, voiceId = chosen
   return true;
 }
 
-// já baixada antes: carrega do cache logo; senão começa no primeiro clique/toque do jogador
-if (typeof window !== "undefined" && neuralSupported()) {
-  if (cached) setTimeout(() => ensureNeural(), 1500);
-  const first = () => { unlockAudio(); ensureNeural(); window.removeEventListener("pointerdown", first); window.removeEventListener("keydown", first); };
-  window.addEventListener("pointerdown", first);
-  window.addEventListener("keydown", first);
-}
+/** já baixada antes neste navegador (aí carrega rápido do cache) */
+export const neuralCached = () => cached;
