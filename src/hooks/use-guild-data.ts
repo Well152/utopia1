@@ -49,7 +49,7 @@ export function useGuildData() {
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (payload) => {
         const row = payload.new as GuildProfile;
-        if (row?.id) setProfiles((prev) => ({ ...prev, [row.id]: { ...prev[row.id], ...row } }));
+        if (row?.id) setProfiles((prev) => ({ ...prev, [row.id]: { ...prev[row.id], ...row, avatar_url: row.avatar_url || prev[row.id]?.avatar_url || null } }));
       })
       .subscribe();
     return () => {

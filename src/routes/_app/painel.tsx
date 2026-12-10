@@ -167,7 +167,8 @@ function PainelPage() {
         { event: "*", schema: "public", table: "profiles" },
         (payload) => {
           const p = payload.new as Profile;
-          if (p?.id) setProfiles((prev) => ({ ...prev, [p.id]: p }));
+          // a atualização ao vivo (ex.: "visto por último") não traz a foto quando ela não mudou: mantém a que já tinha
+          if (p?.id) setProfiles((prev) => ({ ...prev, [p.id]: { ...prev[p.id], ...p, avatar_url: p.avatar_url || prev[p.id]?.avatar_url || null } }));
         },
       )
       .subscribe();
