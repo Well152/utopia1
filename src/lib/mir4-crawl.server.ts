@@ -228,7 +228,7 @@ export async function crawlServer(
       .upsert(links, { onConflict: "old_name_lower,new_name_lower", ignoreDuplicates: true });
   }
 
-  await supabaseAdmin.from("mir4_snapshots").insert(
+  const { error: insertError } = await supabaseAdmin.from("mir4_snapshots").insert(
     rows.map((row) => ({
       nick: row.name,
       nick_lower: row.name.toLocaleLowerCase(),
@@ -243,6 +243,7 @@ export async function crawlServer(
     })),
   );
 
+  if (insertError) throw new Error(`Falha ao salvar: ${insertError.message}`);
   return { server, players: rows.length, renames: links.length, comparedWith: latestBatch };
 }
 

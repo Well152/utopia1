@@ -53,7 +53,13 @@ export const autoCrawlMir4Server = createServerFn({ method: "POST" })
     server: String(data?.server ?? "").trim().slice(0, 20),
   }))
   .handler(async ({ data }) => {
-    if (!data.region || !data.server) return { ran: false };
+    if (!data.server) return { ran: false, why: "sem servidor" };
+    if (!data.region) {
+      const { fetchServers } = await import("./mir4-crawl.server");
+      const sv = (await fetchServers().catch(() => [])).find((x) => x.serverName === data.server);
+      data.region = sv?.category ?? "";
+      if (!data.region) return { ran: false, why: "região desconhecida" };
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: last } = await supabaseAdmin
       .from("mir4_snapshots")
@@ -64,8 +70,12 @@ export const autoCrawlMir4Server = createServerFn({ method: "POST" })
       .limit(1)
       .maybeSingle();
     const lastAt = last ? new Date((last as { created_at: string }).created_at).getTime() : 0;
-    if (Date.now() - lastAt < 20 * 3_600_000) return { ran: false };
+    if (Date.now() - lastAt < 20 * 3_600_000) return { ran: false, why: "já lido hoje" };
     const { crawlServer } = await import("./mir4-crawl.server");
-    const result = await crawlServer(data.region, data.server, 3).catch(() => null);
-    return { ran: !!result, renames: result?.renames ?? 0 };
+    try {
+      const result = await crawlServer(data.region, data.server, 3);
+      return { ran: true, players: result.players, renames: result.renames };
+    } catch (err) {
+      return { ran: false, why: err instanceof Error ? err.message : String(err) };
+    }
   });

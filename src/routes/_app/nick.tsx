@@ -231,8 +231,10 @@ function NickPage() {
         loadAlias({ data: { nick: res.profile.name } })
           .then((r) => setAlias(r.history as never))
           .catch(() => setAlias({ names: [], links: [], clans: [] }));
-        if (res.profile.region && res.profile.server)
-          void autoCrawl({ data: { region: res.profile.region, server: res.profile.server } }).catch(() => {});
+        if (res.profile.server)
+          void autoCrawl({ data: { region: res.profile.region ?? "", server: res.profile.server } })
+            .then((r) => { if (!r.ran) console.info("[nick] varredura:", r.why); else console.info("[nick] varredura ok", r); })
+            .catch((err) => console.warn("[nick] varredura falhou", err));
         // ranking do servidor ao redor (em segundo plano)
         setCtx(null);
         setCtxLoading(true);
