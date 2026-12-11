@@ -567,7 +567,7 @@ function Vazio({ texto }: { texto: string }) {
 function Grafico({ dias }: { dias: Dia[] }) {
   if (!dias.length) return <Vazio texto="Sem prints nesta semana ainda." />;
   const max = Math.max(1, ...dias.map((x) => Math.max(x.gold, x.passada)));
-  const topo = Math.ceil(max / 100) * 100 || 100;
+  const topo = Math.max(3000, Math.ceil(max / 100) * 100);
   const media = dias.reduce((s, x) => s + x.gold, 0) / dias.length;
   return (
     <div className="gp-chart">
