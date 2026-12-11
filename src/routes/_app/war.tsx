@@ -28,6 +28,7 @@ type Dados = {
 
 const COR_WAR = "#ef7f7a";
 const COR_CRY = "#7ca6ff";
+const META_PRESENCA = 50; // meta de membros presentes na war por semana
 const pago = (p: Pessoa) => /^pago/i.test(p.pagamento);
 
 function WarPage() {
@@ -134,6 +135,8 @@ function Corpo({ d, busca, ver, pag, ativo }: { d: Dados; busca: string; ver: st
             sub={`${pessoas.filter(pago).length} pagamentos feitos`} />
         </div>
       </section>
+
+      <Meta d={d} />
 
       {/* Gráfico + faltando */}
       <section className="gw-dupla">
@@ -266,6 +269,44 @@ function Corpo({ d, busca, ver, pag, ativo }: { d: Dados; busca: string; ver: st
 }
 
 /* ---------- peças do War ---------- */
+function Meta({ d }: { d: Dados }) {
+  // a meta é do clã inteiro: não muda com os filtros
+  const war = d.pessoas.filter((p) => p.war !== "falta").length;
+  const cry = d.pessoas.filter((p) => p.crystalSt !== "falta").length;
+  const ambos = d.pessoas.filter((p) => p.war !== "falta" && p.crystalSt !== "falta").length;
+  const linhas = [
+    { rotulo: "War e crystal", n: ambos, cor: "linear-gradient(90deg,#ef7f7a,#7ca6ff)" },
+    { rotulo: "War", n: war, cor: COR_WAR },
+    { rotulo: "Crystal", n: cry, cor: COR_CRY },
+  ];
+  const falta = Math.max(0, META_PRESENCA - ambos);
+  return (
+    <div className="gp-card gw-meta">
+      <div className="gw-meta-h">
+        <span className="ic"><Target size={15} /></span>
+        <div>
+          <h2>Meta de presença</h2>
+          <small>{META_PRESENCA} membros na war e no crystal por semana</small>
+        </div>
+        <span className={`gw-meta-chip ${falta ? "" : "ok"}`}>
+          {falta ? <>Faltam <b>{falta}</b> para a meta</> : <><Check size={13} /> Meta batida</>}
+        </span>
+      </div>
+      <div className="gw-meta-linhas">
+        {linhas.map((l) => (
+          <div key={l.rotulo} className="gw-meta-l">
+            <div className="tx"><strong>{l.rotulo}</strong><span className="num"><b>{l.n}</b> / {META_PRESENCA} · {pct(l.n, META_PRESENCA)}%</span></div>
+            <div className="gw-meta-barra">
+              <i style={{ width: `${Math.min(100, pct(l.n, META_PRESENCA))}%`, background: l.cor }} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="gw-meta-nota">Hoje o ranking da semana tem {d.pessoas.length} pessoas{d.pessoas.length < META_PRESENCA ? `, então faltam ${META_PRESENCA - d.pessoas.length} membros entrarem no ranking para dar para bater a meta` : ""}.</p>
+    </div>
+  );
+}
+
 function Anel({ valor, cor, rotulo, icone }: { valor: number; cor: string; rotulo: string; icone: ReactNode }) {
   const r = 34;
   const c = 2 * Math.PI * r;
@@ -379,6 +420,21 @@ background:radial-gradient(120% 140% at 0% 0%,#ef7f7a1f,transparent 55%),var(--g
 .gw-abrir:hover{color:var(--gp-gold2);border-color:var(--gp-gold)}
 .gw-abrir.off{visibility:hidden}
 
+.gw-meta{padding:16px 20px}
+.gw-meta-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gw-meta-h .ic{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#4fc9951a;color:var(--gp-ok)}
+.gw-meta-h h2{margin:0;font-size:14px;font-weight:650}
+.gw-meta-h small{color:var(--gp-mut);font-size:11.5px}
+.gw-meta-chip{margin-left:auto;display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;font-size:12px;color:var(--gp-warn);background:#eea64a1a;border:1px solid #eea64a40}
+.gw-meta-chip b{font-size:14px}
+.gw-meta-chip.ok{color:var(--gp-ok);background:#4fc9951a;border-color:#4fc99540}
+.gw-meta-linhas{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:16px}
+.gw-meta-l .tx{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;margin-bottom:7px}
+.gw-meta-l .tx span{color:var(--gp-mut)}.gw-meta-l .tx b{color:var(--gp-txt);font-size:14px}
+.gw-meta-barra{position:relative;height:10px;border-radius:99px;background:var(--gp-s3);overflow:hidden}
+.gw-meta-barra i{display:block;height:100%;border-radius:99px;transition:width .6s}
+.gw-meta-nota{margin:12px 0 0;font-size:11.5px;color:var(--gp-mut)}
+@container (max-width:860px){.gw-meta-linhas{grid-template-columns:1fr}}
 @container (max-width:1100px){.gw-resumo,.gw-dupla,.gw-dupla.larga{grid-template-columns:1fr}}
 @container (max-width:760px){.gw-podio{grid-template-columns:1fr}.gw-hero{flex-direction:column;align-items:flex-start}}
 @container (max-width:520px){.gw-stats{grid-template-columns:1fr}.gw-big{font-size:46px}}
