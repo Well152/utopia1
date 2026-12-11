@@ -146,7 +146,14 @@ function AppLayout() {
       title: "Guilda",
       items: [
         { to: "/painel", label: "Painel de bosses", short: "Painel", icon: "dashboard" },
-        ...(meIsStaff ? [{ to: "/gold", label: "Painel Gold", short: "Gold", icon: "crown" as ProIconName }] : []),
+        ...(meIsStaff
+          ? [
+              { to: "/gold", label: "Painel Gold", short: "Gold", icon: "crown" as ProIconName },
+              { to: "/war", label: "Painel War", short: "War", icon: "swords" as ProIconName },
+              { to: "/sorteio", label: "Sorteio", short: "Sorteio", icon: "sparkles" as ProIconName },
+              { to: "/formularios", label: "Formulários", short: "Forms", icon: "check" as ProIconName },
+            ]
+          : []),
         { to: "/ranking", label: "Ranking", short: "Ranking", icon: "trophy" },
         { to: "/aventura", label: "Aventura", short: "Jogo", icon: "gamepad" },
         { to: "/arena", label: "Arena", short: "Arena", icon: "swords" },
