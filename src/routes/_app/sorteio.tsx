@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { BarChart3, Gift, History, PartyPopper, Ticket, Trophy, Users } from "lucide-react";
+import { BarChart3, Crown, Gift, History, PartyPopper, Ticket, Trophy, Users } from "lucide-react";
 import {
   Avatar, Barras, BotaoCsv, Busca, Card, FotosProvider, InfoFiltro, Kpi, Limpar, Nome, Pagina, Pill, Seg, Vazio,
   contem, fmt, useStaff, usePainel,
@@ -18,9 +18,10 @@ type Dados = {
     status: "ativo" | "sorteando" | "encerrado"; titulo: string; premio: string; fim: number; premios: number; autor: string; link: string;
     participantes: Participante[]; naFrente: number; espera: number; chance: number;
   };
-  placar: { id: string; nome: string; wins: number; entrou: number; agora: string }[];
-  historico: { titulo: string; premio: string; ganhadores: { id: string; nome: string }[]; participantes: number; premios: number; fim: number; link: string }[];
+  placar: { id: string; nome: string; wins: number; historico?: number; entrou: number; agora: string }[];
+  historico: { titulo: string; premio: string; ganhadores: { id: string; nome: string }[]; participantes: number; premios: number; fim: number; link: string; doCanal?: boolean }[];
   grafico: { rotulo: string; participantes: number }[];
+  graficoMes?: { rotulo: string; sorteios: number }[];
   totais: { sorteios: number; abertos: number; pessoas: number; vitorias: number };
   fotos?: Record<string, string>;
 };
@@ -74,12 +75,53 @@ function SorteioPage() {
     >
       {dados ? (
         <FotosProvider value={dados.fotos ?? {}}>
+          <style>{CSS_SORTEIO}</style>
           <Corpo d={dados} busca={busca} quem={quem} ativo={ativo} />
         </FotosProvider>
       ) : null}
     </Pagina>
   );
 }
+
+function UltimosGanhadores({ historico }: { historico: Dados["historico"] }) {
+  const ultimos = historico.filter((h) => h.ganhadores.length).slice(0, 6);
+  if (!ultimos.length) return null;
+  return (
+    <Card icone={<Crown size={15} />} titulo="Últimos ganhadores" meta={`${historico.length} sorteios no histórico`}>
+      <div className="gs-ganhadores">
+        {ultimos.map((h, i) => (
+          <div key={`${h.fim}-${i}`} className={`gs-ganhou ${i === 0 ? "novo" : ""}`}>
+            <div className="gs-avs">
+              {h.ganhadores.slice(0, 3).map((g) => <Avatar key={g.id} nome={g.nome} id={g.id} tamanho={i === 0 ? 58 : 46} />)}
+            </div>
+            <div className="gs-tx">
+              {i === 0 ? <span className="gs-selo">Mais recente</span> : null}
+              <strong>{h.ganhadores.map((g) => g.nome).join(", ")}</strong>
+              <small className="gs-premio">{h.titulo}</small>
+              <small>{quando(h.fim)}{h.link ? <> · <a className="gp-link" href={h.link} target="_blank" rel="noopener noreferrer">ver no Discord</a></> : null}</small>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+const CSS_SORTEIO = `
+.gs-ganhadores{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.gs-ganhou{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:12px;background:var(--gp-s2);border:1px solid var(--gp-line);min-width:0}
+.gs-ganhou.novo{grid-column:1/-1;padding:16px 18px;background:radial-gradient(120% 160% at 0% 0%,color-mix(in oklab,var(--gp-acc) 22%,transparent),transparent 60%),var(--gp-s2);border-color:color-mix(in oklab,var(--gp-acc) 45%,transparent)}
+.gs-avs{display:flex;flex:none}
+.gs-avs .av{display:grid;place-items:center;border-radius:50%;overflow:hidden;font-weight:700;color:var(--gp-gold2);background:linear-gradient(145deg,#2a2312,#1a1d28);border:2px solid var(--gp-acc);box-shadow:0 0 0 3px var(--gp-s2)}
+.gs-avs .av+.av{margin-left:-14px}
+.gs-avs .av img{width:100%;height:100%;object-fit:cover}
+.gs-tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.gs-tx strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs-ganhou.novo .gs-tx strong{font-size:18px}
+.gs-tx small{font-size:11.5px;color:var(--gp-mut)}
+.gs-premio{color:var(--gp-gold2)!important;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs-selo{align-self:flex-start;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--gp-acc);background:color-mix(in oklab,var(--gp-acc) 16%,transparent)}
+`;
 
 function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: string; ativo: boolean }) {
   const agora = useRelogio();
@@ -110,6 +152,8 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
         <Kpi icone={<PartyPopper size={16} />} cor="var(--gp-roxo)" rotulo="Sorteios feitos" valor={fmt(d.totais.sorteios)}
           rodape={`${d.totais.abertos} aberto${d.totais.abertos === 1 ? "" : "s"} agora`} />
       </section>
+
+      <UltimosGanhadores historico={historico} />
 
       {f ? (
         <Card icone={<Gift size={15} />} titulo={aoVivo ? "Sorteio em andamento" : "Último sorteio"}
@@ -144,11 +188,11 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
 
       <section className="gp-row-3">
         <Card icone={<Trophy size={15} />} titulo="Placar de vitórias"
-          meta={<span className="gp-chips"><Pill tom="roxo">{placar.length} pessoas</Pill><BotaoCsv nome="placar-sorteio" linhas={[["Nome", "ID", "Vitórias", "Participou", "Agora"], ...placar.map((p) => [p.nome, p.id, p.wins, p.entrou, p.agora])]} /></span>}>
+          meta={<span className="gp-chips"><Pill tom="roxo">{placar.length} pessoas</Pill><BotaoCsv nome="placar-sorteio" linhas={[["Nome", "ID", "Vitórias", "Ganhou no histórico", "Participou", "Agora"], ...placar.map((p) => [p.nome, p.id, p.wins, p.historico ?? 0, p.entrou, p.agora])]} /></span>}>
           {placar.length ? (
             <div className="gp-tablewrap alto">
               <table className="gp-t">
-                <thead><tr><th>#</th><th>Pessoa</th><th className="r">Vitórias</th><th className="r">Entrou</th><th className="c">Agora</th></tr></thead>
+                <thead><tr><th>#</th><th>Pessoa</th><th className="r" title="Vitórias que o bot conta para a fila de prioridade">Vitórias</th><th className="r" title="Vezes que aparece como ganhador no canal">Histórico</th><th className="c">Agora</th></tr></thead>
                 <tbody>
                   {placar.map((p) => (
                     <tr key={p.id}>
@@ -158,7 +202,7 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
                         <span style={{ color: "var(--gp-gold2)", fontWeight: 700 }}>{p.wins}</span>
                         <div className="gp-bar fina" style={{ width: 60, marginLeft: "auto" }}><i style={{ width: `${(p.wins / maxWins) * 100}%`, background: "var(--gp-roxo)" }} /></div>
                       </td>
-                      <td className="r num dim">{p.entrou}</td>
+                      <td className="r num dim">{p.historico ?? 0}</td>
                       <td className="c"><Pill tom={TOM[p.agora] ?? "roxo"}>{p.agora}</Pill></td>
                     </tr>
                   ))}
@@ -173,7 +217,7 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
             <ul className="gp-hist">
               {historico.map((h, i) => (
                 <li key={`${h.fim}-${i}`}>
-                  <span><strong>{h.titulo}</strong><br /><small>{quando(h.fim)} · {h.participantes} pessoas</small></span>
+                  <span><strong>{h.titulo}</strong><br /><small>{quando(h.fim)}{h.participantes ? ` · ${h.participantes} pessoas` : ""}</small></span>
                   {h.link ? <a className="gp-link" href={h.link} target="_blank" rel="noopener noreferrer">Abrir</a> : <span />}
                   <div className="quem">
                     {h.ganhadores.length ? h.ganhadores.map((g) => <span key={g.id} className="gp-nome"><Avatar nome={g.nome} id={g.id} tamanho={22} /><small style={{ color: "var(--gp-gold2)" }}>{g.nome}</small></span>) : <small>Sem ganhador</small>}
@@ -184,9 +228,15 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
           ) : <Vazio texto="Nenhum sorteio encerrado ainda." />}
         </Card>
 
-        <Card icone={<BarChart3 size={15} />} titulo="Participação por sorteio">
-          <Barras rotulos={d.grafico.map((g) => g.rotulo)} series={[{ nome: "Pessoas", cor: "var(--gp-roxo)", valores: d.grafico.map((g) => g.participantes) }]} />
-        </Card>
+        {d.grafico.length >= 2 || !(d.graficoMes ?? []).length ? (
+          <Card icone={<BarChart3 size={15} />} titulo="Participação por sorteio">
+            <Barras rotulos={d.grafico.map((g) => g.rotulo)} series={[{ nome: "Pessoas", cor: "var(--gp-roxo)", valores: d.grafico.map((g) => g.participantes) }]} />
+          </Card>
+        ) : (
+          <Card icone={<BarChart3 size={15} />} titulo="Sorteios por mês">
+            <Barras rotulos={(d.graficoMes ?? []).map((g) => g.rotulo)} series={[{ nome: "Sorteios", cor: "var(--gp-roxo)", valores: (d.graficoMes ?? []).map((g) => g.sorteios) }]} />
+          </Card>
+        )}
       </section>
     </>
   );
