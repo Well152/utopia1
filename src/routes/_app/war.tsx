@@ -89,7 +89,10 @@ function Corpo({ d, busca, ver, pag, ativo }: { d: Dados; busca: string; ver: st
   const crys = ativo ? prints.reduce((s, p) => s + p.crystal, 0) : d.totais.crystal;
   const pontos = pessoas.reduce((s, p) => s + p.pontos, 0);
   const posicao = (p: Pessoa) => d.pessoas.filter((o) => o.pontos > p.pontos).length + 1;
-  const podio = [...pessoas].sort((a, b) => b.pontos - a.pontos).slice(0, 3);
+  const ordenados = [...pessoas].sort((a, b) => b.pontos - a.pontos);
+  // pódio só faz sentido se não houver mais de 3 empatados no topo
+  const podio = ordenados.length >= 4 && ordenados[3].pontos === ordenados[0].pontos ? [] : ordenados.slice(0, 3);
+  const empatadosTopo = ordenados.filter((p) => p.pontos === ordenados[0]?.pontos).length;
   const maxPontos = Math.max(1, ...d.pessoas.map((p) => p.pontos));
 
   // prints agrupadas por dia (já vêm do mais novo para o mais antigo)
@@ -174,6 +177,10 @@ function Corpo({ d, busca, ver, pag, ativo }: { d: Dados; busca: string; ver: st
             </div>
           ))}
         </section>
+      ) : null}
+
+      {!podio.length && empatadosTopo > 3 ? (
+        <div className="gw-empate"><Crown size={15} /> <b>{empatadosTopo}</b> jogadores empatados em 1º com {fmt(ordenados[0].pontos)} pontos</div>
       ) : null}
 
       {/* Ranking + prints */}
@@ -309,7 +316,7 @@ background:radial-gradient(120% 140% at 0% 0%,#ef7f7a1f,transparent 55%),var(--g
 .gw-anel circle{transition:stroke-dasharray .6s}
 .gw-anel-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .gw-anel-c b{font-size:19px;font-weight:800}
-.gw-anel-c span{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.gw-anel-c span{display:inline-flex;align-items:center;gap:3px;font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .gw-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .gw-stat{padding:14px 16px;position:relative;overflow:hidden}
 .gw-stat::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--k)}
@@ -334,7 +341,9 @@ background:radial-gradient(120% 140% at 0% 0%,#ef7f7a1f,transparent 55%),var(--g
 .gw-lugar.l1{background:linear-gradient(150deg,#2a210c,var(--gp-s1) 60%);border-color:#4a3a14}
 .gw-lugar.l1 .av{border-color:#e5b54a;box-shadow:0 0 0 4px #e5b54a22}
 .gw-lugar.l2 .av{border-color:#b9c0cf}.gw-lugar.l3 .av{border-color:#c98a52}
-.gw-medalha{position:absolute;top:10px;left:10px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:11px;font-weight:800;background:var(--gp-s3);color:var(--gp-mut);z-index:1}
+.gw-empate{display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:12px;background:linear-gradient(90deg,#e5b54a1c,transparent);border:1px solid #4a3a14;color:var(--gp-gold2);font-size:13px}
+.gw-empate b{font-size:15px}
+.gw-medalha{position:absolute;top:52px;left:56px;border:2px solid var(--gp-s1);display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:11px;font-weight:800;background:var(--gp-s3);color:var(--gp-mut);z-index:1}
 .gw-lugar.l1 .gw-medalha{background:linear-gradient(145deg,#ffe7a6,#c8901f);color:#2b1d00}
 .gw-lugar.l2 .gw-medalha{background:linear-gradient(145deg,#eef0f5,#9ea5b5);color:#1b1f2a}
 .gw-lugar.l3 .gw-medalha{background:linear-gradient(145deg,#e9a46b,#9c5a26);color:#22120a}
