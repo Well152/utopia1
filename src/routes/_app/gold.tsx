@@ -24,6 +24,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useRoles, type AppRole } from "@/hooks/use-roles";
+import { APARENCIA_CSS, Cabecalho, usePainelConfig, type Aparencia } from "@/components/painel/aparencia";
 
 export const Route = createFileRoute("/_app/gold")({
   head: () => ({ meta: [{ title: "Painel Gold — Utopia" }] }),
@@ -117,6 +118,12 @@ function GoldPage() {
   const { roles, loaded } = useRoles();
   const souStaff = !!user && (roles[user.id] ?? []).some((r) => STAFF.includes(r));
   const { dados, recebidoEm, carregado } = usePainelGold(souStaff);
+  const { config } = usePainelConfig("gold", souStaff);
+  const [previa, setPrevia] = useState<Aparencia | null>(null);
+  useEffect(() => setPrevia(null), [config]);
+  const ap = previa ?? config;
+  const corGold = ap.cor && /^#[0-9a-f]{6}$/i.test(ap.cor) ? ap.cor : "";
+  const estiloCor = (corGold ? { "--gp-gold": corGold, "--gp-gold2": `color-mix(in oklab, ${corGold} 55%, #fff)`, "--gp-acc": corGold } : {}) as React.CSSProperties;
 
   const [busca, setBusca] = useState("");
   const [cargo, setCargo] = useState("Todos");
@@ -137,9 +144,9 @@ function GoldPage() {
   const filtroAtivo = !!busca.trim() || cargo !== "Todos" || tipo !== "Todos" || status !== "Todos";
 
   return (
-    <div className="gp">
-      <style>{CSS}</style>
-      <Banner dados={dados} recebidoEm={recebidoEm} />
+    <div className="gp" style={estiloCor}>
+      <style>{CSS + APARENCIA_CSS}</style>
+      <Banner dados={dados} recebidoEm={recebidoEm} aparencia={ap} onAparencia={setPrevia} />
 
       <div className="gp-toolbar">
         <label className="gp-search">
@@ -197,78 +204,34 @@ function Seg({ rotulo, opcoes, valor, onChange }: { rotulo: string; opcoes: stri
   );
 }
 
-function Banner({ dados, recebidoEm }: { dados: Dados | null; recebidoEm: string }) {
+function Banner({ dados, recebidoEm, aparencia, onAparencia }: { dados: Dados | null; recebidoEm: string; aparencia: Aparencia; onAparencia: (a: Aparencia) => void }) {
   const recebido = recebidoEm
     ? new Date(recebidoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
     : "—";
   const minutos = recebidoEm ? Math.round((Date.now() - new Date(recebidoEm).getTime()) / 60000) : null;
   const vivo = minutos !== null && minutos <= 6;
   return (
-    <header className="gp-hdr">
-      <svg className="gp-banner" viewBox="0 0 1460 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <defs>
-          <linearGradient id="gpBg" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#1b1407" />
-            <stop offset=".5" stopColor="#0d0f16" />
-            <stop offset="1" stopColor="#0a0b10" />
-          </linearGradient>
-          <radialGradient id="gpLua" cx=".5" cy=".5" r=".5">
-            <stop offset="0" stopColor="#ffe8ad" />
-            <stop offset=".55" stopColor="#e8b84a" stopOpacity=".45" />
-            <stop offset="1" stopColor="#e8b84a" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="gpOuro" x1="0" x2="1">
-            <stop offset="0" stopColor="#a8741a" />
-            <stop offset=".5" stopColor="#f3d38a" />
-            <stop offset="1" stopColor="#a8741a" />
-          </linearGradient>
-          <linearGradient id="gpFade" x1="0" x2="1">
-            <stop offset="0" stopColor="#0a0b10" stopOpacity=".92" />
-            <stop offset=".45" stopColor="#0a0b10" stopOpacity=".35" />
-            <stop offset="1" stopColor="#0a0b10" stopOpacity=".55" />
-          </linearGradient>
-        </defs>
-        <rect width="1460" height="150" fill="url(#gpBg)" />
-        <circle cx="1040" cy="56" r="70" fill="url(#gpLua)" opacity=".55" />
-        <circle cx="1040" cy="56" r="24" fill="#f3d38a" opacity=".7" />
-        <path d="M520 150 L640 70 L700 105 L790 40 L880 110 L960 62 L1060 120 L1150 56 L1250 118 L1340 74 L1460 128 L1460 150 Z" fill="#151925" />
-        <path d="M420 150 L560 96 L650 130 L760 84 L860 138 L980 92 L1100 140 L1220 100 L1340 140 L1460 110 L1460 150 Z" fill="#10131b" />
-        <g fill="none" stroke="url(#gpOuro)" strokeLinecap="round" opacity=".75">
-          <path d="M760 118 C 820 70, 880 130, 940 88 S 1040 40, 1110 78 S 1200 120, 1260 70" strokeWidth="3.5" />
-          <path d="M1260 70 l20 -13 l-5 13 l13 4 l-24 5 z" fill="#e8b84a" strokeWidth="1" />
-        </g>
-        <rect width="1460" height="150" fill="url(#gpFade)" />
-      </svg>
-
-      <div className="gp-brand">
-        <div className="gp-logo" aria-hidden="true">
-          <svg viewBox="0 0 40 40" width="26" height="26">
-            <path d="M20 3 L35 11.5 L35 28.5 L20 37 L5 28.5 L5 11.5 Z" fill="none" stroke="#3a2600" strokeWidth="2.4" />
-            <text x="20" y="26" textAnchor="middle" fontSize="15" fontWeight="900" fill="#3a2600" fontFamily="Georgia,serif">U</text>
-          </svg>
-        </div>
-        <div>
-          <p className="gp-eyebrow">Clã 014QHGF022 · MIR4</p>
-          <h1>Utopia <span>Painel Gold</span></h1>
-          <p className="gp-sub">Doação semanal de gold{dados ? ` · meta de ${fmt(dados.meta)} por pessoa` : ""}</p>
-        </div>
-      </div>
-
-      <dl className="gp-meta">
-        <div>
-          <dt>Última print</dt>
-          <dd>{dados?.ultimaPrint ?? "—"}</dd>
-        </div>
-        <div>
-          <dt><span className={`gp-dot ${vivo ? "" : "off"}`} />Sincronizado</dt>
-          <dd>{recebido}</dd>
-        </div>
-        <div>
-          <dt>Último backup</dt>
-          <dd title={dados?.backup}>{(dados?.backup || "—").replace(/\s*·.*$/, "")}</dd>
-        </div>
-      </dl>
-    </header>
+    <Cabecalho
+      id="gold" titulo="Utopia" destaque="Painel Gold" eyebrow="Clã 014QHGF022 · MIR4" temaPadrao="ouro" corPadrao="#e5b54a"
+      sub={`Doação semanal de gold${dados ? ` · meta de ${fmt(dados.meta)} por pessoa` : ""}`}
+      aparencia={aparencia} onAparencia={onAparencia}
+      meta={
+        <dl className="gp-meta">
+          <div>
+            <dt>Última print</dt>
+            <dd>{dados?.ultimaPrint ?? "—"}</dd>
+          </div>
+          <div>
+            <dt><span className={`gp-dot ${vivo ? "" : "off"}`} />Sincronizado</dt>
+            <dd>{recebido}</dd>
+          </div>
+          <div>
+            <dt>Último backup</dt>
+            <dd title={dados?.backup}>{(dados?.backup || "—").replace(/\s*·.*$/, "")}</dd>
+          </div>
+        </dl>
+      }
+    />
   );
 }
 

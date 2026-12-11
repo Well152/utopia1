@@ -28,6 +28,7 @@ function FormulariosPage() {
 
   return (
     <Pagina
+      cfgId="cadastro" temaPadrao="pergaminho"
       titulo="Utopia" destaque="Formulários" eyebrow="Clã 014QHGF022 · MIR4" acento="#7ca6ff"
       sub="Cadastro de contas do clã · mains, alts, poder e classe"
       recebidoEm={recebidoEm} carregado={carregado} temDados={!!dados}

@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type CSSProperties, typ
 import { AlertTriangle, Download, Search, ShieldAlert, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { APARENCIA_CSS, Cabecalho, usePainelConfig, type Aparencia, type Tema } from "@/components/painel/aparencia";
 import { useRoles, type AppRole } from "@/hooks/use-roles";
 
 const STAFF: AppRole[] = ["owner", "admin", "gm", "mod"];
@@ -89,12 +90,18 @@ export function Nome({ nome, sub, id }: { nome: string; sub?: string; id?: strin
 
 /* ---------- moldura da página ---------- */
 export function Pagina({
-  titulo, destaque, eyebrow, sub, acento = "#e5b54a", recebidoEm, meta, filtros, aviso, carregado, temDados, children,
+  cfgId, temaPadrao, titulo, destaque, eyebrow, sub, acento = "#e5b54a", recebidoEm, meta, filtros, aviso, carregado, temDados, children,
 }: {
+  cfgId: string; temaPadrao: Tema;
   titulo: string; destaque: string; eyebrow: string; sub?: string; acento?: string; recebidoEm: string;
   meta?: { rotulo: string; valor: string }[]; filtros?: ReactNode; aviso?: ReactNode; carregado: boolean; temDados: boolean; children?: ReactNode;
 }) {
   const { loaded, staff } = useStaff();
+  const { config } = usePainelConfig(cfgId, staff);
+  const [previa, setPrevia] = useState<Aparencia | null>(null);
+  useEffect(() => setPrevia(null), [config]);
+  const ap = previa ?? config;
+  const cor = ap.cor && /^#[0-9a-f]{6}$/i.test(ap.cor) ? ap.cor : acento;
   if (!loaded) return <div className="gp"><style>{PAINEL_CSS}</style><div className="gp-vazio">Carregando…</div></div>;
   if (!staff) {
     return (
@@ -109,58 +116,23 @@ export function Pagina({
     : "—";
   const minutos = recebidoEm ? (Date.now() - new Date(recebidoEm).getTime()) / 60000 : Infinity;
   return (
-    <div className="gp" style={{ "--gp-acc": acento } as CSSProperties}>
-      <style>{PAINEL_CSS}</style>
-      <header className="gp-hdr">
-        <svg className="gp-banner" viewBox="0 0 1460 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <defs>
-            <linearGradient id={`bg-${destaque}`} x1="0" x2="1" y1="0" y2="1">
-              <stop offset="0" stopColor={acento} stopOpacity=".18" />
-              <stop offset=".5" stopColor="#0d0f16" />
-              <stop offset="1" stopColor="#0a0b10" />
-            </linearGradient>
-            <radialGradient id={`lua-${destaque}`} cx=".5" cy=".5" r=".5">
-              <stop offset="0" stopColor="#fff3d6" />
-              <stop offset=".55" stopColor={acento} stopOpacity=".4" />
-              <stop offset="1" stopColor={acento} stopOpacity="0" />
-            </radialGradient>
-            <linearGradient id={`fade-${destaque}`} x1="0" x2="1">
-              <stop offset="0" stopColor="#0a0b10" stopOpacity=".92" />
-              <stop offset=".45" stopColor="#0a0b10" stopOpacity=".35" />
-              <stop offset="1" stopColor="#0a0b10" stopOpacity=".55" />
-            </linearGradient>
-          </defs>
-          <rect width="1460" height="150" fill={`url(#bg-${destaque})`} />
-          <circle cx="1040" cy="56" r="70" fill={`url(#lua-${destaque})`} opacity=".55" />
-          <circle cx="1040" cy="56" r="22" fill="#fff3d6" opacity=".55" />
-          <path d="M520 150 L640 70 L700 105 L790 40 L880 110 L960 62 L1060 120 L1150 56 L1250 118 L1340 74 L1460 128 L1460 150 Z" fill="#151925" />
-          <path d="M420 150 L560 96 L650 130 L760 84 L860 138 L980 92 L1100 140 L1220 100 L1340 140 L1460 110 L1460 150 Z" fill="#10131b" />
-          <path d="M760 118 C 820 70, 880 130, 940 88 S 1040 40, 1110 78 S 1200 120, 1260 70" fill="none" stroke={acento} strokeWidth="3" strokeLinecap="round" opacity=".6" />
-          <rect width="1460" height="150" fill={`url(#fade-${destaque})`} />
-        </svg>
-        <div className="gp-brand">
-          <div className="gp-logo" aria-hidden="true">
-            <svg viewBox="0 0 40 40" width="26" height="26">
-              <path d="M20 3 L35 11.5 L35 28.5 L20 37 L5 28.5 L5 11.5 Z" fill="none" stroke="#1a1204" strokeWidth="2.4" />
-              <text x="20" y="26" textAnchor="middle" fontSize="15" fontWeight="900" fill="#1a1204" fontFamily="Georgia,serif">U</text>
-            </svg>
-          </div>
-          <div>
-            <p className="gp-eyebrow">{eyebrow}</p>
-            <h1>{titulo} <span>{destaque}</span></h1>
-            {sub ? <p className="gp-sub">{sub}</p> : null}
-          </div>
-        </div>
-        <dl className="gp-meta">
-          {(meta ?? []).map((m) => (
-            <div key={m.rotulo}><dt>{m.rotulo}</dt><dd title={m.valor}>{m.valor || "—"}</dd></div>
-          ))}
-          <div>
-            <dt><span className={`gp-dot ${minutos <= 8 ? "" : "off"}`} />Sincronizado</dt>
-            <dd>{recebido}</dd>
-          </div>
-        </dl>
-      </header>
+    <div className="gp" style={{ "--gp-acc": cor } as CSSProperties}>
+      <style>{PAINEL_CSS + APARENCIA_CSS}</style>
+      <Cabecalho
+        id={cfgId} titulo={titulo} destaque={destaque} eyebrow={eyebrow} sub={sub} temaPadrao={temaPadrao} corPadrao={acento}
+        aparencia={ap} onAparencia={setPrevia}
+        meta={
+          <dl className="gp-meta">
+            {(meta ?? []).map((m) => (
+              <div key={m.rotulo}><dt>{m.rotulo}</dt><dd title={m.valor}>{m.valor || "—"}</dd></div>
+            ))}
+            <div>
+              <dt><span className={`gp-dot ${minutos <= 8 ? "" : "off"}`} />Sincronizado</dt>
+              <dd>{recebido}</dd>
+            </div>
+          </dl>
+        }
+      />
       {filtros ? <div className="gp-toolbar">{filtros}</div> : null}
       {!carregado ? (
         <div className="gp-body"><div className="gp-kpis">{Array.from({ length: 4 }, (_, i) => <div key={i} className="gp-card gp-skel" />)}</div></div>

@@ -59,6 +59,7 @@ function SorteioPage() {
 
   return (
     <Pagina
+      cfgId="sorteio" temaPadrao="sorteio"
       titulo="Utopia" destaque="Painel Sorteio" eyebrow="Clã 014QHGF022 · MIR4" acento="#a48bf6"
       sub="Sorteios do Discord · quem já ganhou espera a vez de quem ainda não ganhou"
       recebidoEm={recebidoEm} carregado={carregado} temDados={!!dados}

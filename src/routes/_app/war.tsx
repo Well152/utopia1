@@ -41,6 +41,7 @@ function WarPage() {
 
   return (
     <Pagina
+      cfgId="war" temaPadrao="war"
       titulo="Utopia" destaque="Painel War" eyebrow="Clã 014QHGF022 · MIR4" acento="#ef7f7a"
       sub="Presença em war e crystal do clã"
       recebidoEm={recebidoEm} carregado={carregado} temDados={!!dados}
