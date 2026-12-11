@@ -1166,6 +1166,12 @@ export class AdvStore {
     this.cloudOk = false;
     await this.pullCloud();
   }
+  /** o save na nuvem não leva mais a exploração: ela saiu do site e inchava o tráfego */
+  private cloudBody() {
+    const data = { ...this.s };
+    delete (data as { explore?: unknown }).explore;
+    return data;
+  }
   pushCloud(force = false) {
     this.dirty = true;
     if (!this.cloudOk || this.taken || this.user === "anon") return;
@@ -1179,7 +1185,7 @@ export class AdvStore {
     const s = this.s;
     s.lastSeen = Date.now();
     supabase
-      .rpc("adventure_save" as never, { p_sid: this.sid, p_data: s, p_power: this.power, p_best: s.best, p_lvl: s.lvl } as never)
+      .rpc("adventure_save" as never, { p_sid: this.sid, p_data: this.cloudBody(), p_power: this.power, p_best: s.best, p_lvl: s.lvl } as never)
       .then(({ data, error }) => {
         if (error) {
           console.warn("[aventura] não salvou na nuvem:", error.message);
@@ -1206,7 +1212,7 @@ export class AdvStore {
           apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
           Authorization: `Bearer ${this.token}`,
         },
-        body: JSON.stringify({ p_sid: this.sid, p_data: this.s, p_power: this.power, p_best: this.s.best, p_lvl: this.s.lvl }),
+        body: JSON.stringify({ p_sid: this.sid, p_data: this.cloudBody(), p_power: this.power, p_best: this.s.best, p_lvl: this.s.lvl }),
       });
       this.dirty = false;
     } catch {
