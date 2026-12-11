@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   BarChart3,
@@ -54,7 +54,10 @@ type Dados = {
   cobranca: { nome: string; cargo: string; credito: number; semanas: number; tipo: string }[];
   calor: number[][];
   movimentos: { quando: string; nome: string; acao: string; valor: number; saldo: number }[];
+  fotos?: Record<string, string>;
 };
+
+const Fotos = createContext<Record<string, string>>({});
 
 const STAFF: AppRole[] = ["owner", "admin", "gm", "mod"];
 const BUCKETS = ["0–4h", "5–9h", "10–14h", "15–19h", "20–23h"];
@@ -159,7 +162,9 @@ function GoldPage() {
       ) : !dados ? (
         <div className="gp-aviso"><AlertTriangle size={18} /> Ainda não chegou nenhum dado do bot. Confira se o bot está ligado e se o .env dele tem SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.</div>
       ) : (
-        <Corpo d={dados} filtros={{ busca, cargo, tipo, status }} />
+        <Fotos.Provider value={dados.fotos ?? {}}>
+          <Corpo d={dados} filtros={{ busca, cargo, tipo, status }} />
+        </Fotos.Provider>
       )}
     </div>
   );
@@ -383,7 +388,7 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
                   <li key={r.nome}>
                     <span className={`pos p${i < 3 ? i + 1 : 0}`}>{i + 1}</span>
                     <div className="info">
-                      <div className="linha"><strong>{r.nome}</strong><span className="ouro">{fmt(r.gold)}</span></div>
+                      <div className="linha"><Nome nome={r.nome} /><span className="ouro">{fmt(r.gold)}</span></div>
                       <div className="linha sub">
                         <div className="gp-bar fina"><i style={{ width: `${(r.gold / max) * 100}%` }} /></div>
                         <span className={r.semanas >= 8 ? "fogo" : ""}>{r.semanas >= 8 && <Flame size={11} />}{r.semanas} sem.</span>
@@ -543,9 +548,18 @@ function Delta({ v, sufixo = "", texto }: { v: number; sufixo?: string; texto: s
 }
 
 function Nome({ nome, sub }: { nome: string; sub?: string }) {
+  const fotos = useContext(Fotos);
+  const foto = fotos[String(nome ?? "").trim().toLowerCase()];
+  const [falhou, setFalhou] = useState(false);
   return (
     <span className="gp-nome">
-      <span className="av">{iniciais(nome)}</span>
+      <span className="av">
+        {foto && !falhou && /^https:\/\/(cdn|media)\.discordapp\.(com|net)\//.test(foto) ? (
+          <img src={foto} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFalhou(true)} />
+        ) : (
+          iniciais(nome)
+        )}
+      </span>
       <span className="tx"><strong>{nome}</strong>{sub ? <small>{sub}</small> : null}</span>
     </span>
   );
@@ -765,6 +779,8 @@ border:1px solid var(--gp-line);border-radius:16px;overflow:hidden;box-shadow:0 
 .gp-t .r{text-align:right}.gp-t .c{text-align:center}
 .gp-nome{display:inline-flex;align-items:center;gap:10px;max-width:240px;min-width:0}
 .gp-nome .av{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;flex:none;font-size:10.5px;font-weight:700;color:var(--gp-gold2);background:linear-gradient(145deg,#2a2312,#1a1d28);border:1px solid #3a2f14}
+.gp-nome .av{overflow:hidden}
+.gp-nome .av img{width:100%;height:100%;object-fit:cover;display:block}
 .gp-nome .tx{display:flex;flex-direction:column;min-width:0}
 .gp-nome strong{font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .gp-nome small{font-size:10.5px;color:var(--gp-mut);overflow:hidden;text-overflow:ellipsis}
