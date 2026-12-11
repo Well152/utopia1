@@ -94,45 +94,139 @@ function SorteioPage() {
   );
 }
 
-function UltimosGanhadores({ historico }: { historico: Dados["historico"] }) {
-  const ultimos = historico.filter((h) => h.ganhadores.length).slice(0, 6);
-  if (!ultimos.length) return null;
+function idFoto(id: string) {
+  return /^\d{15,22}$/.test(id) ? id : undefined;
+}
+
+function Podio({ pessoas, historico }: { pessoas: Pessoa[]; historico: Dados["historico"] }) {
+  const top = [...pessoas].filter((p) => p.wins > 0).sort((a, b) => b.wins - a.wins || b.entrou - a.entrou).slice(0, 3);
+  if (!top.length && !historico.some((h) => h.ganhadores.length)) return null;
+  const ordem = top.length >= 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top;
+  const total = pessoas.filter((p) => p.wins > 0).length;
   return (
-    <Card icone={<Crown size={15} />} titulo="Últimos ganhadores" meta={`${historico.length} sorteios no histórico`}>
-      <div className="gs-ganhadores">
-        {ultimos.map((h, i) => (
-          <div key={`${h.fim}-${i}`} className={`gs-ganhou ${i === 0 ? "novo" : ""}`}>
-            <div className="gs-avs">
-              {h.ganhadores.slice(0, 3).map((g) => <Avatar key={g.id} nome={g.nome} id={g.id} tamanho={i === 0 ? 58 : 46} />)}
+    <Card icone={<Crown size={15} />} titulo="Pódio" meta={`${total} ganhador${total === 1 ? "" : "es"}`}>
+      {ordem.length ? <div className={`gs-palco n${ordem.length}`}>
+        {ordem.map((p) => {
+          const lugar = top.indexOf(p) + 1;
+          return (
+            <div key={p.id} className={`gs-lugar l${lugar}`}>
+              <span className="gs-medalha">{lugar}</span>
+              <Avatar nome={p.nome} id={idFoto(p.id)} tamanho={lugar === 1 ? 88 : 66} />
+              <strong>{p.nome}</strong>
+              <em>{p.wins} vitória{p.wins === 1 ? "" : "s"}</em>
+              <small>{p.entrou ? `entrou ${p.entrou} vez${p.entrou === 1 ? "" : "es"}` : "ganhador do bot"}</small>
+              <i className="gs-base" />
             </div>
-            <div className="gs-tx">
-              {i === 0 ? <span className="gs-selo">Mais recente</span> : null}
+          );
+        })}
+      </div> : null}
+      <Faixa historico={historico} />
+    </Card>
+  );
+}
+
+function Faixa({ historico }: { historico: Dados["historico"] }) {
+  const lista = historico.filter((h) => h.ganhadores.length);
+  if (!lista.length) return null;
+  return (
+    <div className="gs-faixa" aria-label="Todos os ganhadores">
+      {lista.map((h, i) => {
+        const corpo = (
+          <>
+            <span className="gs-avs">
+              {h.ganhadores.slice(0, 2).map((g) => <Avatar key={g.id} nome={g.nome} id={idFoto(g.id)} tamanho={36} />)}
+            </span>
+            <span className="gs-tx">
               <strong>{h.ganhadores.map((g) => g.nome).join(", ")}</strong>
-              <small className="gs-premio">{h.titulo}</small>
-              <small>{quando(h.fim)}{h.link ? <> · <a className="gp-link" href={h.link} target="_blank" rel="noopener noreferrer">ver no Discord</a></> : null}</small>
-            </div>
+              <small>{h.titulo} · {quando(h.fim)}{h.participantes ? ` · ${h.participantes} pessoas` : ""}</small>
+            </span>
+          </>
+        );
+        return h.link ? (
+          <a key={`${h.fim}-${i}`} className="gs-chip" href={h.link} target="_blank" rel="noopener noreferrer">{corpo}</a>
+        ) : (
+          <div key={`${h.fim}-${i}`} className="gs-chip">{corpo}</div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Muro({ gente }: { gente: Pessoa[] }) {
+  const ganharam = gente.filter((p) => p.wins > 0);
+  const resto = gente.filter((p) => p.wins === 0);
+  if (!gente.length) return null;
+  const bloco = (titulo: string, lista: Pessoa[], ouro: boolean) => (
+    <div>
+      <p className="gs-grupo">{titulo} · {lista.length}</p>
+      <div className="gs-muro">
+        {lista.map((p) => (
+          <div key={p.id} className={`gs-pessoa ${ouro ? "ouro" : ""}`}>
+            <Avatar nome={p.nome} id={idFoto(p.id)} tamanho={36} />
+            <span className="gs-tx">
+              <strong>{p.nome}</strong>
+              <small>{ouro ? `${p.wins} vitória${p.wins === 1 ? "" : "s"}` : "ainda não ganhou"}{p.entrou ? ` · ${p.entrou}x` : ""}</small>
+            </span>
           </div>
         ))}
+      </div>
+    </div>
+  );
+  return (
+    <Card icone={<Users size={15} />} titulo="Quem já participou" meta={`${gente.length} pessoas`}>
+      <div className="gs-blocos">
+        {ganharam.length ? bloco("Ganharam", ganharam, true) : null}
+        {resto.length ? bloco("Entraram e ainda não ganharam", resto, false) : null}
       </div>
     </Card>
   );
 }
 
 const CSS_SORTEIO = `
-.gs-ganhadores{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
-.gs-ganhou{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:12px;background:var(--gp-s2);border:1px solid var(--gp-line);min-width:0}
-.gs-ganhou.novo{grid-column:1/-1;padding:16px 18px;background:radial-gradient(120% 160% at 0% 0%,color-mix(in oklab,var(--gp-acc) 22%,transparent),transparent 60%),var(--gp-s2);border-color:color-mix(in oklab,var(--gp-acc) 45%,transparent)}
+.gs-palco{display:flex;align-items:flex-end;justify-content:center;gap:16px;padding:8px 8px 0}
+.gs-lugar{display:flex;flex-direction:column;align-items:center;gap:6px;width:min(230px,32%);text-align:center;min-width:0}
+.gs-lugar .av{display:grid;place-items:center;border-radius:50%;overflow:hidden;font-weight:800;color:#1a1428;background:linear-gradient(160deg,#2a2440,#16141f);border:3px solid #c9a24a;box-shadow:0 12px 28px #000a}
+.gs-lugar .av img{width:100%;height:100%;object-fit:cover}
+.gs-lugar.l1 .av{border-color:#f6e2a8;box-shadow:0 0 0 7px #e5b54a24,0 18px 40px #000c}
+.gs-lugar.l2 .av{border-color:#d5dbe6}
+.gs-lugar.l3 .av{border-color:#e0a06a}
+.gs-medalha{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px}
+.gs-lugar.l1 .gs-medalha{background:linear-gradient(180deg,#ffe7a3,#e5b54a);color:#3a2a08}
+.gs-lugar.l2 .gs-medalha{background:linear-gradient(180deg,#f4f7fb,#9aa3b5);color:#1c2230}
+.gs-lugar.l3 .gs-medalha{background:linear-gradient(180deg,#f0c09a,#b87333);color:#3a220c}
+.gs-lugar strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.gs-lugar.l1 strong{font-size:20px}
+.gs-lugar em{font-style:normal;color:var(--gp-gold2);font-weight:750;font-size:13px}
+.gs-lugar small{color:var(--gp-mut);font-size:11.5px}
+.gs-base{display:block;width:100%;border-radius:16px 16px 0 0;margin-top:8px}
+.gs-lugar.l1 .gs-base{height:96px;background:linear-gradient(180deg,#b7a4ff,#6d5bd0)}
+.gs-lugar.l2 .gs-base{height:68px;background:linear-gradient(180deg,#4a536c,#2c3346)}
+.gs-lugar.l3 .gs-base{height:48px;background:linear-gradient(180deg,#8a5a38,#3e2b20)}
+.gs-faixa{display:flex;gap:10px;overflow-x:auto;margin-top:16px;padding:2px 2px 8px}
+.gs-chip{display:flex;align-items:center;gap:10px;flex:none;width:250px;padding:10px 12px;border-radius:14px;background:var(--gp-s2);border:1px solid var(--gp-line);color:inherit;text-decoration:none}
+.gs-chip:hover{border-color:color-mix(in oklab,var(--gp-acc) 55%,transparent)}
 .gs-avs{display:flex;flex:none}
-.gs-avs .av{display:grid;place-items:center;border-radius:50%;overflow:hidden;font-weight:700;color:var(--gp-gold2);background:linear-gradient(145deg,#2a2312,#1a1d28);border:2px solid var(--gp-acc);box-shadow:0 0 0 3px var(--gp-s2)}
-.gs-avs .av+.av{margin-left:-14px}
+.gs-avs .av{display:grid;place-items:center;border-radius:50%;overflow:hidden;font-weight:700;color:var(--gp-gold2);background:linear-gradient(145deg,#2a2312,#1a1d28);border:2px solid var(--gp-acc)}
+.gs-avs .av+.av{margin-left:-12px}
 .gs-avs .av img{width:100%;height:100%;object-fit:cover}
 .gs-tx{display:flex;flex-direction:column;gap:2px;min-width:0}
-.gs-tx strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gs-ganhou.novo .gs-tx strong{font-size:18px}
-.gs-tx small{font-size:11.5px;color:var(--gp-mut)}
-.gs-premio{color:var(--gp-gold2)!important;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gs-selo{align-self:flex-start;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--gp-acc);background:color-mix(in oklab,var(--gp-acc) 16%,transparent)}
+.gs-tx strong{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs-tx small{font-size:11.5px;color:var(--gp-mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs-blocos{display:flex;flex-direction:column;gap:16px}
+.gs-grupo{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--gp-mut)}
+.gs-muro{display:flex;flex-wrap:wrap;gap:8px}
+.gs-pessoa{display:flex;align-items:center;gap:8px;min-width:190px;max-width:260px;padding:8px 10px;border-radius:12px;background:var(--gp-s2);border:1px solid var(--gp-line)}
+.gs-pessoa .av{display:grid;place-items:center;border-radius:50%;overflow:hidden;flex:none;font-weight:700;color:var(--gp-gold2);background:#221c33;border:1px solid var(--gp-line)}
+.gs-pessoa .av img{width:100%;height:100%;object-fit:cover}
+.gs-pessoa.ouro{border-color:#e5b54a66;background:linear-gradient(180deg,#2a2416,var(--gp-s2))}
 .gs-nome-kpi{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:22px;letter-spacing:0;font-weight:750}
+@media (max-width:720px){
+  .gs-palco{flex-direction:column;align-items:stretch;min-height:0}
+  .gs-lugar{width:100%;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;text-align:left;gap:8px 10px}
+  .gs-lugar .gs-base{display:none}
+  .gs-lugar.l1{order:-1}
+  .gs-pessoa{max-width:none;flex:1 1 160px}
+}
 .gs-nota{margin:-4px 0 2px;font-size:12.5px;color:var(--gp-mut)}
 .gs-chance{display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:999px;background:var(--gp-s2);border:1px solid var(--gp-line)}
 .gs-chance button{border:0;background:transparent;color:var(--gp-mut);font:inherit;font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;cursor:pointer}
@@ -225,7 +319,8 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
       </section>
       <p className="gs-nota">{owner ? "Você é o owner: a chance vale no próximo sorteio, entre quem tem o mesmo número de vitórias. Sem tira a pessoa da fila." : "Quem tem menos vitórias entra na frente. Com o mesmo número, a chance decide."}</p>
 
-      <UltimosGanhadores historico={historico} />
+      <Podio pessoas={d.placar} historico={historico} />
+      <Muro gente={placar} />
 
       {aoVivo && f ? (
         <Card icone={<Gift size={15} />} titulo={aoVivo ? "Sorteio em andamento" : "Último sorteio"}
@@ -275,7 +370,7 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
                         <div className="gp-bar fina" style={{ width: 60, marginLeft: "auto" }}><i style={{ width: `${(p.wins / maxWins) * 100}%`, background: "var(--gp-roxo)" }} /></div>
                       </td>
                       <td className="r num">{p.entrou}</td>
-                      <td className="c">{owner ? <EditorChance pessoa={p} /> : <span className={`gs-peso c${Math.max(0, Math.min(3, p.chance ?? 1))}`}>{rotuloChance(p.chance ?? 1)}</span>}</td>
+                      <td className="c">{owner && idFoto(p.id) ? <EditorChance pessoa={p} /> : <span className={`gs-peso c${Math.max(0, Math.min(3, p.chance ?? 1))}`}>{rotuloChance(p.chance ?? 1)}</span>}</td>
                       <td className="c"><Pill tom={TOM[p.agora] ?? "roxo"}>{p.agora}</Pill></td>
                     </tr>
                   ))}
