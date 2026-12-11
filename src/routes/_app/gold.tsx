@@ -5,6 +5,7 @@ import {
   BarChart3,
   CheckCircle2,
   ClipboardList,
+  ChevronDown,
   Clock,
   Coins,
   CreditCard,
@@ -69,9 +70,12 @@ const TIPO: Record<string, string> = { Main: "blue", Principal: "blue", Alt: "ro
 const fmt = (n: number) => Math.round(Number(n) || 0).toLocaleString("pt-BR");
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const iniciais = (nome: string) => {
-  const limpo = String(nome).replace(/[^\p{L}\p{N}\s]/gu, " ").trim();
+  const bruto = String(nome ?? "");
+  const latino = bruto.replace(/[^A-Za-zÀ-ÿ0-9\s]/g, " ").trim();
+  const limpo = latino || bruto.replace(/[^\p{L}\p{N}\s]/gu, " ").trim();
   const partes = limpo.split(/\s+/).filter(Boolean);
-  return ((partes[0]?.[0] ?? "?") + (partes[1]?.[0] ?? "")).toUpperCase();
+  const primeira = (t?: string) => (t ? Array.from(t)[0] : "");
+  return ((primeira(partes[0]) || "?") + primeira(partes[1])).toUpperCase();
 };
 
 /* ---------- Dados ao vivo ---------- */
@@ -318,6 +322,15 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
   const cobr = d.cobranca.filter((p) => noFiltro(p.nome));
   const ranking = d.ranking.filter((r) => noFiltro(r.nome));
   const movimentos = d.movimentos.filter((m) => noFiltro(m.nome));
+  const [alertaAberto, setAlertaAberto] = useState("");
+  const quemDoAlerta = (titulo: string): string[] | null => {
+    const daPrint = (sit: string) => [...new Set(d.prints.filter((p) => p.situacao === sit).map((p) => p.servidor))];
+    if (/repetida/i.test(titulo)) return daPrint("Repetida");
+    if (/abaixo/i.test(titulo)) return daPrint("Abaixo meta");
+    if (/sem cadastro/i.test(titulo)) return [...new Set([...daPrint("Sem cadastro"), ...d.lista.filter((p) => p.doou && p.tipo === "Sem cadastro").map((p) => p.nome)])];
+    if (/cr[ée]dito/i.test(titulo)) return d.elenco.filter((p) => !p.doou && p.credito >= d.meta).map((p) => p.nome);
+    return null;
+  };
   const mains = lista.filter((p) => p.tipo === "Main");
   const alts = lista.filter((p) => p.tipo === "Alt");
 
@@ -359,16 +372,35 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
         </Card>
         <Card icone={<Megaphone size={15} />} titulo="Alertas" meta={d.alertas.some((a) => a.n) ? "confira antes do backup" : "tudo em ordem"}>
           <ul className="gp-alerts">
-            {d.alertas.map((a) => (
-              <li key={a.titulo} className={a.n ? "" : "zero"}>
-                <span className="bar" style={{ background: COR[a.cor] }} />
-                <div>
-                  <strong>{a.titulo}</strong>
-                  <small>{a.detalhe}</small>
-                </div>
-                <span className="n" style={{ color: a.n ? COR[a.cor] : undefined }}>{a.n}</span>
-              </li>
-            ))}
+            {d.alertas.map((a) => {
+              const quem = quemDoAlerta(a.titulo);
+              const aberto = alertaAberto === a.titulo;
+              const clicavel = a.n > 0;
+              return (
+                <li key={a.titulo} className={`${a.n ? "" : "zero"} ${aberto ? "aberto" : ""}`}>
+                  <button type="button" className="cab" disabled={!clicavel} aria-expanded={aberto} onClick={() => setAlertaAberto(aberto ? "" : a.titulo)}>
+                    <span className="bar" style={{ background: COR[a.cor] }} />
+                    <span className="tx">
+                      <strong>{a.titulo}</strong>
+                      <small>{a.detalhe}</small>
+                    </span>
+                    <span className="n" style={{ color: a.n ? COR[a.cor] : undefined }}>{a.n}</span>
+                    {clicavel ? <ChevronDown size={14} className="seta" /> : null}
+                  </button>
+                  {aberto ? (
+                    <div className="quem">
+                      {quem === null ? (
+                        <small>Confira na aba “Controle Gold Utopia” da planilha quem está sem linha.</small>
+                      ) : quem.length ? (
+                        quem.map((n) => <span key={n}><Nome nome={n} /></span>)
+                      ) : (
+                        <small>Os nomes aparecem quando o bot enviar a próxima atualização.</small>
+                      )}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </Card>
         <Card icone={<Clock size={15} />} titulo="Quando o clã doa">
@@ -382,7 +414,7 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
           {ranking.length ? (
             <ol className="gp-rank">
               {ranking.map((r) => {
-                const i = d.ranking.indexOf(r);
+                const i = d.ranking.filter((o) => o.gold > r.gold).length; // empate = mesma posição
                 const max = d.ranking[0]?.gold || 1;
                 return (
                   <li key={r.nome}>
@@ -730,8 +762,15 @@ border:1px solid var(--gp-line);border-radius:16px;overflow:hidden;box-shadow:0 
 
 /* alertas */
 .gp-alerts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.gp-alerts li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:var(--gp-s2);border:1px solid var(--gp-line)}
+.gp-alerts li{border-radius:10px;background:var(--gp-s2);border:1px solid var(--gp-line);overflow:hidden}
 .gp-alerts li.zero{opacity:.5}
+.gp-alerts .cab{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;background:none;border:0;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.gp-alerts .cab:disabled{cursor:default}
+.gp-alerts .cab:not(:disabled):hover{background:#ffffff08}
+.gp-alerts .tx{min-width:0}
+.gp-alerts .seta{color:var(--gp-mut);transition:transform .15s;flex:none}
+.gp-alerts li.aberto .seta{transform:rotate(180deg)}
+.gp-alerts .quem{display:flex;flex-wrap:wrap;gap:8px 14px;padding:4px 12px 12px 27px}
 .gp-alerts .bar{width:3px;align-self:stretch;border-radius:3px}
 .gp-alerts strong{display:block;font-size:12.5px;font-weight:600}
 .gp-alerts small{color:var(--gp-mut);font-size:11px}
