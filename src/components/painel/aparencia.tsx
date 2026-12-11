@@ -221,7 +221,7 @@ export function BannerArte({ tema, cor, className }: { tema: Tema; cor: string; 
     );
   }
   return (
-    <svg className={className} viewBox="0 0 1460 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg className={className} viewBox="0 0 1460 160" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       {fundo}
       <rect width="1460" height="160" fill={`url(#${g("bg")})`} />
       {arte}
@@ -295,9 +295,11 @@ function ConfigPainel({ id, atual, temaPadrao, corPadrao, onPrevia, onFechar }: 
   const [salvando, setSalvando] = useState(false);
   const cor = corOk(rascunho.cor) ? rascunho.cor! : corPadrao;
 
+  const ultimo = useRef<Aparencia>(atual);
   const mudar = (parcial: Partial<Aparencia>) => {
-    const novo = { ...rascunho, ...parcial };
+    const novo = { ...ultimo.current, ...parcial };
     for (const k of Object.keys(novo) as (keyof Aparencia)[]) if (novo[k] === undefined || novo[k] === "") delete novo[k];
+    ultimo.current = novo;
     setRascunho(novo);
     onPrevia(novo); // prévia ao vivo no cabeçalho
   };
@@ -450,7 +452,7 @@ export const APARENCIA_CSS = `
 .gp-engrenagem:hover{border-color:var(--gp-hdr-cor,#e5b54a);color:var(--gp-hdr-cor,#e5b54a)}
 
 .gp.gp-solto{position:static;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;container-type:normal}
-.gp-cfg-fundo{position:fixed;inset:0;z-index:60;background:#05060acc;backdrop-filter:blur(3px);display:flex;justify-content:flex-end}
+.gp-cfg-fundo{position:fixed;inset:0;z-index:2147483000;background:#05060acc;backdrop-filter:blur(3px);display:flex;justify-content:flex-end}
 .gp-cfg{width:min(440px,100vw);height:100%;overflow:auto;background:#0f1118;border-left:1px solid var(--gp-line2);padding:20px 22px 24px;color:var(--gp-txt);box-shadow:-30px 0 60px -30px #000;animation:gpEntra .2s ease-out}
 @keyframes gpEntra{from{transform:translateX(30px);opacity:0}}
 .gp-cfg-h{display:flex;align-items:center;gap:10px;color:var(--gp-gold)}
