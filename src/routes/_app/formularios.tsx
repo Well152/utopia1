@@ -62,7 +62,7 @@ function usePedidos(ativo: boolean) {
         .select("id,criado_em,autor,acao,conta,dados,status,resposta")
         .order("criado_em", { ascending: false })
         .limit(40);
-      if (vivo) setPedidos((data as Pedido[] | null) ?? []);
+      if (vivo) setPedidos(((data as Pedido[] | null) ?? []).filter((p) => (p.dados as { tipo?: string })?.tipo !== "chance-sorteio"));
     };
     ler();
     const canal = supabase
