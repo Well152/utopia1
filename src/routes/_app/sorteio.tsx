@@ -192,7 +192,7 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
           {placar.length ? (
             <div className="gp-tablewrap alto">
               <table className="gp-t">
-                <thead><tr><th>#</th><th>Pessoa</th><th className="r" title="Vitórias que o bot conta para a fila de prioridade">Vitórias</th><th className="r" title="Vezes que aparece como ganhador no canal">Histórico</th><th className="c">Agora</th></tr></thead>
+                <thead><tr><th>#</th><th>Pessoa</th><th className="r" title="Vitórias que o bot conta para a fila de prioridade">Vitórias</th><th className="r" title="Vezes que aparece como ganhador no canal">Histórico</th><th className="r" title="Sorteios em que a pessoa entrou">Participou</th><th className="c">Agora</th></tr></thead>
                 <tbody>
                   {placar.map((p) => (
                     <tr key={p.id}>
@@ -203,6 +203,7 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
                         <div className="gp-bar fina" style={{ width: 60, marginLeft: "auto" }}><i style={{ width: `${(p.wins / maxWins) * 100}%`, background: "var(--gp-roxo)" }} /></div>
                       </td>
                       <td className="r num dim">{p.historico ?? 0}</td>
+                      <td className="r num">{p.entrou}</td>
                       <td className="c"><Pill tom={TOM[p.agora] ?? "roxo"}>{p.agora}</Pill></td>
                     </tr>
                   ))}
