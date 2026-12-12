@@ -235,12 +235,58 @@ function Banner({ dados, recebidoEm, aparencia, onAparencia }: { dados: Dados | 
   );
 }
 
+function chavesNome(nome: string) {
+  const cheia = String(nome ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  const solta = cheia.replace(/[^\p{L}\p{N}]+/gu, "");
+  const latina = cheia.replace(/[^\p{Script=Latin}\p{N}]+/gu, "");
+  const chaves = [cheia];
+  if (solta.length >= 2) chaves.push(solta);
+  if (latina.length >= 2) chaves.push(latina);
+  return [...new Set(chaves.filter(Boolean))];
+}
+
+/** A print conta como doação mesmo se a planilha ainda não marcou SIM, ou se o nome veio com símbolo diferente. */
+function elencoComPrints(d: Dados): PessoaLista[] {
+  const ouro = new Map<string, number>();
+  const tem = new Set<string>();
+  for (const pr of d.prints ?? []) {
+    const valor = Number(pr.gold) || 0;
+    for (const bruto of [pr.servidor, pr.discord]) {
+      for (const k of chavesNome(bruto)) {
+        tem.add(k);
+        ouro.set(k, Math.max(ouro.get(k) || 0, valor));
+      }
+    }
+  }
+  const ouroDe = (nome: string) => {
+    for (const k of chavesNome(nome)) if (ouro.has(k)) return ouro.get(k) || 0;
+    return null;
+  };
+  const temDe = (nome: string) => chavesNome(nome).some((k) => tem.has(k));
+  const base = d.lista.map((p) => {
+    if (!temDe(p.nome)) return p;
+    return { ...p, doou: true, gold: Number(p.gold) || ouroDe(p.nome) || 0 };
+  });
+  const ocupados = new Set(base.flatMap((p) => chavesNome(p.nome)));
+  const extras: PessoaLista[] = [];
+  const vistos = new Set<string>();
+  for (const pr of d.prints ?? []) {
+    const nome = String(pr.servidor || pr.discord || "").trim();
+    const chaves = chavesNome(nome);
+    if (!nome || chaves.some((k) => ocupados.has(k) || vistos.has(k))) continue;
+    chaves.forEach((k) => vistos.add(k));
+    extras.push({ nome, tipo: "Sem cadastro", doou: true, cargo: "Pela print", credito: 0, gold: Number(pr.gold) || 0, cadastro: "Não" });
+  }
+  return [...base, ...extras];
+}
+
 function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: string; tipo: string; status: string } }) {
   const termo = filtros.busca.trim().toLowerCase();
   const bate = (nome: string) => !termo || String(nome ?? "").toLowerCase().includes(termo);
   const ativo = !!termo || filtros.cargo !== "Todos" || filtros.tipo !== "Todos" || filtros.status !== "Todos";
   const chave = (n: string) => String(n ?? "").trim().toLowerCase();
-  const tipoDe = new Map(d.lista.map((p) => [chave(p.nome), p.tipo]));
+  const fonte = useMemo(() => elencoComPrints(d), [d]);
+  const tipoDe = new Map(fonte.map((p) => [chave(p.nome), p.tipo]));
   const passa = (p: { nome: string; cargo: string; doou: boolean }) => {
     const t = tipoDe.get(chave(p.nome)) ?? "Sem cadastro";
     return (
@@ -253,7 +299,7 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
         (filtros.status === "S/ cadastro" && t === "Sem cadastro"))
     );
   };
-  const lista = d.lista.filter(passa).sort((a, b) => Number(a.doou) - Number(b.doou) || a.nome.localeCompare(b.nome));
+  const lista = fonte.filter(passa).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   const nomes = new Set(lista.map((p) => chave(p.nome)));
   const noFiltro = (nome: string) => !ativo || nomes.has(chave(nome));
   const elenco = ativo ? d.elenco.filter(passa) : d.elenco;
@@ -286,6 +332,7 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
   const ranking = d.ranking.filter((r) => noFiltro(r.nome));
   const movimentos = d.movimentos.filter((m) => noFiltro(m.nome));
   const [alertaAberto, setAlertaAberto] = useState("");
+  const [vista, setVista] = useState("Todos");
   const quemDoAlerta = (titulo: string): string[] | null => {
     const daPrint = (sit: string) => [...new Set(d.prints.filter((p) => p.situacao === sit).map((p) => p.servidor))];
     if (/repetida/i.test(titulo)) return daPrint("Repetida");
@@ -312,7 +359,7 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
     <div className="gp-body">
       {ativo ? (
         <div className="gp-filtro-info">
-          Mostrando <b>{lista.length}</b> de {d.lista.length} jogadores · números, gráficos de cargo, ranking, cobrança e prints abaixo seguem o filtro
+          Mostrando <b>{lista.length}</b> de {fonte.length} jogadores · números, gráficos de cargo, ranking, cobrança e prints abaixo seguem o filtro
         </div>
       ) : null}
       {/* KPIs */}
@@ -442,30 +489,24 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
       </section>
 
       {/* Elenco, prints, movimentos */}
-      <section className="gp-row gp-row-c">
-        <Card icone={<ClipboardList size={15} />} titulo="Elenco"
-          meta={<span className="gp-chips"><span className="gp-pill ok">{lista.filter((p) => p.doou).length} doaram</span><span className="gp-pill no">{lista.filter((p) => !p.doou).length} faltam</span><button type="button" className="gp-btn" onClick={exportar}><Download size={13} /> CSV</button></span>}>
-          {lista.length ? (
-            <div className="gp-tablewrap alto">
-              <table className="gp-t">
-                <thead><tr><th>Nome</th><th className="c">Tipo</th><th className="r">Crédito</th><th className="r">Gold</th><th className="c">Doação</th></tr></thead>
-                <tbody>
-                  {lista.map((p) => (
-                    <tr key={p.nome}>
-                      <td><Nome nome={p.nome} sub={p.cargo} /></td>
-                      <td className="c"><span className={`gp-pill ${TIPO[p.tipo]}`}>{p.tipo === "Sem cadastro" ? "S/ cadastro" : p.tipo}</span></td>
-                      <td className="r num" style={{ color: p.credito ? "var(--gp-blue)" : "var(--gp-dim)" }}>{fmt(p.credito)}</td>
-                      <td className="r num" style={{ color: p.gold && p.gold < d.meta ? "var(--gp-warn)" : p.gold ? "var(--gp-txt)" : "var(--gp-dim)" }}>{p.gold ? fmt(p.gold) : "—"}</td>
-                      <td className="c"><span className={`gp-pill ${p.doou ? "ok" : "no"}`}>{p.doou ? "Doou" : "Falta"}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <Card icone={<ClipboardList size={15} />} titulo="Elenco"
+        meta={<span className="gp-chips"><span className="gp-pill ok">{lista.filter((p) => p.doou).length} doaram</span><span className="gp-pill no">{lista.filter((p) => !p.doou).length} faltam</span><span className="gp-pill gold">{fmt(lista.reduce((s, p) => s + (Number(p.gold) || 0), 0))} gold</span><button type="button" className="gp-btn" onClick={exportar}><Download size={13} /> CSV</button></span>}>
+        <div className="gp-vista" role="tablist">
+          {["Todos", "Doou", "Falta", "Main", "Alt"].map((op) => (
+            <button key={op} type="button" role="tab" aria-selected={vista === op} className={vista === op ? "on" : ""} onClick={() => setVista(op)}>{op}</button>
+          ))}
+        </div>
+        {(() => {
+          const grade = lista.filter((p) => vista === "Todos" || (vista === "Doou" ? p.doou : vista === "Falta" ? !p.doou : p.tipo === vista));
+          return grade.length ? (
+            <div className="gp-grade">
+              {grade.map((p) => <CartaoPessoa key={`${p.nome}-${p.tipo}`} p={p} />)}
             </div>
-          ) : <Vazio texto="Ninguém neste filtro." />}
-        </Card>
+          ) : <Vazio texto="Ninguém neste filtro." />;
+        })()}
+      </Card>
 
-        <div className="gp-stack">
+      <section className="gp-row gp-row-c">
           <Card icone={<ImageIcon size={15} />} titulo="Prints do clã" meta={`${prints.length} prints`}>
             {prints.length ? (
               <div className="gp-tablewrap">
@@ -500,7 +541,6 @@ function Corpo({ d, filtros }: { d: Dados; filtros: { busca: string; cargo: stri
               </ul>
             ) : <Vazio texto="Sem movimentos ainda." />}
           </Card>
-        </div>
       </section>
     </div>
   );
@@ -540,6 +580,28 @@ function Kpi({ icone, cor, rotulo, valor, chip, barra, rodape, destaque }: {
 function Delta({ v, sufixo = "", texto }: { v: number; sufixo?: string; texto: string }) {
   const sobe = v >= 0;
   return <span><b className={sobe ? "up" : "down"}>{sobe ? "▲" : "▼"} {Math.abs(Math.round(v))}{sufixo}</b> {texto}</span>;
+}
+
+function CartaoPessoa({ p }: { p: PessoaLista }) {
+  const fotos = useContext(Fotos);
+  const foto = fotos[String(p.nome ?? "").trim().toLowerCase()];
+  const [falhou, setFalhou] = useState(false);
+  const conferir = p.doou && !(Number(p.gold) > 0);
+  const estado = !p.doou ? "falta" : conferir ? "conferir" : "doou";
+  const temFoto = !!foto && !falhou && /^https:\/\/(cdn|media)\.discordapp\.(com|net)\//.test(foto);
+  return (
+    <article className={`gp-pessoa ${estado}`}>
+      <span className="av">
+        {temFoto ? <img src={foto} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFalhou(true)} /> : iniciais(p.nome)}
+      </span>
+      <strong title={p.nome}>{p.nome}</strong>
+      <span className="cargo">{p.cargo || "Sem cargo"}</span>
+      {Number(p.gold) > 0 ? <span className="ouro num">{fmt(p.gold)}</span> : <span className="ouro vazio"> </span>}
+      <span className={`gp-pill ${estado === "doou" ? "ok" : estado === "conferir" ? "warn" : "no"}`}>
+        {estado === "doou" ? "Doou" : estado === "conferir" ? "Chegou a print" : "Falta"}
+      </span>
+    </article>
+  );
 }
 
 function Nome({ nome, sub }: { nome: string; sub?: string }) {
@@ -790,7 +852,22 @@ border:1px solid var(--gp-line);border-radius:16px;overflow:hidden;box-shadow:0 
 .gp-pill.ok{color:var(--gp-ok);background:#4fc9951a}.gp-pill.no{color:var(--gp-no);background:#ec7a741a}
 .gp-pill.warn{color:var(--gp-warn);background:#eea64a1a}.gp-pill.gold{color:var(--gp-gold);background:#e5b54a1a}
 .gp-pill.blue{color:var(--gp-blue);background:#7ca6ff1a}.gp-pill.roxo{color:var(--gp-roxo);background:#a48bf61a}
-.gp-chips{display:inline-flex;align-items:center;gap:6px}
+.gp-chips{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.gp-vista{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.gp-vista button{height:24px;padding:0 9px;border-radius:8px;border:1px solid var(--gp-line2);background:var(--gp-bg);color:var(--gp-mut);font-size:11px;font-weight:650;cursor:pointer}
+.gp-vista button.on{border-color:#a48bf6;color:#ece7ff;background:#a48bf622}
+.gp-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;max-height:460px;overflow:auto;padding:2px 2px 4px}
+.gp-pessoa{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:8px 6px 9px;border-radius:12px;background:var(--gp-s2);border:1px solid var(--gp-line);border-left-width:3px;text-align:center}
+.gp-pessoa.doou{border-left-color:var(--gp-ok)}
+.gp-pessoa.conferir{border-left-color:var(--gp-warn)}
+.gp-pessoa.falta{border-left-color:#3a3140}
+.gp-pessoa .av{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;overflow:hidden;font-size:11px;font-weight:700;color:var(--gp-gold2);background:linear-gradient(145deg,#2a2312,#1a1d28);border:1px solid #3a2f14}
+.gp-pessoa .av img{width:100%;height:100%;object-fit:cover;display:block}
+.gp-pessoa strong{max-width:100%;font-size:11.5px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gp-pessoa .cargo{max-width:100%;padding:1px 6px;border-radius:999px;background:#a48bf61f;color:#cbbefc;font-size:9.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gp-pessoa .ouro{min-height:16px;color:var(--gp-gold);font-size:14px;font-weight:750;line-height:1}
+.gp-pessoa .ouro.vazio{visibility:hidden}
+.gp-pessoa .gp-pill{font-size:10px;padding:1px 7px}
 .gp-btn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:8px;border:1px solid var(--gp-line2);background:var(--gp-bg);color:var(--gp-txt);font-size:11.5px;cursor:pointer}
 .gp-btn:hover{border-color:var(--gp-gold);color:var(--gp-gold2)}
 .gp-link{color:var(--gp-gold);font-weight:600;font-size:12px;text-decoration:none}.gp-link:hover{text-decoration:underline}
@@ -811,5 +888,5 @@ border:1px solid var(--gp-line);border-radius:16px;overflow:hidden;box-shadow:0 
 /* responsivo pelo tamanho do painel (não da tela) */
 @container (max-width:1180px){.gp-kpis{grid-template-columns:repeat(3,1fr)}.gp-kpis>:first-child{grid-column:span 3}.gp-row-a,.gp-row-b{grid-template-columns:1fr 1fr}.gp-row-a>:first-child,.gp-row-b>:first-child{grid-column:span 2}}
 @container (max-width:860px){.gp-row-c{grid-template-columns:1fr}.gp-meta{width:100%}.gp-meta div{flex:1}}
-@container (max-width:640px){.gp-kpis{grid-template-columns:1fr 1fr}.gp-kpis>:first-child{grid-column:span 2}.gp-row-a,.gp-row-b{grid-template-columns:1fr}.gp-row-a>:first-child,.gp-row-b>:first-child{grid-column:auto}.gp-hdr,.gp-toolbar,.gp-body{padding-left:16px;padding-right:16px}.gp-hdr h1{font-size:22px}.gp-hdr h1 span{display:block;margin:4px 0 0}}
+@container (max-width:640px){.gp-grade{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.gp-kpis{grid-template-columns:1fr 1fr}.gp-kpis>:first-child{grid-column:span 2}.gp-row-a,.gp-row-b{grid-template-columns:1fr}.gp-row-a>:first-child,.gp-row-b>:first-child{grid-column:auto}.gp-hdr,.gp-toolbar,.gp-body{padding-left:16px;padding-right:16px}.gp-hdr h1{font-size:22px}.gp-hdr h1 span{display:block;margin:4px 0 0}}
 `;
