@@ -146,32 +146,77 @@ export function themeVars(s: SiteSettings): React.CSSProperties {
   return vars as React.CSSProperties;
 }
 
-export function useSiteSettings() {
-  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SETTINGS);
-  const [loaded, setLoaded] = useState(false);
+/*
+ * Loja única das configurações do site.
+ * Antes, cada componente que usava o hook (inclusive cada ThemedIcon) baixava a
+ * linha inteira de site_settings — que tem o fundo e o logo em base64 (~2,4 MB) —
+ * e abria seu próprio canal realtime. Isso estourava o egress do Supabase.
+ * Agora: 1 download por aba, guardado no navegador; nas visitas seguintes só
+ * conferimos `updated_at` (poucos bytes) e baixamos de novo apenas se mudou.
+ */
+const CACHE_KEY = "site-settings-cache-v1";
+type Store = { settings: SiteSettings; loaded: boolean };
+let store: Store = { settings: DEFAULT_SETTINGS, loaded: false };
+const listeners = new Set<(s: Store) => void>();
+let started = false;
 
+function normalize(data: Partial<SiteSettings>): SiteSettings {
+  const next = { ...DEFAULT_SETTINGS, ...(data as SiteSettings) };
+  next.icon_overrides = typeof next.icon_overrides === "object" && next.icon_overrides ? next.icon_overrides : {};
+  return next;
+}
+function publish(next: Store) {
+  store = next;
+  for (const l of listeners) l(store);
+}
+async function fetchFull(stamp: string | null) {
+  const { data } = await supabase.from("site_settings").select(COLS).maybeSingle();
+  if (data) {
+    const settings = normalize(data as Partial<SiteSettings>);
+    publish({ settings, loaded: true });
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ stamp, data })); } catch { /* cota cheia: segue sem cache */ }
+  } else publish({ ...store, loaded: true });
+}
+async function sync() {
+  const { data: head } = await supabase.from("site_settings").select("updated_at").maybeSingle();
+  const stamp = (head as { updated_at?: string } | null)?.updated_at ?? null;
+  let cached: { stamp: string | null; data: Partial<SiteSettings> } | null = null;
+  try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null"); } catch { cached = null; }
+  if (cached && stamp && cached.stamp === stamp) {
+    if (!store.loaded) publish({ settings: normalize(cached.data), loaded: true });
+    return;
+  }
+  await fetchFull(stamp);
+}
+function start() {
+  if (started || typeof window === "undefined") return;
+  started = true;
+  // mostra o cache na hora (sem esperar a rede)
+  try {
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null");
+    if (cached?.data) publish({ settings: normalize(cached.data), loaded: true });
+  } catch { /* */ }
+  void sync();
+  supabase
+    .channel("settings-live")
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "site_settings" }, () => void sync())
+    .subscribe();
+}
+
+/** Força recarregar (usado depois de salvar no painel de aparência). */
+export function reloadSiteSettings() {
+  return sync();
+}
+
+export function useSiteSettings() {
+  const [state, setState] = useState<Store>(store);
   useEffect(() => {
-    let active = true;
-    async function load() {
-      const { data } = await supabase.from("site_settings").select(COLS).maybeSingle();
-      if (!active) return;
-      if (data) {
-        const next = { ...DEFAULT_SETTINGS, ...(data as SiteSettings) };
-        next.icon_overrides = typeof next.icon_overrides === "object" && next.icon_overrides ? next.icon_overrides : {};
-        setSettings(next);
-      }
-      setLoaded(true);
-    }
-    load();
-    const ch = supabase
-      .channel(`settings-live-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "site_settings" }, () => load());
-    ch.subscribe();
+    listeners.add(setState);
+    setState(store);
+    start();
     return () => {
-      active = false;
-      supabase.removeChannel(ch);
+      listeners.delete(setState);
     };
   }, []);
-
-  return { settings, loaded };
+  return state;
 }

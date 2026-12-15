@@ -70,6 +70,7 @@ export function AppearanceEditor() {
     const { error } = await supabase
       .from("site_settings")
       .update({
+        updated_at: new Date().toISOString(), // invalida o cache das configurações nos navegadores
         site_name: form.site_name.trim() || "Utopia",
         tagline: form.tagline.trim() || "Painel de spawns semanais",
         logo_url: form.logo_url?.trim() || null,

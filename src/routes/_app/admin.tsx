@@ -362,6 +362,7 @@ function SiteCustomization() {
     const { error } = await supabase
       .from("site_settings")
       .update({
+        updated_at: new Date().toISOString(), // invalida o cache das configurações nos navegadores
         site_name: form.site_name.trim() || DEFAULT_SETTINGS.site_name,
         tagline: form.tagline.trim(),
         accent_hue: Number(form.accent_hue) || DEFAULT_SETTINGS.accent_hue,
