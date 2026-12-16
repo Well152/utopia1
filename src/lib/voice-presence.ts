@@ -18,7 +18,7 @@ export const uidOf = (key: string) => key.split("|")[0];
 
 /**
  * Converte o presenceState (chaves "uid|aba") numa lista com 1 entrada por pessoa.
- * Se a pessoa tem várias abas, vale a que entrou numa call por último.
+ * Se a pessoa tem várias abas, vale a atualização mais recente.
  */
 export function voiceOccupants(state: Record<string, VoicePresence[]>): VoiceOccupant[] {
   const best = new Map<string, VoicePresence>();
@@ -26,7 +26,8 @@ export function voiceOccupants(state: Record<string, VoicePresence[]>): VoiceOcc
     const uid = uidOf(key);
     for (const meta of metas) {
       const cur = best.get(uid);
-      const score = (m: VoicePresence) => (m.voice ? 1e15 : 0) + (m.at ?? 0);
+      // vale a ação mais recente (sair depois de entrar ganha de uma entrada antiga)
+      const score = (m: VoicePresence) => m.at ?? 0;
       if (!cur || score(meta) > score(cur)) best.set(uid, meta);
     }
   }

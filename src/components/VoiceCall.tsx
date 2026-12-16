@@ -33,9 +33,10 @@ const ICE: RTCConfiguration = {
 };
 
 const QUALITY = {
-  "720p": { width: 1280, height: 720, frameRate: 30, bitrate: 2_500_000 },
-  "1080p": { width: 1920, height: 1080, frameRate: 30, bitrate: 4_500_000 },
-  "texto": { width: 1920, height: 1080, frameRate: 8, bitrate: 2_000_000 },
+  "1080p": { label: "1080p · 30 fps", hint: "Recomendado", width: 1920, height: 1080, frameRate: 30, bitrate: 6_000_000, motion: true },
+  "1080p60": { label: "1080p · 60 fps", hint: "Jogo fluido (internet boa)", width: 1920, height: 1080, frameRate: 60, bitrate: 9_000_000, motion: true },
+  "720p60": { label: "720p · 60 fps", hint: "Fluido com internet média", width: 1280, height: 720, frameRate: 60, bitrate: 4_500_000, motion: true },
+  "texto": { label: "Texto nítido", hint: "Inventário, mapa, planilha", width: 2560, height: 1440, frameRate: 10, bitrate: 5_000_000, motion: false },
 } as const;
 type Quality = keyof typeof QUALITY;
 
@@ -63,6 +64,21 @@ function chime(kind: "join" | "leave" | "mute" | "unmute") {
   } catch { /* sem áudio */ }
 }
 
+/** taxa máxima, prioridade e o que sacrificar quando a internet aperta */
+async function tuneSender(sender: RTCRtpSender, q: Quality) {
+  const cfg = QUALITY[q];
+  try {
+    const p = sender.getParameters();
+    if (!p.encodings?.length) p.encodings = [{}];
+    p.encodings[0].maxBitrate = cfg.bitrate;
+    p.encodings[0].maxFramerate = cfg.frameRate;
+    p.encodings[0].priority = "high";
+    p.encodings[0].networkPriority = "high";
+    (p as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference = cfg.motion ? "maintain-framerate" : "maintain-resolution";
+    await sender.setParameters(p);
+  } catch { /* alguns navegadores não aceitam todos os campos */ }
+}
+
 export const VoiceCall = forwardRef<VoiceCallHandle, {
   room: string;
   title: string;
@@ -76,7 +92,11 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
   const [muted, setMuted] = useState(false);
   const [deafened, setDeafened] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [quality, setQuality] = useState<Quality>("720p");
+  const [quality, setQuality] = useState<Quality>(() => {
+    try { const q = localStorage.getItem("neutropia-quality") as Quality | null; return q && q in QUALITY ? q : "1080p"; } catch { return "1080p"; }
+  });
+  const qualityRef = useRef<Quality>(quality);
+  qualityRef.current = quality;
   const [qOpen, setQOpen] = useState(false);
   const [peers, setPeers] = useState<Record<string, Peer>>({});
   const [speaking, setSpeaking] = useState<Record<string, boolean>>({});
@@ -131,6 +151,15 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
     }, 160);
 
     const send = (msg: Signal) => void chRef.current?.send({ type: "broadcast", event: "signal", payload: msg });
+    // VP9/AV1 deixam a tela bem mais nítida que o VP8 padrão na mesma banda
+    const preferCodecs = (tr: RTCRtpTransceiver) => {
+      try {
+        const caps = RTCRtpReceiver.getCapabilities?.("video")?.codecs;
+        if (!caps?.length || !tr.setCodecPreferences) return;
+        const rank = (m: string) => (/vp9/i.test(m) ? 0 : /av1/i.test(m) ? 1 : /h264/i.test(m) ? 2 : /vp8/i.test(m) ? 3 : 4);
+        tr.setCodecPreferences([...caps].sort((a, b) => rank(a.mimeType) - rank(b.mimeType)));
+      } catch { /* navegador sem suporte */ }
+    };
 
     const connect = (id: string) => {
       const existing = conns.current.get(id);
@@ -145,7 +174,8 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
       // quem puxa a ligação reserva o canal de vídeo da tela
       if (me.id < id) {
         const tr = pc.addTransceiver("video", { direction: "sendrecv" });
-        if (screenRef.current) void tr.sender.replaceTrack(screenRef.current.getVideoTracks()[0] ?? null);
+        preferCodecs(tr);
+        if (screenRef.current) void tr.sender.replaceTrack(screenRef.current.getVideoTracks()[0] ?? null).then(() => tuneSender(tr.sender, qualityRef.current));
       }
       pc.onicecandidate = (e) => e.candidate && send({ kind: "ice", from: me.id, to: id, cand: e.candidate.toJSON() });
       pc.onnegotiationneeded = async () => {
@@ -163,8 +193,8 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
           meter(id, stream);
         } else {
           // o outro lado reservou o vídeo: passa a enviar por ele também
-          if (transceiver.direction !== "sendrecv") transceiver.direction = "sendrecv";
-          if (screenRef.current) void transceiver.sender.replaceTrack(screenRef.current.getVideoTracks()[0] ?? null);
+          if (transceiver.direction !== "sendrecv") { preferCodecs(transceiver); transceiver.direction = "sendrecv"; }
+          if (screenRef.current) void transceiver.sender.replaceTrack(screenRef.current.getVideoTracks()[0] ?? null).then(() => tuneSender(transceiver.sender, qualityRef.current));
           c.video = new MediaStream([track]);
           setStreams((s) => ({ ...s, [id]: c.video }));
         }
@@ -299,22 +329,18 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
   };
   async function applyQuality(q: Quality, track?: MediaStreamTrack) {
     const cfg = QUALITY[q];
+    try { localStorage.setItem("neutropia-quality", q); } catch { /* */ }
     const t = track ?? screenRef.current?.getVideoTracks()[0];
     if (!t) return;
-    t.contentHint = q === "texto" ? "detail" : "motion";
-    await t.applyConstraints({ width: { ideal: cfg.width }, height: { ideal: cfg.height }, frameRate: { ideal: cfg.frameRate } }).catch(() => {});
-    for (const s of videoSenders()) {
-      const p = s.getParameters();
-      if (!p.encodings?.length) p.encodings = [{}];
-      p.encodings[0].maxBitrate = cfg.bitrate;
-      await s.setParameters(p).catch(() => {});
-    }
+    t.contentHint = cfg.motion ? "motion" : "detail";
+    await t.applyConstraints({ width: { ideal: cfg.width }, height: { ideal: cfg.height }, frameRate: { ideal: cfg.frameRate, max: cfg.frameRate } }).catch(() => {});
+    await Promise.all(videoSenders().map((s) => tuneSender(s, q)));
   }
   async function startShare() {
     try {
       const cfg = QUALITY[quality];
       const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { width: { ideal: cfg.width }, height: { ideal: cfg.height }, frameRate: { ideal: cfg.frameRate } },
+        video: { width: { ideal: cfg.width }, height: { ideal: cfg.height }, frameRate: { ideal: cfg.frameRate, max: cfg.frameRate } },
         audio: false,
       });
       const track = stream.getVideoTracks()[0];
@@ -365,53 +391,68 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
         </div>
       </header>
 
-      <div ref={stageRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-        {main && (
-          <div className="group/s relative overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl">
+      {main ? (
+        // modo transmissão: a tela ocupa todo o espaço, participantes numa faixa embaixo
+        <div ref={stageRef} className="flex min-h-0 flex-1 flex-col gap-2 p-2 sm:p-3">
+          <div className="group/s relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl" onDoubleClick={toggleFull}>
             <ScreenVideo stream={streams[main.id]} muted />
-            <div className="absolute inset-x-0 top-0 flex items-center gap-2 bg-gradient-to-b from-black/70 to-transparent p-2.5">
+            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 bg-gradient-to-b from-black/75 to-transparent p-3 transition sm:opacity-0 sm:group-hover/s:opacity-100">
               <span className="rounded bg-destructive px-1.5 py-0.5 text-[10px] font-bold uppercase text-destructive-foreground">Ao vivo</span>
               <span className="text-xs font-semibold text-white">{main.id === me.id ? "Sua tela" : main.nome}</span>
+              <StreamInfo stream={streams[main.id]} />
               <span className="flex-1" />
-              <FullBtn />
+              <button type="button" title="Tela cheia (ou dois cliques)" onClick={toggleFull} className="pointer-events-auto grid h-8 w-8 place-items-center rounded-lg bg-black/50 text-white hover:bg-black/70">
+                <Maximize2 className="h-4 w-4" />
+              </button>
             </div>
           </div>
-        )}
-        {live.length > 1 && (
-          <div className="flex gap-2 overflow-x-auto">
-            {live.map((p) => (
-              <button key={p.id} type="button" onClick={() => setFocus(p.id)} className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${main?.id === p.id ? "border-primary bg-primary/15" : "border-white/10 bg-white/5"}`}>
-                <Eye className="h-3.5 w-3.5" /> {p.id === me.id ? "Sua tela" : p.nome}
-              </button>
-            ))}
+          <div className="flex shrink-0 gap-2 overflow-x-auto pb-0.5">
+            {everyone.map((p) => {
+              const talk = speaking[p.id] && !p.muted;
+              return (
+                <button type="button" key={p.id} onClick={() => p.sharing && setFocus(p.id)}
+                  className={`relative flex h-16 shrink-0 items-center gap-2 rounded-xl border-2 bg-white/[0.04] pl-2 pr-3 transition ${main.id === p.id ? "border-primary/60" : talk ? "border-success" : "border-white/5 hover:border-white/15"}`}>
+                  <Avatar url={p.avatar_url} nome={p.nome} className={`h-10 w-10 ${talk ? "ring-2 ring-success" : ""}`} />
+                  <span className="max-w-[9rem] text-left">
+                    <span className="block truncate text-xs font-semibold">{p.nome}{p.id === me.id ? " (você)" : ""}</span>
+                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                      {p.deafened ? <HeadphoneOff className="h-3 w-3 text-destructive" /> : p.muted ? <MicOff className="h-3 w-3 text-destructive" /> : <Mic className="h-3 w-3" />}
+                      {p.sharing ? <span className="font-bold text-destructive">{main.id === p.id ? "assistindo" : "ao vivo · ver"}</span> : talk ? "falando" : ""}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        )}
-        <div className={`grid gap-3 ${main ? "grid-cols-3 sm:grid-cols-4 xl:grid-cols-6" : everyone.length <= 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"}`}>
-          {everyone.map((p) => {
-            const talk = speaking[p.id] && !p.muted;
-            return (
-              <button type="button" key={p.id} onClick={() => p.sharing && setFocus(p.id)}
-                className={`relative grid place-items-center overflow-hidden rounded-2xl border-2 bg-gradient-to-br from-white/[0.06] to-white/[0.02] transition ${main ? "aspect-square" : "aspect-video"} ${talk ? "border-success shadow-[0_0_24px_-6px] shadow-success" : "border-white/5"}`}>
-                <div className={`rounded-full transition ${talk ? "ring-4 ring-success/60" : ""}`}>
-                  <Avatar url={p.avatar_url} nome={p.nome} className={main ? "h-12 w-12" : "h-20 w-20"} textClass="text-lg" />
-                </div>
-                <span className="absolute bottom-2 left-2 flex max-w-[85%] items-center gap-1 rounded-lg bg-black/60 px-2 py-0.5 text-xs font-semibold text-white backdrop-blur">
-                  {p.deafened ? <HeadphoneOff className="h-3 w-3 shrink-0 text-destructive" /> : p.muted && <MicOff className="h-3 w-3 shrink-0 text-destructive" />}
-                  <span className="truncate">{p.nome}{p.id === me.id ? " (você)" : ""}</span>
-                </span>
-                {p.sharing && <span className="absolute right-2 top-2 rounded bg-destructive px-1.5 py-0.5 text-[9px] font-bold uppercase text-destructive-foreground">Ao vivo</span>}
-              </button>
-            );
-          })}
         </div>
-        {everyone.length === 1 && status === "live" && (
-          <div className="mx-auto mt-2 max-w-sm rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center">
-            <p className="text-sm font-semibold">Você é o primeiro aqui 🎧</p>
-            <p className="mt-1 text-xs text-muted-foreground">Quem entrar neste canal de voz aparece aqui na hora.</p>
-            {onInvite && <button type="button" onClick={onInvite} className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"><UserPlus className="h-3.5 w-3.5" /> Copiar convite</button>}
+      ) : (
+        <div ref={stageRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+          <div className={`grid gap-3 ${everyone.length <= 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"}`}>
+            {everyone.map((p) => {
+              const talk = speaking[p.id] && !p.muted;
+              return (
+                <div key={p.id}
+                  className={`relative grid aspect-video place-items-center overflow-hidden rounded-2xl border-2 bg-gradient-to-br from-white/[0.06] to-white/[0.02] transition ${talk ? "border-success shadow-[0_0_24px_-6px] shadow-success" : "border-white/5"}`}>
+                  <div className={`rounded-full transition ${talk ? "ring-4 ring-success/60" : ""}`}>
+                    <Avatar url={p.avatar_url} nome={p.nome} className="h-20 w-20" textClass="text-lg" />
+                  </div>
+                  <span className="absolute bottom-2 left-2 flex max-w-[85%] items-center gap-1 rounded-lg bg-black/60 px-2 py-0.5 text-xs font-semibold text-white backdrop-blur">
+                    {p.deafened ? <HeadphoneOff className="h-3 w-3 shrink-0 text-destructive" /> : p.muted && <MicOff className="h-3 w-3 shrink-0 text-destructive" />}
+                    <span className="truncate">{p.nome}{p.id === me.id ? " (você)" : ""}</span>
+                  </span>
+                </div>
+              );
+            })}
           </div>
-        )}
-      </div>
+          {everyone.length === 1 && status === "live" && (
+            <div className="mx-auto mt-2 max-w-sm rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-center">
+              <p className="text-sm font-semibold">Você é o primeiro aqui 🎧</p>
+              <p className="mt-1 text-xs text-muted-foreground">Quem entrar neste canal de voz aparece aqui na hora.</p>
+              {onInvite && <button type="button" onClick={onInvite} className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"><UserPlus className="h-3.5 w-3.5" /> Copiar convite</button>}
+            </div>
+          )}
+        </div>
+      )}
 
       <footer className="relative flex items-center justify-center gap-2.5 border-t border-white/5 bg-black/20 p-3">
         <button type="button" onClick={toggleMute} title={muted ? "Ativar microfone" : "Silenciar"} className={`${btn} ${muted ? "bg-destructive text-destructive-foreground" : "bg-white/10 hover:bg-white/15"}`}>
@@ -430,13 +471,16 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
               <Settings className="h-4 w-4" />
             </button>
             {qOpen && (
-              <div className="absolute bottom-full left-0 mb-2 w-52 overflow-hidden rounded-xl border border-white/10 bg-card shadow-2xl">
+              <div className="absolute bottom-full left-0 mb-2 w-60 overflow-hidden rounded-xl border border-white/10 bg-card shadow-2xl">
                 <p className="border-b border-white/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Qualidade da transmissão</p>
                 {(Object.keys(QUALITY) as Quality[]).map((q) => (
                   <button key={q} type="button" onClick={() => { setQuality(q); setQOpen(false); void applyQuality(q); }}
-                    className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-white/5 ${quality === q ? "text-primary" : ""}`}>
-                    <span className="font-semibold">{q === "texto" ? "Texto nítido" : q}</span>
-                    <span className="text-muted-foreground">{q === "texto" ? "8 fps · planilhas, mapa" : `${QUALITY[q].frameRate} fps · jogo, vídeo`}</span>
+                    className={`flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-white/5 ${quality === q ? "bg-primary/10" : ""}`}>
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${quality === q ? "bg-primary" : "bg-white/15"}`} />
+                    <span>
+                      <span className={`block text-xs font-semibold ${quality === q ? "text-primary" : ""}`}>{QUALITY[q].label}</span>
+                      <span className="block text-[10px] text-muted-foreground">{QUALITY[q].hint}</span>
+                    </span>
                   </button>
                 ))}
               </div>
@@ -450,16 +494,10 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
     </div>
   );
 
-  function FullBtn() {
-    return (
-      <button type="button" title="Tela cheia" onClick={(e) => {
-        const box = (e.currentTarget.closest(".group\\/s") as HTMLElement | null) ?? stageRef.current;
-        if (document.fullscreenElement) void document.exitFullscreen();
-        else void box?.requestFullscreen?.();
-      }} className="grid h-7 w-7 place-items-center rounded-lg bg-black/50 text-white hover:bg-black/70">
-        <Maximize2 className="h-3.5 w-3.5" />
-      </button>
-    );
+  function toggleFull() {
+    const box = stageRef.current?.querySelector(".group\\/s") as HTMLElement | null;
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void box?.requestFullscreen?.();
   }
 });
 
@@ -468,5 +506,21 @@ function ScreenVideo({ stream, muted }: { stream: MediaStream; muted?: boolean }
   useEffect(() => {
     if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream;
   }, [stream]);
-  return <video ref={ref} autoPlay playsInline muted={muted} className="max-h-[60vh] w-full bg-black object-contain [:fullscreen_&]:max-h-none [:fullscreen_&]:h-full" />;
+  return <video ref={ref} autoPlay playsInline muted={muted} className="absolute inset-0 h-full w-full bg-black object-contain" />;
+}
+
+/** resolução e fps reais do que está chegando */
+function StreamInfo({ stream }: { stream: MediaStream }) {
+  const [info, setInfo] = useState("");
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const s = stream.getVideoTracks()[0]?.getSettings?.();
+      const v = document.querySelector<HTMLVideoElement>(".group\\/s video");
+      const w = v?.videoWidth || s?.width;
+      const h = v?.videoHeight || s?.height;
+      setInfo(w && h ? `${w}×${h}${s?.frameRate ? ` · ${Math.round(s.frameRate)} fps` : ""}` : "");
+    }, 1500);
+    return () => window.clearInterval(t);
+  }, [stream]);
+  return info ? <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/80">{info}</span> : null;
 }
