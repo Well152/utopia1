@@ -404,13 +404,20 @@ function Neutropia() {
                 {people.length > 0 && (
                   <div className="space-y-0.5 px-2 pb-2">
                     {people.map((u) => (
-                      <button key={u.id} type="button" onClick={() => { const p = profiles[u.id]; if (p) setCard(p); }}
+                      <div key={u.id} className="flex items-center gap-1">
+                      <button type="button" onClick={() => { const p = profiles[u.id]; if (p) setCard(p); }}
                         className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left text-xs text-muted-foreground transition hover:bg-white/5 hover:text-foreground">
                         <Avatar url={u.avatar_url} nome={u.nome} className="h-6 w-6 ring-2 ring-success/40" />
                         <span className={`min-w-0 flex-1 truncate ${u.id === user?.id ? "font-semibold text-foreground" : ""}`}>{u.nome}</span>
                         {u.deafened ? <HeadphoneOff className="h-3 w-3 text-destructive" /> : u.muted && <MicOff className="h-3 w-3 text-destructive" />}
-                        {u.sharing && <MonitorUp className="h-3 w-3 text-destructive" />}
                       </button>
+                      {u.sharing && (
+                        <button type="button" onClick={pick(() => openVoice(c))} title="Assistir a transmissão"
+                          className="flex shrink-0 items-center gap-1 rounded-md bg-destructive px-1.5 py-0.5 text-[9px] font-bold uppercase text-destructive-foreground hover:brightness-110">
+                          <MonitorUp className="h-3 w-3" /> {mine ? "Ver" : "Assistir"}
+                        </button>
+                      )}
+                      </div>
                     ))}
                   </div>
                 )}

@@ -103,6 +103,7 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
   const [streams, setStreams] = useState<Record<string, MediaStream>>({});
   const [focus, setFocus] = useState<string | null>(null);
   const [noMic, setNoMic] = useState(false);
+  const [net, setNet] = useState<Record<string, RTCPeerConnectionState>>({});
 
   const localRef = useRef<MediaStream | null>(null);
   const screenRef = useRef<MediaStream | null>(null);
@@ -203,8 +204,10 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
           setStreams((s) => ({ ...s, [id]: c.video }));
         }
       };
+      let retried = false;
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === "failed") pc.restartIce();
+        setNet((n) => ({ ...n, [id]: pc.connectionState }));
+        if (pc.connectionState === "failed" && !retried) { retried = true; pc.restartIce(); }
       };
       return c;
     };
@@ -215,6 +218,7 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
       c.audio.srcObject = null;
       conns.current.delete(id);
       setStreams((s) => { const n = { ...s }; delete n[id]; return n; });
+      setNet((x) => { const n = { ...x }; delete n[id]; return n; });
     };
 
     const onSignal = async (msg: Signal) => {
@@ -378,7 +382,15 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
 
   const everyone: Peer[] = [{ ...me, muted, deafened, sharing }, ...Object.values(peers)];
   // só mostra a tela de quem avisou que está transmitindo
-  const live = everyone.filter((p) => p.sharing && streams[p.id]);
+  const live = everyone.filter((p) => p.sharing && streams[p.id] && (p.id === me.id || net[p.id] === "connected"));
+  const liveWaiting = everyone.filter((p) => p.sharing && p.id !== me.id && !live.includes(p));
+  const netLabel = (id: string) => {
+    if (id === me.id) return null;
+    const st = net[id];
+    if (st === "connected") return null;
+    if (st === "failed" || st === "disconnected") return { bad: true, text: "sem conexão" };
+    return { bad: false, text: "conectando…" };
+  };
   const main = live.find((p) => p.id === focus) ?? live[0] ?? null;
   const statusText = status === "mic" ? "Pedindo o microfone…" : status === "connecting" ? "Conectando…" : status === "error" ? "Sem microfone" : `${everyone.length} na call`;
   const canShare = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
@@ -435,6 +447,16 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
         </div>
       ) : (
         <div ref={stageRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+          {liveWaiting.length > 0 && (
+            <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm">
+              <p className="font-bold">{liveWaiting.map((p) => p.nome).join(", ")} {liveWaiting.length > 1 ? "estão" : "está"} ao vivo</p>
+              {liveWaiting.some((p) => net[p.id] === "failed" || net[p.id] === "disconnected") ? (
+                <p className="mt-1 text-xs text-muted-foreground">Não deu para ligar direto com {liveWaiting.length > 1 ? "essas pessoas" : "essa pessoa"}: a internet de um de vocês está bloqueando a conexão (comum em 4G e em alguns provedores). Tente sair e entrar de novo; se continuar, precisa de um servidor de retransmissão.</p>
+              ) : (
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Conectando à transmissão…</p>
+              )}
+            </div>
+          )}
           <div className={`grid gap-3 ${everyone.length <= 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"}`}>
             {everyone.map((p) => {
               const talk = speaking[p.id] && !p.muted;
@@ -448,6 +470,12 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
                     {p.deafened ? <HeadphoneOff className="h-3 w-3 shrink-0 text-destructive" /> : p.muted && <MicOff className="h-3 w-3 shrink-0 text-destructive" />}
                     <span className="truncate">{p.nome}{p.id === me.id ? " (você)" : ""}</span>
                   </span>
+                  {netLabel(p.id) && (
+                    <span className={`absolute right-2 top-2 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${netLabel(p.id)!.bad ? "bg-destructive/80 text-white" : "bg-black/60 text-white/80"}`}>
+                      {!netLabel(p.id)!.bad && <Loader2 className="h-2.5 w-2.5 animate-spin" />}{netLabel(p.id)!.text}
+                    </span>
+                  )}
+                  {p.sharing && p.id !== me.id && <span className="absolute left-2 top-2 rounded bg-destructive px-1.5 py-0.5 text-[9px] font-bold uppercase text-destructive-foreground">Ao vivo</span>}
                 </div>
               );
             })}
