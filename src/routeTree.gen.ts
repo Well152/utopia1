@@ -28,6 +28,7 @@ import { Route as AppMembrosRouteImport } from './routes/_app/membros'
 import { Route as AppEstatisticasRouteImport } from './routes/_app/estatisticas'
 import { Route as AppPainelRouteImport } from './routes/_app/painel'
 import { Route as AppNickRouteImport } from './routes/_app/nick'
+import { Route as AppNeutropiaRouteImport } from './routes/_app/neutropia'
 import { Route as AppNftRouteImport } from './routes/_app/nft'
 import { Route as AppInvocacaoRouteImport } from './routes/_app/invocacao'
 import { Route as AppAdminRouteImport } from './routes/_app/admin'
@@ -128,6 +129,11 @@ const AppNickRoute = AppNickRouteImport.update({
   path: '/nick',
   getParentRoute: () => AppRoute,
 } as any)
+const AppNeutropiaRoute = AppNeutropiaRouteImport.update({
+  id: '/neutropia',
+  path: '/neutropia',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppNftRoute = AppNftRouteImport.update({
   id: '/nft',
   path: '/nft',
@@ -163,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/invocacao': typeof AppInvocacaoRoute
   '/nft': typeof AppNftRoute
   '/nick': typeof AppNickRoute
+  '/neutropia': typeof AppNeutropiaRoute
   '/painel': typeof AppPainelRoute
   '/perfil': typeof AppPerfilRoute
   '/ranking': typeof AppRankingRoute
@@ -188,6 +195,7 @@ export interface FileRoutesByTo {
   '/invocacao': typeof AppInvocacaoRoute
   '/nft': typeof AppNftRoute
   '/nick': typeof AppNickRoute
+  '/neutropia': typeof AppNeutropiaRoute
   '/painel': typeof AppPainelRoute
   '/perfil': typeof AppPerfilRoute
   '/ranking': typeof AppRankingRoute
@@ -215,6 +223,7 @@ export interface FileRoutesById {
   '/_app/invocacao': typeof AppInvocacaoRoute
   '/_app/nft': typeof AppNftRoute
   '/_app/nick': typeof AppNickRoute
+  '/_app/neutropia': typeof AppNeutropiaRoute
   '/_app/painel': typeof AppPainelRoute
   '/_app/perfil': typeof AppPerfilRoute
   '/_app/ranking': typeof AppRankingRoute
@@ -242,6 +251,7 @@ export interface FileRouteTypes {
     | '/invocacao'
     | '/nft'
     | '/nick'
+    | '/neutropia'
     | '/painel'
     | '/perfil'
     | '/ranking'
@@ -267,6 +277,7 @@ export interface FileRouteTypes {
     | '/invocacao'
     | '/nft'
     | '/nick'
+    | '/neutropia'
     | '/painel'
     | '/perfil'
     | '/ranking'
@@ -293,6 +304,7 @@ export interface FileRouteTypes {
     | '/_app/invocacao'
     | '/_app/nft'
     | '/_app/nick'
+    | '/_app/neutropia'
     | '/_app/painel'
     | '/_app/perfil'
     | '/_app/ranking'
@@ -455,6 +467,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppNickRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/neutropia': {
+      id: '/_app/neutropia'
+      path: '/neutropia'
+      fullPath: '/neutropia'
+      preLoaderRoute: typeof AppNeutropiaRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/nft': {
       id: '/_app/nft'
       path: '/nft'
@@ -498,6 +517,7 @@ interface AppRouteChildren {
   AppInvocacaoRoute: typeof AppInvocacaoRoute
   AppNftRoute: typeof AppNftRoute
   AppNickRoute: typeof AppNickRoute
+  AppNeutropiaRoute: typeof AppNeutropiaRoute
   AppPainelRoute: typeof AppPainelRoute
   AppPerfilRoute: typeof AppPerfilRoute
   AppRankingRoute: typeof AppRankingRoute
@@ -518,6 +538,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppInvocacaoRoute: AppInvocacaoRoute,
   AppNftRoute: AppNftRoute,
   AppNickRoute: AppNickRoute,
+  AppNeutropiaRoute: AppNeutropiaRoute,
   AppPainelRoute: AppPainelRoute,
   AppPerfilRoute: AppPerfilRoute,
   AppRankingRoute: AppRankingRoute,

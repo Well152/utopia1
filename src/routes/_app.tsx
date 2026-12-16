@@ -168,6 +168,7 @@ function AppLayout() {
       items: [
         ...(settings.show_invocations ? [{ to: "/invocacao", label: t("nav.invocations"), short: "Invocação", icon: "sparkles" }] : []),
         { to: "/nick", label: t("nav.searchNick"), short: "Nick", icon: "search" },
+        { to: "/neutropia", label: "Neutropia", short: "Neutropia", icon: "chat" },
         ...(settings.show_nft ? [{ to: "/nft", label: t("nav.nft"), short: "NFT", icon: "gem" }] : []),
         ...(meIsAdmin ? [{ to: "/admin", label: t("nav.admin"), short: "Admin", icon: "shield" }] : []),
       ],
