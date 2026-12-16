@@ -33,6 +33,65 @@ type Dados = {
 const TOM: Record<string, "ok" | "no" | "warn" | "gold" | "blue" | "roxo"> = {
   "na frente": "ok", espera: "warn", ganhou: "gold", participou: "blue", fora: "roxo", sem: "no",
 };
+const ROTULO_AGORA: Record<string, string> = {
+  "na frente": "na frente", espera: "fora até equilibrar", ganhou: "ganhou", participou: "participou", fora: "não entrou", sem: "sem chance",
+};
+
+/** Último pedido de chance que o owner fez pelo site, por pessoa. */
+type PedidoChance = { chance: number; status: string; resposta: string; em: number };
+function usePedidosChance(ativo: boolean) {
+  const [mapa, setMapa] = useState<Record<string, PedidoChance>>({});
+  const [versao, setVersao] = useState(0);
+  useEffect(() => {
+    if (!ativo) return;
+    let vivo = true;
+    supabase.from("cadastro_pedidos" as never).select("dados,status,resposta,criado_em")
+      .eq("dados->>tipo" as never, "chance-sorteio" as never).order("criado_em", { ascending: false }).limit(300)
+      .then(({ data }) => {
+        if (!vivo) return;
+        const m: Record<string, PedidoChance> = {};
+        for (const r of (data ?? []) as { dados: { user_id?: string; chance?: number }; status: string; resposta: string | null; criado_em: string }[]) {
+          const id = String(r.dados?.user_id ?? "");
+          if (!id || m[id]) continue;
+          m[id] = { chance: Number(r.dados?.chance ?? 1), status: r.status, resposta: r.resposta ?? "", em: new Date(r.criado_em).getTime() };
+        }
+        setMapa(m);
+      });
+    return () => { vivo = false; };
+  }, [ativo, versao]);
+  return { pedidos: mapa, recarregar: () => setVersao((v) => v + 1) };
+}
+
+/**
+ * Corrige o que vem do bot: vitória conta também quem ganhou no histórico do canal,
+ * e no sorteio aberto entra na frente quem tem MENOS vitórias (os outros ficam de fora até equilibrar).
+ */
+function normalizar(d: Dados, chanceDe: (id: string, padrao: number) => number): Dados {
+  const ganhos: Record<string, number> = {};
+  for (const h of d.historico) for (const g of h.ganhadores) ganhos[g.id] = (ganhos[g.id] ?? 0) + 1;
+  const winsDe = (id: string, w: number, hist?: number) => Math.max(w || 0, hist || 0, ganhos[id] ?? 0);
+  const f = d.foco;
+  let foco = f;
+  if (f) {
+    const aoVivo = f.status !== "encerrado";
+    const gente = f.participantes.map((p) => ({ ...p, wins: winsDe(p.id, p.wins), chance: chanceDe(p.id, p.chance ?? 1) }));
+    const comChance = gente.filter((p) => (p.chance ?? 1) > 0);
+    const piso = comChance.length ? Math.min(...comChance.map((p) => p.wins)) : 0;
+    for (const p of gente) {
+      if (aoVivo) p.situacao = (p.chance ?? 1) <= 0 ? "sem" : p.wins > piso ? "espera" : "na frente";
+    }
+    const frente = gente.filter((p) => p.situacao === "na frente");
+    const soma = frente.reduce((a, p) => a + (p.chance ?? 1), 0);
+    for (const p of gente) p.odds = p.situacao === "na frente" && soma ? Math.min(1, ((p.chance ?? 1) / soma) * Math.max(1, f.premios)) : 0;
+    const ordem: Record<string, number> = { "na frente": 0, espera: 1, sem: 2, ganhou: 0, participou: 1 };
+    gente.sort((a, b) => (ordem[a.situacao] ?? 9) - (ordem[b.situacao] ?? 9) || a.wins - b.wins || a.nome.localeCompare(b.nome, "pt"));
+    foco = { ...f, participantes: gente, naFrente: frente.length, espera: gente.filter((p) => p.situacao === "espera").length, chance: aoVivo && soma ? Math.min(1, Math.max(1, f.premios) / soma) : 0 };
+  }
+  const agoraPor = new Map((foco?.participantes ?? []).map((p) => [p.id, p.situacao]));
+  const placar = d.placar.map((p) => ({ ...p, wins: winsDe(p.id, p.wins, p.historico), chance: chanceDe(p.id, p.chance ?? 1), agora: agoraPor.get(p.id) ?? p.agora }))
+    .sort((a, b) => b.wins - a.wins || b.entrou - a.entrou || a.nome.localeCompare(b.nome, "pt"));
+  return { ...d, foco, placar, totais: { ...d.totais, vitorias: placar.reduce((a, p) => a + p.wins, 0) } };
+}
 const CHANCE = [
   { n: 0, rotulo: "Sem" },
   { n: 1, rotulo: "1x" },
@@ -87,7 +146,7 @@ function SorteioPage() {
       {dados ? (
         <FotosProvider value={dados.fotos ?? {}}>
           <style>{CSS_SORTEIO}</style>
-          <Corpo d={dados} busca={busca} quem={quem} ativo={ativo} />
+          <Corpo bruto={dados} recebidoEm={recebidoEm} busca={busca} quem={quem} ativo={ativo} />
         </FotosProvider>
       ) : null}
     </Pagina>
@@ -234,12 +293,26 @@ const CSS_SORTEIO = `
 .gs-chance button:disabled{opacity:.55;cursor:wait}
 .gs-chance small{margin-left:6px;font-size:10.5px;color:var(--gp-mut);max-width:90px}
 .gs-peso{font-size:12px;font-weight:750}
+.gs-placar{display:block}
+.gs-placar .gp-t td,.gs-placar .gp-t th{white-space:nowrap}
+.gs-dupla{display:grid;gap:16px;grid-template-columns:1.1fr 1fr}
+@container (max-width:900px){.gs-dupla{grid-template-columns:1fr}}
+.gs-gente{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))!important}
+.gs-gente .pessoa{padding:10px 12px}
+.gs-gente .gp-nome{max-width:100%;min-width:0}
+.gs-gente .gp-nome .tx{min-width:0;display:flex;flex-direction:column}
+.gs-gente .gp-nome strong,.gs-gente .gp-nome b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.gs-chance-box{display:inline-flex;flex-direction:column;align-items:center;gap:3px}
+.gs-chance button.zero.on{background:#f0627a;color:#fff}
+.gs-chance-box small{font-size:10.5px;font-weight:650;white-space:nowrap}
+.gs-chance-box small.esp{color:var(--gp-gold2)}
+.gs-chance-box small.err{color:#f0627a;cursor:help}
 .gs-peso.c0{color:var(--gp-mut)}
 .gs-peso.c2{color:var(--gp-gold2)}
 .gs-peso.c3{color:var(--gp-acc)}
 `;
 
-function EditorChance({ pessoa }: { pessoa: Pessoa }) {
+function EditorChance({ pessoa, pedido, onSalvo }: { pessoa: Pessoa; pedido?: PedidoChance & { valendo: boolean }; onSalvo: () => void }) {
   const { user } = useAuth();
   const atual = Math.max(0, Math.min(3, pessoa.chance ?? 1));
   const [escolha, setEscolha] = useState(atual);
@@ -272,22 +345,40 @@ function EditorChance({ pessoa }: { pessoa: Pessoa }) {
       setMsg(/row-level security|permission/i.test(error.message) ? "só o owner" : "não salvou");
       return;
     }
-    setMsg("no próximo");
+    setMsg("");
+    onSalvo();
   }
+  const estado = !pedido?.valendo ? null
+    : pedido.status === "pendente" ? { cls: "esp", txt: "aguardando o bot", tip: "O bot aplica em até 15 segundos quando está ligado." }
+    : pedido.status === "erro" || /não achei|nada mudou/i.test(pedido.resposta) ? { cls: "err", txt: "o bot não aplicou", tip: `Resposta do bot: ${pedido.resposta || "erro"}. O bot que está rodando parece desatualizado.` }
+    : null;
   return (
-    <span className="gs-chance" title="Chance no próximo sorteio, entre quem tem o mesmo número de vitórias">
-      {CHANCE.map((c) => (
-        <button key={c.n} type="button" className={c.n === escolha ? "on" : ""} disabled={ocupado} onClick={() => salvar(c.n)}>{c.rotulo}</button>
-      ))}
-      {msg ? <small>{msg}</small> : null}
+    <span className="gs-chance-box">
+      <span className="gs-chance" title="Chance no próximo sorteio, entre quem tem o mesmo número de vitórias">
+        {CHANCE.map((c) => (
+          <button key={c.n} type="button" className={`${c.n === escolha ? "on" : ""} ${c.n === 0 ? "zero" : ""}`} disabled={ocupado} onClick={() => salvar(c.n)}>{c.rotulo}</button>
+        ))}
+      </span>
+      {msg ? <small className="err">{msg}</small> : estado ? <small className={estado.cls} title={estado.tip}>● {estado.txt}</small> : null}
     </span>
   );
 }
 
-function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: string; ativo: boolean }) {
+function Corpo({ bruto, recebidoEm, busca, quem, ativo }: { bruto: Dados; recebidoEm: string; busca: string; quem: string; ativo: boolean }) {
   const { user } = useAuth();
   const { roles } = useRoles();
   const owner = !!user && (roles[user.id] ?? []).includes("owner");
+  const { pedidos, recarregar } = usePedidosChance(owner);
+  const painelEm = recebidoEm ? new Date(recebidoEm).getTime() : 0;
+  // pedido do owner mais novo que o último envio do bot: mostra o que ele escolheu
+  const pedidoDe = (id: string) => {
+    const p = pedidos[id];
+    return p ? { ...p, valendo: p.em > painelEm - 60_000 } : undefined;
+  };
+  const d = normalizar(bruto, (id, padrao) => {
+    const p = pedidoDe(id);
+    return p?.valendo && p.status !== "erro" ? p.chance : padrao;
+  });
   const agora = useRelogio();
   const f = d.foco;
   const noAtual = new Set((f?.participantes ?? []).map((p) => p.id));
@@ -340,11 +431,11 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
           </div>
           <div style={{ marginTop: 16 }}>
             {participantes.length ? (
-              <div className="gp-av-grid">
+              <div className="gp-av-grid gs-gente">
                 {participantes.map((p) => (
                   <div key={p.id} className="pessoa">
                     <Nome nome={p.nome} id={p.id} sub={`${p.wins} vitória${p.wins === 1 ? "" : "s"}${p.odds ? ` · ${Math.round(p.odds * 100)}%` : p.chance && p.chance !== 1 ? ` · ${rotuloChance(p.chance)}` : ""}`} />
-                    <span style={{ marginLeft: "auto" }}><Pill tom={TOM[p.situacao]}>{p.situacao}</Pill></span>
+                    <span style={{ marginLeft: "auto" }}><Pill tom={TOM[p.situacao]}>{ROTULO_AGORA[p.situacao] ?? p.situacao}</Pill></span>
                   </div>
                 ))}
               </div>
@@ -353,7 +444,7 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
         </Card>
       ) : null}
 
-      <section className="gp-row-3">
+      <section className="gs-placar">
         <Card icone={<Trophy size={15} />} titulo="Placar"
           meta={<span className="gp-chips"><Pill tom="roxo">{placar.length} pessoas</Pill><BotaoCsv nome="placar-sorteio" linhas={[["Nome", "ID", "Vitórias", "Participou", "Chance", "Agora"], ...placar.map((p) => [p.nome, p.id, p.wins, p.entrou, rotuloChance(p.chance ?? 1), p.agora])]} /></span>}>
           {placar.length ? (
@@ -370,8 +461,8 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
                         <div className="gp-bar fina" style={{ width: 60, marginLeft: "auto" }}><i style={{ width: `${(p.wins / maxWins) * 100}%`, background: "var(--gp-roxo)" }} /></div>
                       </td>
                       <td className="r num">{p.entrou}</td>
-                      <td className="c">{owner && idFoto(p.id) ? <EditorChance pessoa={p} /> : <span className={`gs-peso c${Math.max(0, Math.min(3, p.chance ?? 1))}`}>{rotuloChance(p.chance ?? 1)}</span>}</td>
-                      <td className="c"><Pill tom={TOM[p.agora] ?? "roxo"}>{p.agora}</Pill></td>
+                      <td className="c">{owner && idFoto(p.id) ? <EditorChance pessoa={p} pedido={pedidoDe(p.id)} onSalvo={recarregar} /> : <span className={`gs-peso c${Math.max(0, Math.min(3, p.chance ?? 1))}`}>{rotuloChance(p.chance ?? 1)}</span>}</td>
+                      <td className="c"><Pill tom={TOM[p.agora] ?? "roxo"}>{ROTULO_AGORA[p.agora] ?? p.agora}</Pill></td>
                     </tr>
                   ))}
                 </tbody>
@@ -379,7 +470,9 @@ function Corpo({ d, busca, quem, ativo }: { d: Dados; busca: string; quem: strin
             </div>
           ) : <Vazio texto="Ninguém neste filtro." />}
         </Card>
+      </section>
 
+      <section className="gs-dupla">
         <Card icone={<History size={15} />} titulo="Sorteios do bot" meta={`${historico.length} sorteios`}>
           {historico.length ? (
             <ul className="gp-hist">
