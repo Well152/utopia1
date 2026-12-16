@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Hash, Volume2, Plus, Trash2, Send, Users, Settings2, PhoneOff, MicOff, Signal, Loader2, Menu, Radio, Sparkles, Search, Smile, AtSign, Copy, X, Pencil, ChevronUp, Bell } from "lucide-react";
+import { Hash, Volume2, Plus, Trash2, Send, Users, Settings2, PhoneOff, MicOff, Mic, Headphones, HeadphoneOff, MonitorUp, MonitorX, ChevronDown, LogIn, Signal, Loader2, Menu, Radio, Sparkles, Search, Smile, AtSign, Copy, X, Pencil, ChevronUp, Bell } from "lucide-react";
 import { renderMessage, mentionsMe, EMOJIS } from "@/lib/neutropia-format";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { toast } from "sonner";
@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useRoles } from "@/hooks/use-roles";
 import { Avatar } from "@/components/Avatar";
 import { RoleBadge } from "@/components/RoleBadge";
-import { VoiceCall } from "@/components/VoiceCall";
+import { VoiceCall, type VoiceCallHandle, type VoiceState } from "@/components/VoiceCall";
 
 export const Route = createFileRoute("/_app/neutropia")({
   head: () => ({
@@ -33,7 +33,7 @@ type Profile = { id: string; nome: string; avatar_url: string | null; last_seen_
 const PAGE = 50;
 const READ_KEY = "neutropia-lastread";
 function readMarks(): Record<string, string> { try { return JSON.parse(localStorage.getItem(READ_KEY) ?? "{}"); } catch { return {}; } }
-type VoiceUser = { id: string; voice: string | null; nome: string; avatar_url: string | null; muted: boolean; sharing: boolean };
+type VoiceUser = { id: string; voice: string | null; nome: string; avatar_url: string | null; muted: boolean; sharing: boolean; deafened?: boolean };
 
 function Neutropia() {
   const { user } = useAuth();
@@ -53,7 +53,10 @@ function Neutropia() {
   const endRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<"text" | "voice">("text");
   const [drawer, setDrawer] = useState(false);
-  const [voiceState, setVoiceState] = useState({ muted: false, sharing: false });
+  const IDLE: VoiceState = { muted: false, deafened: false, sharing: false, status: "mic", count: 1 };
+  const [voiceState, setVoiceState] = useState<VoiceState>(IDLE);
+  const callRef = useRef<VoiceCallHandle>(null);
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [lobby, setLobby] = useState<VoiceUser[]>([]);
   const lobbyRef = useRef<RealtimeChannel | null>(null);
   const lobbyReady = useRef(false);
@@ -300,23 +303,30 @@ function Neutropia() {
     return () => { window.removeEventListener("online", resume); document.removeEventListener("visibilitychange", resume); lobbyReady.current = false; lobbyRef.current = null; supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
-  const lobbyPayload = useRef<Omit<VoiceUser, "id">>({ voice: null, nome: "", avatar_url: null, muted: false, sharing: false });
+  const lobbyPayload = useRef<Omit<VoiceUser, "id">>({ voice: null, nome: "", avatar_url: null, muted: false, sharing: false, deafened: false });
   function publishLobby() {
     if (lobbyReady.current) lobbyRef.current?.track(lobbyPayload.current);
   }
   useEffect(() => {
     if (!me) return;
-    lobbyPayload.current = { voice: voice?.id ?? null, nome: me.nome, avatar_url: me.avatar_url, ...voiceState };
+    lobbyPayload.current = { voice: voice?.id ?? null, nome: me.nome, avatar_url: me.avatar_url, muted: voiceState.muted, sharing: voiceState.sharing, deafened: voiceState.deafened };
     publishLobby();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voice?.id, me?.nome, me?.avatar_url, voiceState.muted, voiceState.sharing]);
+  }, [voice?.id, me?.nome, me?.avatar_url, voiceState.muted, voiceState.sharing, voiceState.deafened]);
 
   const inVoice = (cid: string) => lobby.filter((u) => u.voice === cid);
   function openVoice(c: Channel) {
-    if (voice?.id !== c.id) { setVoiceState({ muted: false, sharing: false }); setVoice(c); }
+    if (voice?.id !== c.id) {
+      if (voice) toast(`Você mudou para ${c.name}`, { icon: "🔊" });
+      setVoiceState(IDLE);
+      setVoice(c);
+    }
     setView("voice");
   }
-  function leaveVoice() { setVoice(null); setView("text"); setVoiceState({ muted: false, sharing: false }); }
+  function leaveVoice() {
+    if (voice) toast(`Você saiu de ${voice.name}`, { icon: "👋" });
+    setVoice(null); setView("text"); setVoiceState(IDLE);
+  }
 
   const roleColor = (uid: string) => ROLE_COLOR[topRole(uid) ?? ""] ?? "";
   const pick = (fn: () => void) => () => { fn(); setDrawer(false); };
@@ -337,37 +347,60 @@ function Neutropia() {
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto px-2.5 py-3">
-        <Section title="Canais de texto" canAdd={meIsAdmin} onAdd={() => setCreating("text")}>
+        <Section title="Canais de texto" canAdd={meIsAdmin} onAdd={() => setCreating("text")} closed={!!closed.text} onToggle={() => setClosed((x) => ({ ...x, text: !x.text }))}>
           {textChannels.map((c) => (
             <ChannelRow key={c.id} active={view === "text" && c.id === active} icon={<Hash className="h-4 w-4" />} name={c.name}
               unread={c.id === active ? 0 : unread[c.id] ?? 0} mention={!!mentioned[c.id]}
               onClick={pick(() => { setActive(c.id); setView("text"); })} canDelete={meIsAdmin} onDelete={() => removeChannel(c)} />
           ))}
         </Section>
-        <Section title="Canais de voz" canAdd={meIsAdmin} onAdd={() => setCreating("voice")}>
+        <Section title="Canais de voz" canAdd={meIsAdmin} onAdd={() => setCreating("voice")} closed={!!closed.voice} onToggle={() => setClosed((x) => ({ ...x, voice: !x.voice }))}>
           {channelsLoading && <Loader2 aria-label="Carregando canais" className="m-2 h-4 w-4 animate-spin text-muted-foreground" />}
           {!channelsLoading && channelsError && <div className="space-y-2 p-2 text-xs text-muted-foreground"><p>Não foi possível carregar os canais.</p><Button variant="outline" size="sm" onClick={loadChannels}>Tentar novamente</Button></div>}
           {!channelsLoading && !channelsError && !channels.length && <p className="p-2 text-xs text-muted-foreground">Nenhum canal ainda.</p>}
           {channels.length > 0 && lobbyStatus !== "SUBSCRIBED" && <p role="status" className="px-2 py-1 text-[11px] text-warning">{lobbyStatus === "CONNECTING" ? "Conectando às chamadas…" : "Reconectando às chamadas…"}</p>}
           {voiceChannels.map((c) => {
             const people = inVoice(c.id);
+            const mine = voice?.id === c.id;
+            const streaming = people.some((u) => u.sharing);
             return (
-              <ChannelRow key={c.id} active={view === "voice" && voice?.id === c.id} live={people.length > 0}
-                icon={<Volume2 className="h-4 w-4" />} name={c.name} count={people.length}
-                onClick={pick(() => openVoice(c))} canDelete={meIsAdmin} onDelete={() => removeChannel(c)}
-                extra={people.length ? (
-                  <div className="ml-4 mt-1 space-y-0.5 border-l border-success/30 pl-2.5">
+              <div key={c.id} className={`group/v rounded-xl border transition ${mine ? "border-success/40 bg-success/[0.08]" : people.length ? "border-white/10 bg-white/[0.03]" : "border-transparent hover:border-white/10 hover:bg-white/[0.03]"}`}>
+                <div className="flex items-center gap-2 px-2.5 py-2">
+                  <button type="button" onClick={pick(() => openVoice(c))} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${people.length ? "bg-success/20 text-success" : "bg-white/5 text-muted-foreground"}`}>
+                      <Volume2 className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className={`block truncate text-sm ${mine || people.length ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{c.name}</span>
+                      <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                        {people.length ? `${people.length} na call` : "vazio"}
+                        {streaming && <span className="rounded bg-destructive px-1 text-[8px] font-bold uppercase text-destructive-foreground">Ao vivo</span>}
+                      </span>
+                    </span>
+                  </button>
+                  {mine ? (
+                    <button type="button" onClick={leaveVoice} title="Sair" className="grid h-7 w-7 place-items-center rounded-lg text-destructive hover:bg-destructive/15"><PhoneOff className="h-3.5 w-3.5" /></button>
+                  ) : (
+                    <button type="button" onClick={pick(() => openVoice(c))} className="hidden items-center gap-1 rounded-lg bg-success px-2 py-1 text-[10px] font-bold text-success-foreground group-hover/v:inline-flex sm:inline-flex sm:opacity-0 sm:group-hover/v:opacity-100">
+                      <LogIn className="h-3 w-3" /> Entrar
+                    </button>
+                  )}
+                  {meIsAdmin && <button onClick={() => removeChannel(c)} className="hidden rounded p-0.5 text-muted-foreground hover:text-destructive group-hover/v:block" title="Apagar canal"><Settings2 className="h-3.5 w-3.5" /></button>}
+                </div>
+                {people.length > 0 && (
+                  <div className="space-y-0.5 px-2 pb-2">
                     {people.map((u) => (
-                      <button key={u.id} type="button" onClick={pick(() => openVoice(c))}
-                        className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs text-muted-foreground transition hover:bg-white/5 hover:text-foreground">
-                        <Avatar url={u.avatar_url} nome={u.nome} className="h-5 w-5 ring-1 ring-success/50" />
+                      <button key={u.id} type="button" onClick={() => { const p = profiles[u.id]; if (p) setCard(p); }}
+                        className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left text-xs text-muted-foreground transition hover:bg-white/5 hover:text-foreground">
+                        <Avatar url={u.avatar_url} nome={u.nome} className="h-6 w-6 ring-2 ring-success/40" />
                         <span className={`min-w-0 flex-1 truncate ${u.id === user?.id ? "font-semibold text-foreground" : ""}`}>{u.nome}</span>
-                        {u.muted && <MicOff className="h-3 w-3 text-destructive" />}
-                        {u.sharing && <span className="rounded bg-destructive px-1 text-[8px] font-bold uppercase text-destructive-foreground">Ao vivo</span>}
+                        {u.deafened ? <HeadphoneOff className="h-3 w-3 text-destructive" /> : u.muted && <MicOff className="h-3 w-3 text-destructive" />}
+                        {u.sharing && <MonitorUp className="h-3 w-3 text-destructive" />}
                       </button>
                     ))}
                   </div>
-                ) : null} />
+                )}
+              </div>
             );
           })}
         </Section>
@@ -389,15 +422,33 @@ function Neutropia() {
       </div>
 
       {voice && (
-        <div className="mx-2 mb-2 flex items-center gap-2 rounded-xl border border-success/30 bg-success/10 px-2.5 py-2">
-          <Signal className="h-4 w-4 animate-pulse text-success" />
-          <button type="button" onClick={pick(() => setView("voice"))} className="min-w-0 flex-1 text-left">
-            <p className="text-xs font-bold text-success">Voz conectada</p>
-            <p className="truncate text-[10px] text-muted-foreground">{voice.name}</p>
-          </button>
-          <button onClick={leaveVoice} className="grid h-8 w-8 place-items-center rounded-lg text-destructive transition hover:bg-destructive/15" title="Desconectar" aria-label="Desconectar">
-            <PhoneOff className="h-4 w-4" />
-          </button>
+        <div className="mx-2 mb-2 overflow-hidden rounded-xl border border-success/30 bg-success/[0.08]">
+          <div className="flex items-center gap-2 px-2.5 pt-2">
+            <Signal className={`h-4 w-4 ${voiceState.status === "live" ? "text-success" : "animate-pulse text-warning"}`} />
+            <button type="button" onClick={pick(() => setView("voice"))} className="min-w-0 flex-1 text-left">
+              <p className={`text-xs font-bold ${voiceState.status === "live" ? "text-success" : "text-warning"}`}>
+                {voiceState.status === "live" ? "Voz conectada" : voiceState.status === "error" ? "Sem microfone" : "Conectando…"}
+              </p>
+              <p className="truncate text-[10px] text-muted-foreground">{voice.name} · {voiceState.count} na call</p>
+            </button>
+            <button onClick={leaveVoice} className="grid h-8 w-8 place-items-center rounded-lg text-destructive transition hover:bg-destructive/15" title="Desconectar" aria-label="Desconectar">
+              <PhoneOff className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-1 p-2">
+            <button type="button" onClick={() => callRef.current?.toggleMute()}
+              className={`grid h-8 place-items-center rounded-lg transition ${voiceState.muted ? "bg-destructive/25 text-destructive" : "bg-white/5 hover:bg-white/10"}`} title={voiceState.muted ? "Ativar microfone" : "Silenciar"}>
+              {voiceState.muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
+            <button type="button" onClick={() => callRef.current?.toggleDeafen()}
+              className={`grid h-8 place-items-center rounded-lg transition ${voiceState.deafened ? "bg-destructive/25 text-destructive" : "bg-white/5 hover:bg-white/10"}`} title={voiceState.deafened ? "Voltar a ouvir" : "Desligar o som"}>
+              {voiceState.deafened ? <HeadphoneOff className="h-4 w-4" /> : <Headphones className="h-4 w-4" />}
+            </button>
+            <button type="button" onClick={() => { callRef.current?.toggleShare(); setView("voice"); }}
+              className={`grid h-8 place-items-center rounded-lg transition ${voiceState.sharing ? "bg-primary/30 text-primary" : "bg-white/5 hover:bg-white/10"}`} title={voiceState.sharing ? "Parar de transmitir" : "Transmitir tela"}>
+              {voiceState.sharing ? <MonitorX className="h-4 w-4" /> : <MonitorUp className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       )}
       {me && (
@@ -408,9 +459,8 @@ function Neutropia() {
           </div>
           <div className="min-w-0 flex-1">
             <p className={`truncate text-xs font-bold ${roleColor(me.id)}`}>{me.nome}</p>
-            <p className="text-[10px] text-muted-foreground">{voice ? (voiceState.muted ? "Na call · mudo" : "Na call") : "Online"}</p>
+            <p className="text-[10px] text-muted-foreground">{voice ? (voiceState.deafened ? "Na call · sem som" : voiceState.muted ? "Na call · mudo" : "Na call") : "Online"}</p>
           </div>
-          {voice && voiceState.muted && <MicOff className="h-4 w-4 text-destructive" />}
         </div>
       )}
     </aside>
@@ -604,11 +654,10 @@ function Neutropia() {
         </div>
 
         {voice && me && (
-          <VoiceCall key={voice.id} room={`neutropia-voice-${voice.id}`} title={voice.name} me={me}
+          <VoiceCall ref={callRef} key={voice.id} room={`neutropia-voice-${voice.id}`} title={voice.name} me={me}
             docked={view === "voice"}
             onState={setVoiceState}
             onLeave={leaveVoice}
-            candidates={members.on.filter((p) => p.id !== me.id).map((p) => ({ id: p.id, nome: p.nome, avatar_url: p.avatar_url }))}
             onInvite={() => { void navigator.clipboard?.writeText(window.location.href); toast.success("Link da Neutropia copiado. Mande para quem você quer chamar."); }} />
         )}
       </main>
@@ -670,14 +719,16 @@ function dayLabel(d: Date) {
   return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
 }
 
-function Section({ title, canAdd, onAdd, children }: { title: string; canAdd: boolean; onAdd: () => void; children: React.ReactNode }) {
+function Section({ title, canAdd, onAdd, children, closed, onToggle }: { title: string; canAdd: boolean; onAdd: () => void; children: React.ReactNode; closed?: boolean; onToggle?: () => void }) {
   return (
     <div>
-      <div className="mb-1.5 flex items-center px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-        <span className="flex-1">{title}</span>
+      <div className="mb-1.5 flex items-center px-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+        <button type="button" onClick={onToggle} className="flex flex-1 items-center gap-1 text-left hover:text-foreground">
+          <ChevronDown className={`h-3 w-3 transition ${closed ? "-rotate-90" : ""}`} />{title}
+        </button>
         {canAdd && <button onClick={onAdd} className="grid h-5 w-5 place-items-center rounded-md transition hover:bg-white/10 hover:text-foreground" title="Criar canal"><Plus className="h-3.5 w-3.5" /></button>}
       </div>
-      <div className="space-y-0.5">{children}</div>
+      {!closed && <div className="space-y-1">{children}</div>}
     </div>
   );
 }
