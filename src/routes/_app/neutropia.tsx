@@ -5,7 +5,7 @@ import { renderMessage, mentionsMe, EMOJIS } from "@/lib/neutropia-format";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { voiceOccupants, type VoicePresence } from "@/lib/voice-presence";
+import { voiceOccupants, presenceKey, TAB_ID, type VoicePresence } from "@/lib/voice-presence";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { useRoles } from "@/hooks/use-roles";
@@ -283,10 +283,18 @@ function Neutropia() {
   // this page (Discord shows connected users under each voice channel).
   useEffect(() => {
     if (!user) return;
-    const ch = supabase.channel("neutropia-voice-lobby", { config: { presence: { key: user.id } } });
+    const ch = supabase.channel("neutropia-voice-lobby", { config: { presence: { key: presenceKey(user.id) } } });
     lobbyRef.current = ch;
     ch.on("presence", { event: "sync" }, () => {
       setLobby(voiceOccupants(ch.presenceState<VoicePresence>()));
+    });
+    // entrou na call por outra aba/aparelho: esta aba sai (como no Discord)
+    ch.on("broadcast", { event: "voice-claim" }, ({ payload }) => {
+      const p = payload as { uid: string; tab: string };
+      if (p?.uid === user.id && p.tab !== TAB_ID && voiceRef.current) {
+        setVoice(null); setView("text"); setVoiceState(IDLE);
+        toast("Você entrou na call por outra aba ou aparelho, então esta foi desconectada.", { icon: "🔁" });
+      }
     });
     ch.on("broadcast", { event: "typing" }, ({ payload }) => {
       const p = payload as { uid: string; channel: string; nome: string };
@@ -309,23 +317,29 @@ function Neutropia() {
   }
   useEffect(() => {
     if (!me) return;
-    lobbyPayload.current = { voice: voice?.id ?? null, nome: me.nome, avatar_url: me.avatar_url, muted: voiceState.muted, sharing: voiceState.sharing, deafened: voiceState.deafened };
+    lobbyPayload.current = { voice: voice?.id ?? null, nome: me.nome, avatar_url: me.avatar_url, muted: voiceState.muted, sharing: voiceState.sharing, deafened: voiceState.deafened, at: Date.now() } as Omit<VoiceUser, "id">;
     publishLobby();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice?.id, me?.nome, me?.avatar_url, voiceState.muted, voiceState.sharing, voiceState.deafened]);
 
   const inVoice = (cid: string) => lobby.filter((u) => u.voice === cid);
+  const voiceRef = useRef<Channel | null>(null);
+  voiceRef.current = voice;
   function openVoice(c: Channel) {
     if (voice?.id !== c.id) {
       if (voice) toast(`Você mudou para ${c.name}`, { icon: "🔊" });
       setVoiceState(IDLE);
       setVoice(c);
+      if (user) void lobbyRef.current?.send({ type: "broadcast", event: "voice-claim", payload: { uid: user.id, tab: TAB_ID } });
     }
     setView("voice");
   }
   function leaveVoice() {
     if (voice) toast(`Você saiu de ${voice.name}`, { icon: "👋" });
     setVoice(null); setView("text"); setVoiceState(IDLE);
+    // avisa a lista na hora, sem esperar o próximo ciclo
+    lobbyPayload.current = { ...lobbyPayload.current, voice: null, muted: false, sharing: false, deafened: false, at: Date.now() } as Omit<VoiceUser, "id">;
+    publishLobby();
   }
 
   const roleColor = (uid: string) => ROLE_COLOR[topRole(uid) ?? ""] ?? "";
@@ -654,7 +668,7 @@ function Neutropia() {
         </div>
 
         {voice && me && (
-          <VoiceCall ref={callRef} key={voice.id} room={`neutropia-voice-${voice.id}`} title={voice.name} me={me}
+          <VoiceCall ref={callRef} key={voice.id} room={`neutropia-voice-${voice.id}`} title={voice.name} me={{ ...me, id: presenceKey(me.id) }}
             docked={view === "voice"}
             onState={setVoiceState}
             onLeave={leaveVoice}

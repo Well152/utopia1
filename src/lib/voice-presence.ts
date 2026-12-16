@@ -1,6 +1,8 @@
 /** Quem está em cada canal de voz da Neutropia (presença do Supabase Realtime). */
 export type VoicePresence = {
   voice: string | null;
+  deafened?: boolean;
+  at?: number;
   nome: string;
   avatar_url: string | null;
   muted: boolean;
@@ -9,13 +11,26 @@ export type VoicePresence = {
 
 export type VoiceOccupant = VoicePresence & { id: string };
 
-/** Converte o presenceState (várias abas por usuário) numa lista com 1 entrada por pessoa. */
+/** Id único desta aba (cada aba é uma conexão separada na presença). */
+export const TAB_ID = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+export const presenceKey = (uid: string) => `${uid}|${TAB_ID}`;
+export const uidOf = (key: string) => key.split("|")[0];
+
+/**
+ * Converte o presenceState (chaves "uid|aba") numa lista com 1 entrada por pessoa.
+ * Se a pessoa tem várias abas, vale a que entrou numa call por último.
+ */
 export function voiceOccupants(state: Record<string, VoicePresence[]>): VoiceOccupant[] {
-  const out: VoiceOccupant[] = [];
-  for (const [id, metas] of Object.entries(state)) {
-    // se a pessoa tem várias abas, vale a que está numa call
-    const meta = metas.find((m) => m.voice) ?? metas[0];
-    if (meta) out.push({ id, voice: meta.voice ?? null, nome: meta.nome, avatar_url: meta.avatar_url, muted: !!meta.muted, sharing: !!meta.sharing });
+  const best = new Map<string, VoicePresence>();
+  for (const [key, metas] of Object.entries(state)) {
+    const uid = uidOf(key);
+    for (const meta of metas) {
+      const cur = best.get(uid);
+      const score = (m: VoicePresence) => (m.voice ? 1e15 : 0) + (m.at ?? 0);
+      if (!cur || score(meta) > score(cur)) best.set(uid, meta);
+    }
   }
-  return out.sort((a, b) => a.nome.localeCompare(b.nome));
+  return [...best.entries()]
+    .map(([id, m]) => ({ id, voice: m.voice ?? null, nome: m.nome, avatar_url: m.avatar_url, muted: !!m.muted, sharing: !!m.sharing, deafened: !!m.deafened }))
+    .sort((a, b) => a.nome.localeCompare(b.nome));
 }

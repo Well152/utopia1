@@ -262,7 +262,10 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
       screenRef.current?.getTracks().forEach((t) => t.stop());
       localRef.current = null;
       screenRef.current = null;
-      if (chRef.current) void supabase.removeChannel(chRef.current);
+      if (chRef.current) {
+        const ch = chRef.current;
+        void ch.untrack().finally(() => void supabase.removeChannel(ch));
+      }
       chRef.current = null;
       void audioCtx?.close();
     };
