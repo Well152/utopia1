@@ -22,7 +22,7 @@ type Signal =
   | { kind: "sdp"; from: string; to: string; sdp: RTCSessionDescriptionInit }
   | { kind: "ice"; from: string; to: string; cand: RTCIceCandidateInit };
 
-export type VoiceState = { muted: boolean; deafened: boolean; sharing: boolean; status: "mic" | "connecting" | "live" | "error"; count: number };
+export type VoiceState = { muted: boolean; deafened: boolean; sharing: boolean; status: "mic" | "connecting" | "live" | "error"; count: number; live: string[]; noMic?: boolean };
 export type VoiceCallHandle = { toggleMute: () => void; toggleDeafen: () => void; toggleShare: () => void };
 
 const ICE: RTCConfiguration = {
@@ -102,6 +102,7 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
   const [speaking, setSpeaking] = useState<Record<string, boolean>>({});
   const [streams, setStreams] = useState<Record<string, MediaStream>>({});
   const [focus, setFocus] = useState<string | null>(null);
+  const [noMic, setNoMic] = useState(false);
 
   const localRef = useRef<MediaStream | null>(null);
   const screenRef = useRef<MediaStream | null>(null);
@@ -112,12 +113,13 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
   const stageRef = useRef<HTMLDivElement>(null);
 
   const count = Object.keys(peers).length + 1;
+  const liveNames = Object.values(peers).filter((p) => p.sharing).map((p) => p.nome).join("|");
   useEffect(() => {
-    onState({ muted, deafened, sharing, status, count });
+    onState({ muted, deafened, sharing, status, count, live: liveNames ? liveNames.split("|") : [], noMic });
     stateRef.current = { muted, deafened, sharing };
     if (status === "live") void chRef.current?.track({ nome: me.nome, avatar_url: me.avatar_url, muted, deafened, sharing });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [muted, deafened, sharing, status, count]);
+  }, [muted, deafened, sharing, status, count, liveNames, noMic]);
 
   // surdo = não ouve ninguém (e fica mudo também, como no Discord)
   useEffect(() => {
@@ -170,7 +172,9 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
       audio.muted = stateRef.current.deafened;
       const c: Conn = { pc, polite: me.id > id, making: false, ignore: false, audio, video: new MediaStream() };
       conns.current.set(id, c);
-      for (const t of localRef.current.getAudioTracks()) pc.addTrack(t, localRef.current);
+      const mic = localRef.current.getAudioTracks();
+      if (mic.length) for (const t of mic) pc.addTrack(t, localRef.current);
+      else if (me.id < id) pc.addTransceiver("audio", { direction: "recvonly" }); // sem microfone: só ouve
       // quem puxa a ligação reserva o canal de vídeo da tela
       if (me.id < id) {
         const tr = pc.addTransceiver("video", { direction: "sendrecv" });
@@ -240,11 +244,14 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         });
       } catch {
+        // sem microfone (ou permissão negada): entra mesmo assim para ouvir e assistir
+        localRef.current = new MediaStream();
         if (!dead) {
-          setStatus("error");
-          toast.error("Libere o microfone no navegador para entrar na call.");
+          setNoMic(true);
+          setMuted(true);
+          stateRef.current.muted = true;
+          toast("Sem microfone: você entrou para ouvir e assistir. Para falar, libere o microfone no cadeado da barra de endereço.", { icon: "🎧", duration: 7000 });
         }
-        return;
       }
       if (dead) { localRef.current.getTracks().forEach((t) => t.stop()); return; }
       meter(me.id, localRef.current);
@@ -307,6 +314,7 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
     setMuted(nextMuted);
   }
   function toggleMute() {
+    if (noMic) { toast.error("Sem microfone liberado. Clique no cadeado da barra de endereço, permita o microfone e entre de novo."); return; }
     const next = !muted;
     if (!next && deafened) setDeafened(false);
     setMic(next);
@@ -315,7 +323,7 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
   function toggleDeafen() {
     const next = !deafened;
     setDeafened(next);
-    setMic(next ? true : false);
+    if (!noMic) setMic(next ? true : false);
     chime(next ? "mute" : "unmute");
   }
 
@@ -386,7 +394,7 @@ export const VoiceCall = forwardRef<VoiceCallHandle, {
           <p className="truncate font-bold leading-tight">{title}</p>
           <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
             {status === "live" ? <span className="h-1.5 w-1.5 rounded-full bg-success" /> : status !== "error" && <Loader2 className="h-3 w-3 animate-spin" />}
-            {statusText}{live.length ? ` · ${live.length} transmitindo` : ""}
+            {statusText}{live.length ? ` · ${live.length} transmitindo` : ""}{noMic ? " · só ouvindo (sem microfone)" : ""}
           </p>
         </div>
       </header>

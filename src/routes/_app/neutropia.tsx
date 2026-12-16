@@ -53,7 +53,7 @@ function Neutropia() {
   const endRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<"text" | "voice">("text");
   const [drawer, setDrawer] = useState(false);
-  const IDLE: VoiceState = { muted: false, deafened: false, sharing: false, status: "mic", count: 1 };
+  const IDLE: VoiceState = { muted: false, deafened: false, sharing: false, status: "mic", count: 1, live: [] };
   const [voiceState, setVoiceState] = useState<VoiceState>(IDLE);
   const callRef = useRef<VoiceCallHandle>(null);
   const [closed, setClosed] = useState<Record<string, boolean>>({});
@@ -441,7 +441,7 @@ function Neutropia() {
             <Signal className={`h-4 w-4 ${voiceState.status === "live" ? "text-success" : "animate-pulse text-warning"}`} />
             <button type="button" onClick={pick(() => setView("voice"))} className="min-w-0 flex-1 text-left">
               <p className={`text-xs font-bold ${voiceState.status === "live" ? "text-success" : "text-warning"}`}>
-                {voiceState.status === "live" ? "Voz conectada" : voiceState.status === "error" ? "Sem microfone" : "Conectando…"}
+                {voiceState.status === "live" ? (voiceState.noMic ? "Conectado · só ouvindo" : "Voz conectada") : voiceState.status === "error" ? "Sem conexão" : "Conectando…"}
               </p>
               <p className="truncate text-[10px] text-muted-foreground">{voice.name} · {voiceState.count} na call</p>
             </button>
@@ -546,6 +546,17 @@ function Neutropia() {
           </button>
         </header>
 
+        {voice && view === "text" && voiceState.live.length > 0 && (
+          <button type="button" onClick={() => setView("voice")}
+            className="mx-3 mt-3 flex items-center gap-3 rounded-2xl border border-destructive/40 bg-gradient-to-r from-destructive/20 to-transparent px-4 py-2.5 text-left transition hover:from-destructive/30 sm:mx-5">
+            <span className="relative flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive opacity-70" /><span className="relative inline-flex h-3 w-3 rounded-full bg-destructive" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold">{voiceState.live.join(", ")} {voiceState.live.length > 1 ? "estão" : "está"} ao vivo</span>
+              <span className="block text-[11px] text-muted-foreground">em {voice.name} · clique para assistir</span>
+            </span>
+            <span className="rounded-lg bg-destructive px-3 py-1.5 text-xs font-bold text-destructive-foreground">Assistir</span>
+          </button>
+        )}
         <div ref={scrollRef} onScroll={(e) => { const el = e.currentTarget; stickBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
           className="flex-1 overflow-y-auto px-3 py-4 sm:px-5">
           {hasMore && !search && (
