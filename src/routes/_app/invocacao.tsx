@@ -57,7 +57,12 @@ function InvocacaoPage() {
     loadProfiles();
     const channel = supabase
       .channel(`invocation-profiles-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, loadProfiles)
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (payload) => {
+        const row = payload.new as Partial<Prof>;
+        if (payload.eventType === "DELETE" || !row?.id) return;
+        const id = row.id;
+        setProfiles((prev) => ({ ...prev, [id]: { ...prev[id], ...row, avatar_url: row.avatar_url || prev[id]?.avatar_url || null } as Prof }));
+      })
       .subscribe();
     return () => {
       alive = false;

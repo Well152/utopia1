@@ -117,7 +117,14 @@ function AppLayout() {
     loadProfile();
     const channel = supabase
       .channel(`header-profile-${user.id}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${user.id}` }, loadProfile)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${user.id}` }, (payload) => {
+        // o "estou online" também muda a linha: só recarrega se o nome ou a foto mudaram
+        const row = payload.new as { nome?: string | null; avatar_url?: string | null };
+        setProfile((prev) => {
+          if (!prev || ((row.nome !== undefined && row.nome !== prev.nome) || (row.avatar_url && row.avatar_url !== prev.avatar_url))) void loadProfile();
+          return prev;
+        });
+      })
       .subscribe();
     window.addEventListener("profile-updated", loadProfile);
     return () => {

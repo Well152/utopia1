@@ -131,7 +131,13 @@ export function ChatPanel() {
     load();
     const ch = supabase
       .channel(`chat-profiles-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => load());
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (payload) => {
+        // só troca o membro que mudou: recarregar a lista inteira a cada "estou online" estourava o egress
+        const row = payload.new as Partial<Profile>;
+        if (payload.eventType === "DELETE" || !row?.id) return;
+        const id = row.id;
+        setProfiles((prev) => ({ ...prev, [id]: { ...prev[id], ...row, avatar_url: row.avatar_url || prev[id]?.avatar_url || null } as Profile }));
+      });
     ch.subscribe();
     return () => {
       active = false;
@@ -172,7 +178,8 @@ export function ChatPanel() {
         .then(() => undefined);
     };
     ping();
-    const id = window.setInterval(ping, 60_000);
+    // 2 min: o site considera online quem apareceu nos últimos 5 min
+    const id = window.setInterval(ping, 120_000);
     return () => window.clearInterval(id);
   }, [user]);
 
