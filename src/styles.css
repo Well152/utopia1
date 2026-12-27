@@ -2814,3 +2814,42 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 .xp-pet:has(.pet-3d) { width: 52px; height: 56px; margin: -14px 0 0 -6px; }
 .xp-pet > .pet-3d { width: 100% !important; height: 100% !important; filter: drop-shadow(0 3px 3px rgb(0 0 0 / .45)); }
 .xmt-fig .mount-3d { width: 74px !important; height: 80px !important; }
+
+/* ---------- Aventura: toque, defesa, oficina e painel do dono ---------- */
+.adv-mon { cursor: pointer; touch-action: manipulation; }
+.adv-mon::before { content: ""; position: absolute; inset: -14px; }
+.adv-f-tap { color: #ffe9b0; font-size: 10px; }
+.adv-guard { position: absolute; top: 34px; z-index: 7; display: inline-flex; align-items: center; gap: .25rem; padding: .3rem .6rem; border-radius: 99px; font-size: 11px; font-weight: 800; color: #fff;
+  background: #dc2626; box-shadow: 0 0 0 2px rgb(255 255 255 / .85), 0 0 18px #ef4444; animation: adv-pop .3s ease-in-out infinite alternate; touch-action: manipulation; }
+.adv-guard.is-ok { background: #15803d; box-shadow: 0 0 0 2px #86efac; animation: none; }
+.adv-combo { position: absolute; right: 12px; bottom: 34px; z-index: 5; pointer-events: none; font-size: 12px; font-weight: 900; color: #ffcf3d; text-shadow: 0 1px 0 #000, 0 0 6px rgb(0 0 0 / .8); }
+.xm-inline { min-width: 0; }
+.craft-mats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .5rem; }
+.craft-mats > div { display: flex; gap: .55rem; padding: .6rem .7rem; border-radius: .8rem; font-size: 12.5px; background: color-mix(in oklab, var(--rc) 9%, transparent); border: 1px solid color-mix(in oklab, var(--rc) 35%, transparent); }
+.craft-mats span { font-size: 1.3rem; line-height: 1.2; }
+.craft-mats b { color: var(--rc); font-size: 15px; }
+.craft-mats small { display: block; font-size: 10.5px; color: var(--color-muted-foreground); }
+.craft-rec { display: grid; gap: .3rem; padding: .65rem .75rem; border-radius: .8rem; text-align: left; border: 1px solid color-mix(in oklab, var(--rc) 35%, transparent); background: color-mix(in oklab, var(--rc) 6%, transparent); }
+.craft-rec.is-on { border-color: var(--rc); box-shadow: 0 0 0 1px var(--rc); }
+.craft-rec b { color: var(--rc); font-size: 13.5px; }
+.craft-rec span { display: flex; flex-wrap: wrap; gap: .25rem .7rem; }
+.craft-rec i { font-style: normal; font-size: 11.5px; font-weight: 700; color: #fca5a5; }
+.craft-rec i.ok { color: #86efac; }
+.own-card { padding: .9rem 1rem; border-radius: .9rem; border: 1px solid var(--color-border); background: rgb(255 255 255 / .02); }
+.own-card h4 { margin-bottom: .5rem; font-size: 14px; font-weight: 800; }
+.own-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; }
+.own-form label { display: grid; gap: .2rem; font-size: 11.5px; color: var(--color-muted-foreground); }
+.own-form input, .own-form select, .own-in { min-width: 0; padding: .45rem .6rem; border-radius: .6rem; font-size: 13px; color: var(--color-foreground); background: #14161f; border: 1px solid var(--color-border); }
+.own-people { display: flex; flex-wrap: wrap; gap: .35rem; max-height: 130px; overflow-y: auto; }
+.own-people button { padding: .3rem .6rem; border-radius: .55rem; font-size: 12px; font-weight: 600; border: 1px solid var(--color-border); }
+.own-people button.on { color: var(--color-primary-foreground); background: var(--color-primary); border-color: transparent; }
+.own-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .5rem; }
+.own-kpis div { padding: .6rem .7rem; border-radius: .7rem; background: rgb(255 255 255 / .03); font-size: 11px; color: var(--color-muted-foreground); }
+.own-kpis b { display: block; font-size: 17px; color: var(--color-foreground); }
+.own-tw { overflow-x: auto; }
+.own-tw table { width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+.own-tw th, .own-tw td { padding: .35rem .5rem; text-align: right; white-space: nowrap; border-bottom: 1px solid rgb(255 255 255 / .06); }
+.own-tw th { font-weight: 600; color: var(--color-muted-foreground); }
+.own-tw th:first-child, .own-tw td:first-child { text-align: left; }
+.own-danger { border-color: rgb(239 68 68 / .45); }
+@media (max-width: 640px) { .mhud-bar .mhud-menu { display: grid; grid-template-columns: repeat(6, 1fr); } }

@@ -164,7 +164,7 @@ export function useFriends(me: string) {
 /* ============================== Mercado ============================== */
 type Listing = { id: number; seller: string; item: Item; name: string; rarity: number; slot: Slot; lvl: number; price: number; only_for: string | null; status: string; buyer: string | null; created_at: string; sold_at: string | null };
 
-export function MarketModal({ store, me, onClose, sellTo }: { store: Store; me: string; onClose: () => void; sellTo?: string | null }) {
+export function MarketModal({ store, me, onClose, sellTo, inline }: { store: Store; me: string; onClose: () => void; sellTo?: string | null; /** dentro do menu do jogo, sem fundo escuro */ inline?: boolean }) {
   const [tab, setTab] = useState<"buy" | "sell" | "mine">(sellTo ? "sell" : "buy");
   const [rows, setRows] = useState<Listing[]>([]);
   const [q, setQ] = useState("");
@@ -221,8 +221,8 @@ export function MarketModal({ store, me, onClose, sellTo }: { store: Store; me: 
   };
 
   return (
-    <div className="xp-reward" onClick={onClose}>
-      <div className="xm-card" onClick={(e) => e.stopPropagation()}>
+    <div className={inline ? "pt-2" : "xp-reward"} onClick={inline ? undefined : onClose}>
+      <div className={inline ? "xm-inline" : "xm-card"} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3">
           <ShoppingCart className="h-6 w-6 text-[#f3d98c]" />
           <div className="min-w-0 flex-1">
@@ -230,7 +230,7 @@ export function MarketModal({ store, me, onClose, sellTo }: { store: Store; me: 
             <h3 className="font-display text-xl font-bold">Compre e venda itens com o pessoal</h3>
           </div>
           <span className="text-sm font-bold text-[#ffd34d]"><Coins className="mr-1 inline h-4 w-4" />{fmt(s.gold)}</span>
-          <button className="xp-link" onClick={onClose}><X className="h-4 w-4" /></button>
+          {!inline && <button className="xp-link" onClick={onClose} aria-label="Fechar"><X className="h-4 w-4" /></button>}
         </div>
         <div className="adv-seg mt-3">
           <button className={tab === "buy" ? "on" : ""} onClick={() => setTab("buy")}>Comprar ({open.length})</button>
@@ -323,7 +323,7 @@ function SellPane({ store, sellTo, onDone }: { store: Store; sellTo: string | nu
         {sellTo && <p className="mb-2 text-[12px]">Venda direta: só <b>{profileName(sellTo)}</b> vai ver e poder comprar.</p>}
         <div className="xm-grid">
           {items.map((x) => <ItemTile key={x.id} it={x} active={sel === x.id} onClick={() => { setSel(x.id); setPrice(String(sellPrice(x) * (x.ex ? 12 : 6))); }} />)}
-          {!items.length && <p className="text-xs text-muted-foreground">Você não tem itens com ⚖️ balança. Eles vêm das <b>Caixas do Líder</b> dos spots da Exploração e do top 3 do Chefe Mundial.</p>}
+          {!items.length && <p className="text-xs text-muted-foreground">Você ainda não tem itens com ⚖️ balança. Itens <b>Raros ou melhores</b> que caem de monstros e baús têm 35% de chance de vir com ela, e tudo que você <b>fabrica na Oficina</b> vem com ela.</p>}
         </div>
       </div>
       <div className="space-y-2">

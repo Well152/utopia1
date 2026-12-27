@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import {
   Coins, FlaskConical, Hammer, Lock, RefreshCw, Shield, Sparkles, Swords, Heart, Zap, Crosshair, Wand2, Trash2, MapPin, Check,
   Flame, Timer, Skull, Crown, Star, RotateCcw, Shirt, X, ChevronLeft, ChevronRight, Unlock, Gift, Box, LockOpen,
-  Users, PawPrint, Backpack, Store, ScrollText, Trophy, Map as MapIcon, UserRound, ArrowUp, Wand, BarChart3, Megaphone,
+  Anvil, Crown as OwnerIcon, Scale, Users, PawPrint, Backpack, Store, ScrollText, Trophy, Map as MapIcon, UserRound, ArrowUp, Wand, BarChart3, Megaphone,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   BAG_SIZE, CHESTS, COSMETICS, DAILY, ACHIEVEMENTS, PETS, PET_RARITIES, PET_MAX_STARS, PITY_LEGEND, petById, petPower, summonCost, type PetDef, HEROES, HERO_IDS, recPower, UPGRADES, UPGRADE_ROW_REQ, upgradeCost, upgradeOpen, upTotal, upMods, gradeOf, ROMAN_GRADE, cubeCost, MAX_PLUS, RARITIES, SCENARIOS, SLOTS, STAGES_PER_SCENARIO, TIER_REQ, TREE,
+  CRAFT_MATS, CRAFT_RECIPES, craftGold, cubeChance, salvageOf, type CraftBag, type CraftMat,
   chestOdds, chestPrice, setInfo, breakChance, NORMAL_MAX_R, HERO_SKINS, skinPrice, bagCost, BAG_STEP, BAG_MAX_EXTRA, RARITY_SET, PLUS_SET, cosById, cosPrice, eff, enhanceChance, enhanceCost, fmt, itemScore, pointsLeft, potionPrice, sellPrice, treeSpent, unit,
   type AdvStore, type ChestKind, type CosKind, type Cosmetic, type HeroId, type Item, type Slot,
 } from "@/game/adventure";
@@ -20,8 +21,14 @@ import { PetSprite } from "@/game/pets";
 import { MountList } from "@/game/mounts";
 import { SOURCE_LABEL, useFeed } from "@/game/feed";
 import { Avatar } from "@/components/Avatar";
+import { useAuth } from "@/hooks/use-auth";
+import { useRoles } from "@/hooks/use-roles";
 
-export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily" | "upgrades" | "cube" | "ach" | "pets" | "summon" | "feed";
+// carregados só quando a aba abre
+const MarketModal = lazy(() => import("@/components/GameSocial").then((m) => ({ default: m.MarketModal })));
+const AdventureOwner = lazy(() => import("@/components/AdventureOwner").then((m) => ({ default: m.AdventureOwner })));
+
+export type AdvTab = "gear" | "bag" | "shop" | "map" | "profile" | "daily" | "upgrades" | "cube" | "ach" | "pets" | "summon" | "feed" | "craft" | "market" | "owner";
 
 type Reveal = { title: string; color: string; name: string; sub: string; it?: Item; cos?: Cosmetic; kind?: string; cube?: boolean };
 
@@ -31,14 +38,17 @@ const MENU: { id: AdvTab; label: string; icon: typeof Coins; badge?: (st: AdvSto
   { id: "pets", label: "Pets", icon: PawPrint },
   { id: "summon", label: "Invocação", icon: Sparkles, badge: (st) => st.s.pets.tickets },
   { id: "bag", label: "Mochila", icon: Backpack, badge: (st) => Object.values(st.s.chests).reduce((a, b) => a + b, 0) },
+  { id: "craft", label: "Oficina", icon: Anvil, badge: (st) => (CRAFT_RECIPES.some((r) => r.r >= 3 && st.canCraftItem(r.r)) ? 1 : 0) },
   { id: "cube", label: "Cubo", icon: Box },
   { id: "shop", label: "Loja", icon: Store },
+  { id: "market", label: "Mercado", icon: Scale },
   { id: "upgrades", label: "Melhorias", icon: Hammer },
   { id: "daily", label: "Missões", icon: ScrollText, badge: (st) => st.dailyReady },
   { id: "ach", label: "Conquistas", icon: Trophy, badge: (st) => st.achReady },
   { id: "map", label: "Mapa", icon: MapIcon },
   { id: "profile", label: "Perfil", icon: UserRound },
   { id: "feed", label: "Mural", icon: Megaphone },
+  { id: "owner", label: "Painel do dono", icon: OwnerIcon },
 ];
 
 function PanelBody({ store, tab, onTab, setReveal }: { store: AdvStore; tab: AdvTab; onTab: (t: AdvTab | null) => void; setReveal: (r: Reveal) => void }) {
@@ -51,6 +61,9 @@ function PanelBody({ store, tab, onTab, setReveal }: { store: AdvStore; tab: Adv
     case "daily": return <DailyTab store={store} />;
     case "ach": return <AchTab store={store} />;
     case "upgrades": return <UpgradesTab store={store} />;
+    case "craft": return <CraftTab store={store} onReveal={setReveal} />;
+    case "market": return <MarketTab store={store} />;
+    case "owner": return <OwnerTab store={store} />;
     case "cube": return <CubeTab store={store} onReveal={setReveal} />;
     case "bag": return <BagTab store={store} onReveal={setReveal} />;
     case "shop": return <ShopTab store={store} onReveal={setReveal} />;
@@ -61,6 +74,9 @@ function PanelBody({ store, tab, onTab, setReveal }: { store: AdvStore; tab: Adv
 export function LissAdventurePanel({ store, tab, onTab, inline }: { store: AdvStore; tab: AdvTab | null; onTab: (t: AdvTab | null) => void; inline?: boolean }) {
   const s = store.s;
   const [reveal, setReveal] = useState<Reveal | null>(null);
+  const { user } = useAuth();
+  const { topRole } = useRoles();
+  const owner = topRole(user?.id) === "owner";
   useEffect(() => {
     if (tab === "shop") store.ensureShop();
   }, [tab, store]);
@@ -80,7 +96,7 @@ export function LissAdventurePanel({ store, tab, onTab, inline }: { store: AdvSt
   );
   const nav = (vertical: boolean) => (
     <nav className={vertical ? "adv-menu-nav" : "adv-menu-tabs"}>
-      {MENU.map((m) => {
+      {MENU.filter((m) => m.id !== "owner" || owner).map((m) => {
         const b = m.badge?.(store) ?? 0;
         return (
           <button key={m.id} className={(tab ?? "gear") === m.id ? "on" : ""} onClick={() => { sfx("click"); onTab(m.id); }}>
@@ -926,6 +942,87 @@ function DailyTab({ store }: { store: AdvStore }) {
   );
 }
 
+/* ---------------- oficina ---------------- */
+const matTxt = (b: CraftBag) => (Object.keys(CRAFT_MATS) as CraftMat[]).filter((k) => b[k] > 0).map((k) => `${CRAFT_MATS[k].icon} ${fmt(b[k])}`).join(" ") || "nada";
+
+function CraftTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) => void }) {
+  const s = store.s;
+  const [slot, setSlot] = useState<Slot>("weapon");
+  const [cls, setCls] = useState<HeroId>(store.lineup[0] ?? "liss");
+  const [r, setR] = useState(2);
+  const rc = CRAFT_RECIPES.find((x) => x.r === r)!;
+  const gold = craftGold(rc.gold, s.best);
+  const weak = store.weakIds(1);
+  const go = () => {
+    const res = store.craftItem(slot, r, cls);
+    if (!res.item) return toast.error(res.err);
+    const it = res.item;
+    sfx("cube");
+    onReveal({ cube: true, title: "Fabricado na Oficina", color: RARITIES[it.r].color, name: it.name, sub: `${RARITIES[it.r].name} · Grau ${ROMAN_GRADE[gradeOf(it.lvl)]} · nível ${it.lvl} · ⚖️ negociável`, it });
+  };
+  return (
+    <div className="space-y-4 pt-2">
+      <p className="text-xs text-muted-foreground">Escolha a peça e a raridade e fabrique com materiais. O item sai no nível do seu recorde (fase {s.best}) e pode ser vendido no Mercado.</p>
+      <div className="craft-mats">
+        {(Object.keys(CRAFT_MATS) as CraftMat[]).map((k) => (
+          <div key={k} style={{ ["--rc" as string]: CRAFT_MATS[k].color }}>
+            <span>{CRAFT_MATS[k].icon}</span>
+            <p><b>{fmt(s.mats[k])}</b> {CRAFT_MATS[k].name}<small>Vem de {CRAFT_MATS[k].from}</small></p>
+          </div>
+        ))}
+      </div>
+      <button className={btnS} disabled={!weak.length} onClick={() => { const x = store.salvage(weak); sfx("cube"); toast.success(`${x.n} itens desmontados: ${matTxt(x.got)}`); }}>
+        <Hammer className="h-3.5 w-3.5" /> Desmontar {weak.length} itens fracos
+      </button>
+
+      <section>
+        <p className="mir-sec">Peça</p>
+        <div className="flex flex-wrap gap-1.5">
+          {SLOTS.map((x) => <button key={x.id} aria-pressed={slot === x.id} className={slot === x.id ? btnP : btnS} onClick={() => setSlot(x.id)}>{x.label}</button>)}
+        </div>
+        {slot === "weapon" && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {store.owned.map((h) => <button key={h} aria-pressed={cls === h} className={`xi-hero ${cls === h ? "is-on" : ""}`} style={{ ["--hc" as string]: HEROES[h].color }} onClick={() => setCls(h)}>{HEROES[h].name}</button>)}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <p className="mir-sec">Receita</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {CRAFT_RECIPES.map((x) => (
+            <button key={x.r} aria-pressed={r === x.r} className={`craft-rec ${r === x.r ? "is-on" : ""}`} style={{ ["--rc" as string]: RARITIES[x.r].color }} onClick={() => setR(x.r)}>
+              <b>{RARITIES[x.r].name}</b>
+              <span>
+                {(Object.keys(x.need) as CraftMat[]).filter((k) => x.need[k] > 0).map((k) => (
+                  <i key={k} className={s.mats[k] >= x.need[k] ? "ok" : ""}>{CRAFT_MATS[k].icon} {fmt(s.mats[k])}/{x.need[k]}</i>
+                ))}
+                <i className={s.gold >= craftGold(x.gold, s.best) ? "ok" : ""}>🪙 {fmt(craftGold(x.gold, s.best))}</i>
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+      <button className={`${btnP} w-full justify-center`} disabled={!store.canCraftItem(r)} onClick={go}>
+        <Anvil className="h-4 w-4" /> {store.canCraftItem(r) ? `Fabricar ${SLOTS.find((x) => x.id === slot)?.label} ${RARITIES[r].name} · ${fmt(gold)} de ouro` : "Faltam materiais ou ouro"}
+      </button>
+    </div>
+  );
+}
+
+function MarketTab({ store }: { store: AdvStore }) {
+  const { user } = useAuth();
+  if (!user) return <p className="p-6 text-center text-xs text-muted-foreground">Entre na sua conta para usar o Mercado.</p>;
+  return <Suspense fallback={<p className="p-6 text-center text-xs text-muted-foreground">Abrindo o Mercado…</p>}><MarketModal store={store} me={user.id} inline onClose={() => undefined} /></Suspense>;
+}
+
+function OwnerTab({ store }: { store: AdvStore }) {
+  const { user } = useAuth();
+  const { topRole } = useRoles();
+  if (!user || topRole(user.id) !== "owner") return null;
+  return <Suspense fallback={<p className="p-6 text-center text-xs text-muted-foreground">Abrindo o painel…</p>}><AdventureOwner store={store} me={user.id} /></Suspense>;
+}
+
 function CubeTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) => void }) {
   const s = store.s;
   const [sel, setSel] = useState<string[]>([]);
@@ -945,7 +1042,13 @@ function CubeTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =
   const go = () => {
     setBusy(true);
     const res = store.combine(sel);
-    if (!("item" in res)) {
+    if ("fail" in res && res.fail) {
+      sfx("defeat");
+      setSel([]);
+      setTimeout(() => setBusy(false), 500);
+      return toast.error(`A fusão falhou: ${res.fail.name} se perdeu`, { description: "Os outros dois itens continuam na mochila." });
+    }
+    if (!("item" in res) || !res.item) {
       setBusy(false);
       return toast.error(res.err);
     }
@@ -975,8 +1078,9 @@ function CubeTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =
               <p>
                 <span style={{ color: RARITIES[r].color }}>{RARITIES[r].name}</span> ×3 → <b style={{ color: RARITIES[r + 1].color }}>{RARITIES[r + 1].name}</b>
               </p>
+              <p className={cubeChance(r) < 60 ? "text-rose-300" : ""}>Chance de dar certo: <b>{cubeChance(r)}%</b>{cubeChance(r) < 100 && <small> · se falhar, você perde o pior dos 3</small>}</p>
               <small className="block text-muted-foreground">
-                {sameSlot ? `Mesma peça (${SLOTS.find((x) => x.id === picked[0].slot)?.label}): o resultado será dessa peça.` : "Peças diferentes: o resultado é uma peça aleatória."} Nível do resultado = o maior dos 3. 8% de chance de fusão perfeita (+2 raridades).
+                {sameSlot ? `Mesma peça (${SLOTS.find((x) => x.id === picked[0].slot)?.label}): o resultado será dessa peça.` : "Peças diferentes: o resultado é uma peça aleatória."} Nível do resultado = o maior dos 3. {r < 4 ? "5% de chance de fusão perfeita (+2 raridades)." : ""}
               </small>
             </>
           )}
@@ -1187,6 +1291,9 @@ function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =>
               <button className={btnS} onClick={() => { const r = store.sellJunk(1); toast.success(r.n ? `Vendeu ${r.n} itens por ${fmt(r.g)} de ouro` : "Nada para vender"); setSel(null); }}>
                 <Trash2 className="h-3.5 w-3.5" /> Vender fracos
               </button>
+              <button className={btnS} title="Desmonta itens Comuns e Incomuns piores que os equipados" onClick={() => { const r = store.salvage(store.weakIds(1)); toast[r.n ? "success" : "error"](r.n ? `${r.n} itens desmontados: ${matTxt(r.got)}` : "Nada para desmontar"); setSel(null); }}>
+                <Hammer className="h-3.5 w-3.5" /> Desmontar fracos
+              </button>
             </span>
           </div>
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -1216,6 +1323,9 @@ function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =>
                   }}
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Vender {picks.length} · {fmt(pickGold)}
+                </button>
+                <button className={btnS} disabled={!picks.length} onClick={() => { const r = store.salvage(picks); setPicks([]); setSel(null); sfx("cube"); toast.success(`${r.n} itens desmontados: ${matTxt(r.got)}`); }}>
+                  <Hammer className="h-3.5 w-3.5" /> Desmontar {picks.length}
                 </button>
               </>
             )}
@@ -1250,6 +1360,9 @@ function BagTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =>
               ))}
               <button className={btnS} disabled={it.lock} onClick={() => { const g = store.sell(it.id); setSel(null); toast(`Vendido por ${fmt(g)} de ouro`); }}>
                 Vender · {fmt(sellPrice(it))}
+              </button>
+              <button className={btnS} disabled={it.lock} onClick={() => { const r = store.salvage([it.id]); setSel(null); sfx("cube"); toast.success(`Desmontado: ${matTxt(r.got)}`); }}>
+                Desmontar · {matTxt(salvageOf(it))}
               </button>
               <button className={btnS} onClick={() => store.toggleLock(it.id)} title="Protegido não é vendido nem usado no cubo">
                 {it.lock ? <><LockOpen className="h-3.5 w-3.5" /> Destravar</> : <><Lock className="h-3.5 w-3.5" /> Proteger</>}
@@ -1358,7 +1471,7 @@ function ShopTab({ store, onReveal }: { store: AdvStore; onReveal: (r: Reveal) =
           {([
             ["tickets", "📜 10 Pergaminhos de Invocação", "para invocar pets"],
             ["xp", "✨ Poção de Experiência", "ganha metade de um nível na hora"],
-            ["mats", "🧺 Cesta de Materiais", "5 de cada material da Exploração"],
+            ["mats", "🧺 Cesta de Materiais", "20 Minérios e 3 Cristais para a Oficina"],
             ["protect", `🛡️ Pedra de Proteção (você tem ${s.protect})`, "evita que o item quebre ao falhar o aprimoramento (+5 ou mais)"],
           ] as const).map(([k, name, desc]) => (
             <div key={k} className="adv-shop-row">

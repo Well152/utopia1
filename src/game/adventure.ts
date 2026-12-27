@@ -98,10 +98,10 @@ export const RARITIES = [
   { name: "Incomum", color: "#4ade80", mult: 1.4, w: 25 },
   { name: "Raro", color: "#60a5fa", mult: 2, w: 10 },
   { name: "Épico", color: "#c084fc", mult: 3, w: 4 },
-  { name: "Lendário", color: "#fb923c", mult: 4.5, w: 0.4 },
-  { name: "Mítico", color: "#ff5fae", mult: 7, w: 0.04 },
-  { name: "Divino", color: "#fde047", mult: 10, w: 0.008 },
-  { name: "Cósmico", color: "#22d3ee", mult: 14, w: 0.0015 },
+  { name: "Lendário", color: "#fb923c", mult: 4.5, w: 0.25 },
+  { name: "Mítico", color: "#ff5fae", mult: 7, w: 0.025 },
+  { name: "Divino", color: "#fde047", mult: 10, w: 0.005 },
+  { name: "Cósmico", color: "#22d3ee", mult: 14, w: 0.001 },
   // só na Exploração (não caem no jogo normal)
   { name: "Ancestral", color: "#ff3b3b", mult: 19, w: 0 },
   { name: "Celestial", color: "#fff1b8", mult: 25, w: 0 },
@@ -172,8 +172,11 @@ export const ITEM_GROWTH = 1.125;
 export const MON_HP_GROWTH = 1.17;
 export const MON_ATK_GROWTH = 1.155;
 
+/** peso de cada raridade: a sorte puxa mais as raridades altas (antes multiplicava todas igual e não mudava nada nos baús "mínimo Raro") */
+export const rarityPool = (minR = 0, luck = 1) =>
+  RARITIES.map((r, i) => (i < minR ? 0 : r.w * (i >= 2 ? 1 + (luck - 1) * Math.min(1, (i - 1) / 3) : 1)));
 export function rollRarity(minR = 0, luck = 1) {
-  const pool = RARITIES.map((r, i) => (i < minR ? 0 : r.w * (i >= 2 ? luck : 1)));
+  const pool = rarityPool(minR, luck);
   const total = pool.reduce((a, b) => a + b, 0);
   let x = Math.random() * total;
   for (let i = 0; i < pool.length; i++) {
@@ -412,10 +415,11 @@ export type Monster = MonDef & { boss: boolean; mapBoss: boolean; elite: boolean
 /** o último chefe de cada mapa (fase 5, 10, 15…) é o Chefe do Mapa, bem mais forte */
 export const isMapBossStage = (stage: number) => stage % STAGES_PER_SCENARIO === 0;
 
+const giant = (d: MonDef): MonDef => ({ ...d, name: `${d.name.split(" ")[0]} Gigante` });
 export function monsterFor(stage: number, boss: boolean, elite = false): Monster {
   const sc = scenarioFor(stage);
   const mapBoss = boss && isMapBossStage(stage);
-  const def = boss ? (mapBoss ? sc.boss : { ...pick(sc.mons), name: `${pick(sc.mons).name.split(" ")[0]} Gigante` }) : pick(sc.mons);
+  const def = boss ? (mapBoss ? sc.boss : giant(pick(sc.mons))) : pick(sc.mons);
   const mult = mapBoss ? 16 : boss ? 7.5 : elite ? 3 : rnd(0.9, 1.15);
   const hp = Math.round(45 * 1.4 * Math.pow(MON_HP_GROWTH, stage - 1) * mult);
   const atk = 6.5 * 1.25 * Math.pow(MON_ATK_GROWTH, stage - 1) * (mapBoss ? 2.2 : boss ? 1.5 : elite ? 1.4 : 1);
@@ -431,12 +435,12 @@ export const xpReq = (lvl: number) => Math.round(30 * Math.pow(1.16, lvl - 1));
 export const potionPrice = (best: number) => unit(best) * 3;
 export const CHESTS = {
   c: { name: "Baú de Madeira", minR: 0, luck: 1, price: 15, color: "#b8895a" },
-  f: { name: "Baú de Ferro", minR: 0, luck: 1.8, price: 30, color: "#8a93a6" },
-  r: { name: "Baú de Prata", minR: 1, luck: 2.5, price: 60, color: "#c9d4e4" },
-  e: { name: "Baú de Ouro", minR: 2, luck: 5, price: 250, color: "#ffcf3d" },
-  d: { name: "Baú de Diamante", minR: 2, luck: 7, price: 600, color: "#5ad1ff" },
-  m: { name: "Baú Mítico", minR: 3, luck: 9, price: 1200, color: "#ff5fae" },
-  g: { name: "Baú da Guilda", minR: 1, luck: 4, price: 0, color: "#ff7ac6" },
+  f: { name: "Baú de Ferro", minR: 0, luck: 1.4, price: 30, color: "#8a93a6" },
+  r: { name: "Baú de Prata", minR: 1, luck: 1.6, price: 60, color: "#c9d4e4" },
+  e: { name: "Baú de Ouro", minR: 2, luck: 1, price: 250, color: "#ffcf3d" },
+  d: { name: "Baú de Diamante", minR: 2, luck: 2.5, price: 600, color: "#5ad1ff" },
+  m: { name: "Baú Mítico", minR: 3, luck: 3, price: 1500, color: "#ff5fae" },
+  g: { name: "Baú da Guilda", minR: 1, luck: 1.8, price: 0, color: "#ff7ac6" },
 } as const;
 
 export const CHEST_ORDER: ChestKind[] = ["c", "f", "r", "e", "d", "m"];
@@ -454,7 +458,7 @@ export function rollChest(minTier = 0): ChestKind {
 /** chance (%) de cada raridade num baú */
 export function chestOdds(k: ChestKind) {
   const c = CHESTS[k];
-  const pool = RARITIES.map((r, i) => (i < c.minR ? 0 : r.w * (i >= 2 ? c.luck : 1)));
+  const pool = rarityPool(c.minR, c.luck);
   const total = pool.reduce((a, b) => a + b, 0);
   return pool.map((v) => (v / total) * 100);
 }
@@ -466,12 +470,13 @@ export const enhanceChance = (it: Item) => Math.max(8, 100 - it.plus * 7 - (it.p
 /** a partir do +5, falhar pode QUEBRAR o item (some para sempre). Pedra de Proteção evita. */
 export const breakChance = (it: Item) => (it.plus < 5 ? 0 : Math.min(60, 10 + (it.plus - 5) * 5));
 export const recruitPrice = (h: HeroId, best: number) => HEROES[h].price * unit(Math.max(best, HEROES[h].unlock));
-export const DAILY: { id: string; name: string; key: "kills" | "bosses" | "chests" | "items" | "time"; goal: number; reward: { gold?: number; chest?: ChestKind; potions?: number }; label: string }[] = [
+export const DAILY: { id: string; name: string; key: "kills" | "bosses" | "chests" | "items" | "time" | "crafts"; goal: number; reward: { gold?: number; chest?: ChestKind; potions?: number }; label: string }[] = [
   { id: "k150", name: "Derrote 150 monstros", key: "kills", goal: 150, reward: { gold: 40, chest: "f" }, label: "40× ouro da fase + Baú de Ferro" },
   { id: "b5", name: "Derrote 5 chefes", key: "bosses", goal: 5, reward: { chest: "r" }, label: "Baú de Prata" },
   { id: "c3", name: "Abra 3 baús", key: "chests", goal: 3, reward: { gold: 60 }, label: "60× ouro da fase" },
-  { id: "i10", name: "Pegue 10 itens", key: "items", goal: 10, reward: { potions: 5 }, label: "5 poções" },
+  { id: "i10", name: "Pegue 6 itens", key: "items", goal: 6, reward: { potions: 5 }, label: "5 poções" },
   { id: "t30", name: "Jogue 30 minutos", key: "time", goal: 1800, reward: { chest: "e" }, label: "Baú de Ouro" },
+  { id: "f1", name: "Fabrique 1 item na Oficina", key: "crafts", goal: 1, reward: { chest: "f", potions: 2 }, label: "Baú de Ferro + 2 poções" },
 ];
 /* ---------- Mapa de melhorias (permanentes, para todos os heróis) ---------- */
 export type Upgrade = { id: string; name: string; icon: string; desc: string; per: number; max: number; base: number; row: number; key: "atk" | "hp" | "def" | "crit" | "spd" | "gold" | "xp" | "drop" };
@@ -566,6 +571,39 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "p10", name: "Ferreiro Mestre", icon: "🔨", desc: "Aprimore um item até +10", goal: 10, val: (s) => s.stats2?.maxPlus ?? 0, reward: { chest: "e", n: 2 }, label: "2 Baús de Ouro" },
 ];
 export const cubeCost = (r: number, best: number) => Math.round(unit(best) * 4 * Math.pow(2.2, r));
+/** chance (%) da fusão dar certo, pela raridade dos 3 itens */
+export const CUBE_CHANCE = [100, 100, 85, 60, 40, 25, 15];
+export const cubeChance = (r: number) => CUBE_CHANCE[r] ?? 0;
+
+/* ---------- Oficina: desmontar itens e fabricar com receita ---------- */
+export type CraftMat = "ore" | "crystal" | "ember";
+export const CRAFT_MATS: Record<CraftMat, { name: string; icon: string; color: string; from: string }> = {
+  ore: { name: "Minério", icon: "🪨", color: "#a3acb9", from: "monstros e itens Comuns/Incomuns desmontados" },
+  crystal: { name: "Cristal", icon: "💎", color: "#60a5fa", from: "elites, chefes e itens Raros/Épicos desmontados" },
+  ember: { name: "Brasa Lendária", icon: "🔥", color: "#fb923c", from: "Chefes do Mapa e itens Lendários ou melhores desmontados" },
+};
+export type CraftBag = Record<CraftMat, number>;
+/** receita por raridade: materiais + ouro (em unidades da fase recorde) */
+export const CRAFT_RECIPES: { r: number; need: CraftBag; gold: number }[] = [
+  { r: 2, need: { ore: 25, crystal: 0, ember: 0 }, gold: 30 },
+  { r: 3, need: { ore: 60, crystal: 15, ember: 0 }, gold: 120 },
+  { r: 4, need: { ore: 150, crystal: 50, ember: 6 }, gold: 600 },
+  { r: 5, need: { ore: 350, crystal: 140, ember: 25 }, gold: 2500 },
+];
+export const craftGold = (gold: number, best: number) => gold * unit(best);
+/** o que um item rende ao ser desmontado (sempre bem menos do que custa fabricar) */
+export function salvageOf(it: Item): CraftBag {
+  const t: CraftBag[] = [
+    { ore: 1, crystal: 0, ember: 0 }, { ore: 3, crystal: 0, ember: 0 }, { ore: 5, crystal: 1, ember: 0 }, { ore: 10, crystal: 4, ember: 0 },
+    { ore: 25, crystal: 10, ember: 1 }, { ore: 50, crystal: 25, ember: 5 }, { ore: 80, crystal: 50, ember: 12 },
+  ];
+  return t[Math.min(it.r, t.length - 1)];
+}
+/** sorteia se o item é negociável (⚖️ pode ir para o Mercado): só Raro ou melhor */
+export function rollTrade(it: Item) {
+  if (it.r >= 2 && Math.random() < 0.35) it.trade = true;
+  return it;
+}
 export const MAX_PLUS = 15;
 export const BAG_SIZE = 150;
 export const SHOP_SIZE = 8;
@@ -574,7 +612,7 @@ export const SHOP_SIZE = 8;
 /* Save                                                                */
 /* ------------------------------------------------------------------ */
 export type HeroSave = { owned: boolean; eq: Partial<Record<Slot, Item>>; hp: number };
-export type Daily = { day: string; kills: number; bosses: number; chests: number; items: number; time: number; claimed: string[] };
+export type Daily = { day: string; kills: number; bosses: number; chests: number; items: number; time: number; crafts: number; claimed: string[] };
 export type Save = {
   v: 3;
   grantsDone?: number[]; // concessões do servidor já aplicadas (apoio, Sala Secreta, presente)
@@ -609,6 +647,9 @@ export type Save = {
   chests: Record<ChestKind, number>;
   shop: { items: Item[]; at: number };
   lastSeen: number;
+  mats: CraftBag; // materiais da Oficina
+  giftsDone: number[]; // presentes do dono já recebidos
+  wipeId: number; // última temporada (wipe) que este save conhece
   mounts: { owned: string[]; active: string | null };
   explore: { hero: HeroId | null; kills: number; exItems: number; claimed: number[]; bossDmg: number; bossKills: number; bigPots: number; elixirs: number; afk: { spot: number; since: number; hero: HeroId; map?: number } | null; pk: number; deaths: number; mode: "paz" | "hostil" | "massacre"; boxes: number[]; leaders: number; mats: Record<MatKind, number>; gathered: number; loot: LootChest[] };
 };
@@ -623,7 +664,7 @@ function starter(cls: HeroId, name: string): Item {
 function fresh(): Save {
   return {
     v: 3, lvl: 1, xp: 0, gold: 0, stage: 1, best: 1, kills: 0, total: 0, bosses: 0, autoSell: -1,
-    daily: { day: todayKey(), kills: 0, bosses: 0, chests: 0, items: 0, time: 0, claimed: [] },
+    daily: { day: todayKey(), kills: 0, bosses: 0, chests: 0, items: 0, time: 0, crafts: 0, claimed: [] },
     heroes: {
       liss: { owned: true, eq: { weapon: starter("liss", "Espada de Treino") }, hp: 9999 },
       kael: { owned: false, eq: {}, hp: 9999 },
@@ -648,6 +689,7 @@ function fresh(): Save {
     pets: { owned: {}, active: null, pity: 0, tickets: 3, pulls: 0 },
     stats2: { chests: 0, fusions: 0, bestR: 0, maxPlus: 0 },
     chests: { c: 1, f: 0, r: 0, e: 0, d: 0, m: 0, g: 0 }, shop: { items: [], at: 0 }, lastSeen: 0,
+    mats: { ore: 0, crystal: 0, ember: 0 }, giftsDone: [], wipeId: 0,
     mounts: { owned: [], active: null },
     explore: { hero: null, kills: 0, exItems: 0, claimed: [], bossDmg: 0, bossKills: 0, bigPots: 2, elixirs: 1, afk: null, pk: 0, deaths: 0, mode: "paz", boxes: Array(18).fill(0), leaders: 0, mats: { herb: 0, ore: 0, crystal: 0, ember: 0 }, gathered: 0, loot: [] },
   };
@@ -687,6 +729,10 @@ function migrate(raw: Record<string, unknown>): Save {
     s.mounts = { owned: [...(s.mounts?.owned ?? [])], active: s.mounts?.active ?? null };
     s.explore.mats = { herb: 0, ore: 0, crystal: 0, ember: 0, ...(s.explore.mats ?? {}) };
     s.explore.loot = [...(s.explore.loot ?? [])].slice(0, 40);
+    s.mats = { ...f.mats, ...(s.mats ?? {}) };
+    if (!Array.isArray(s.giftsDone)) s.giftsDone = [];
+    if (typeof s.wipeId !== "number") s.wipeId = 0;
+    s.daily.crafts ??= 0;
     if (typeof s.bagExtra !== "number") s.bagExtra = 0;
     if (typeof s.protect !== "number") s.protect = 2;
     if (typeof s.useProtect !== "boolean") s.useProtect = true;
@@ -713,7 +759,7 @@ function migrate(raw: Record<string, unknown>): Save {
   return s;
 }
 
-export type FeedSource = "drop" | "bau" | "cubo" | "invocacao" | "loja" | "chefe" | "exploracao" | "mundial";
+export type FeedSource = "drop" | "bau" | "cubo" | "invocacao" | "loja" | "oficina" | "chefe" | "exploracao" | "mundial";
 /** raridade mínima para aparecer no mural: item Lendário (4) ou pet Épico (3) */
 export const FEED_MIN_ITEM = 4;
 export const FEED_MIN_PET = 3;
@@ -1086,6 +1132,30 @@ export const bagCost = (extra: number, best: number) => Math.round(unit(best) * 
 export const cosPrice = (c: Cosmetic) => c.price * 50;
 export type Stats = ReturnType<typeof heroStats>;
 
+/** presente enviado pelo dono (painel do dono) */
+export type Gift = {
+  kind: "item" | "gold" | "potions" | "tickets" | "protect" | "mat" | "chest" | "pet";
+  amount?: number;
+  mat?: CraftMat;
+  chest?: ChestKind;
+  pet?: string;
+  item?: { slot: Slot; r: number; lvl?: number | null; cls?: HeroId; plus?: number };
+};
+export type GiftRow = { id: number; gift: Gift; note: string | null };
+export function giftLabel(g: Gift) {
+  const n = fmt(Number(g.amount ?? 1));
+  switch (g.kind) {
+    case "gold": return `${n} de ouro`;
+    case "potions": return `${n} poções`;
+    case "tickets": return `${n} pergaminhos de invocação`;
+    case "protect": return `${n} Pedras de Proteção`;
+    case "mat": return `${n} × ${g.mat ? CRAFT_MATS[g.mat]?.name : "material"}`;
+    case "chest": return `${n} × ${g.chest ? CHESTS[g.chest]?.name : "baú"}`;
+    case "pet": return `Pet ${petById(g.pet)?.name ?? ""}`;
+    case "item": return `${SLOTS.find((x) => x.id === g.item?.slot)?.label ?? "Item"}${g.item?.cls && g.item.slot === "weapon" ? ` de ${HEROES[g.item.cls].name}` : ""}${g.item?.plus ? ` +${g.item.plus}` : ""} (${RARITIES[g.item?.r ?? 0]?.name ?? ""})`;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Store (um por conta)                                                */
 /* ------------------------------------------------------------------ */
@@ -1131,8 +1201,14 @@ export class AdvStore {
       this.token = sess.session?.access_token ?? null;
       const { data, error } = await supabase.rpc("adventure_claim" as never, { p_sid: this.sid } as never);
       if (error) throw error;
-      const remote = (data as { data?: Record<string, unknown> } | null)?.data;
-      if (remote) {
+      const res = data as { data?: Record<string, unknown> | null; wipe?: number } | null;
+      const remote = res?.data;
+      const season = Number(res?.wipe ?? 0);
+      if (season > (this.s.wipeId ?? 0)) {
+        // o dono começou uma temporada nova (ou desfez um wipe): o save deste navegador não vale mais
+        this.s = remote && Number(remote.wipeId ?? 0) >= season ? migrate(remote) : { ...fresh(), wipeId: season };
+        this.persistLocal();
+      } else if (remote) {
         const r = migrate(remote);
         const localFresh = this.s.total === 0 && this.s.lvl === 1;
         // fica com o mais avançado/recente
@@ -1157,6 +1233,9 @@ export class AdvStore {
     const run = () =>
       void this.syncGrants()
         .then((f) => { if (f.length && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("hero-granted", { detail: f })); })
+        .catch(() => undefined)
+        .then(() => this.syncGifts())
+        .then((f) => { if (f.length && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("adv-gifts", { detail: f })); })
         .catch(() => undefined);
     run();
     if (!this.grantT) this.grantT = setInterval(run, 60000);
@@ -1192,7 +1271,12 @@ export class AdvStore {
           this.dirty = true;
           return;
         }
-        if ((data as { taken?: boolean } | null)?.taken) {
+        const res = data as { taken?: boolean; wiped?: boolean } | null;
+        if (res?.wiped) {
+          void this.takeOver();
+          return;
+        }
+        if (res?.taken) {
           this.taken = true;
           this.emit(false);
         }
@@ -1281,7 +1365,7 @@ export class AdvStore {
   /** itens especiais da loja */
   specialPrice(k: "tickets" | "xp" | "mats" | "protect") {
     const u = unit(this.s.best);
-    return k === "tickets" ? u * 150 : k === "xp" ? u * 80 : k === "protect" ? u * 260 : u * 60;
+    return k === "tickets" ? u * 150 : k === "xp" ? u * 80 : k === "protect" ? u * 260 : u * 45;
   }
   buySpecial(k: "tickets" | "xp" | "mats" | "protect") {
     const s = this.s;
@@ -1291,7 +1375,7 @@ export class AdvStore {
     if (k === "protect") s.protect = (s.protect ?? 0) + 1;
     else if (k === "tickets") s.pets.tickets += 10;
     else if (k === "xp") this.gainXp(Math.round(xpReq(s.lvl) * 0.5));
-    else for (const m of ["herb", "ore", "crystal", "ember"] as MatKind[]) s.explore.mats[m] = (s.explore.mats[m] ?? 0) + 5;
+    else { s.mats.ore += 20; s.mats.crystal += 3; }
     this.emit();
     return true;
   }
@@ -1491,7 +1575,7 @@ export class AdvStore {
   /* ---------- missões diárias ---------- */
   tickDaily(d: Partial<Omit<Daily, "day" | "claimed">>) {
     const s = this.s;
-    if (!s.daily || s.daily.day !== todayKey()) s.daily = { day: todayKey(), kills: 0, bosses: 0, chests: 0, items: 0, time: 0, claimed: [] };
+    if (!s.daily || s.daily.day !== todayKey()) s.daily = { day: todayKey(), kills: 0, bosses: 0, chests: 0, items: 0, time: 0, crafts: 0, claimed: [] };
     for (const [k, v] of Object.entries(d)) (s.daily as unknown as Record<string, number>)[k] += v as number;
   }
   claimDaily(id: string) {
@@ -1521,10 +1605,12 @@ export class AdvStore {
     s.total++;
     const up = this.gainXp(xp);
     let drop: Item | null = null;
-    if ((m.mapBoss || (m.boss && Math.random() < 0.6) || (m.elite && Math.random() < 0.35)) || Math.random() < 0.045 * (1 + upMods(s).drop / 100)) {
-      drop = makeItem(m.stage, { minR: m.mapBoss ? 2 : m.boss || m.elite ? 1 : 0, luck: m.mapBoss ? 5 : m.boss ? 3 : m.elite ? 2 : 1, classes: this.owned });
+    if ((m.mapBoss || (m.boss && Math.random() < 0.4) || (m.elite && Math.random() < 0.25)) || Math.random() < 0.03 * (1 + upMods(s).drop / 100)) {
+      drop = makeItem(m.stage, { minR: m.mapBoss ? 2 : m.boss || m.elite ? 1 : 0, luck: m.mapBoss ? 2 : m.boss ? 1.5 : m.elite ? 1.3 : 1, classes: this.owned });
+      rollTrade(drop);
       this.addItem(drop, m.mapBoss || m.boss ? "chefe" : "drop");
     }
+    const mats = this.dropMats(m);
     if (!m.boss && Math.random() < 0.04) s.potions++;
     let advanced = false;
     if (m.elite) s.rec.elites++;
@@ -1544,7 +1630,7 @@ export class AdvStore {
     } else s.kills++;
     // baús caem no chão como no Taskbar Hero
     let chest: ChestKind | null = null;
-    const ch = m.mapBoss ? 1 : m.boss ? 0.6 : m.elite ? 0.35 : 0.05;
+    const ch = m.mapBoss ? 1 : m.boss ? 0.4 : m.elite ? 0.2 : 0.03;
     if (Math.random() < ch) {
       chest = rollChest(m.mapBoss ? 2 : m.boss ? 1 : 0);
       s.chests[chest] = (s.chests[chest] ?? 0) + 1;
@@ -1552,7 +1638,7 @@ export class AdvStore {
     const unlocked: HeroId[] = [];
     this.tickDaily({ kills: 1, bosses: m.boss ? 1 : 0 });
     this.emit();
-    return { gold, xp, up, drop, advanced, unlocked, chest };
+    return { gold, xp, up, drop, advanced, unlocked, chest, mats };
   }
 
   /** grupo caiu: depois de 3 derrotas seguidas, volta uma fase para farmar (como no Taskbar Hero) */
@@ -1661,6 +1747,39 @@ export class AdvStore {
     if (fresh.length) this.emit();
     return fresh;
   }
+  /** recebe os presentes que o dono mandou pelo painel. Cada um é aplicado uma vez só. */
+  async syncGifts(): Promise<GiftRow[]> {
+    if (this.user === "anon" || !this.cloudOk || this.taken) return [];
+    const { data } = await supabase.from("adventure_gifts" as never).select("id,gift,note").eq("user_id" as never, this.user as never).is("claimed_at" as never, null as never).is("cancelled_at" as never, null as never).order("id", { ascending: true }).limit(50);
+    const rows = (data ?? []) as unknown as GiftRow[];
+    if (!rows.length || this.taken) return [];
+    const done = new Set(this.s.giftsDone);
+    const got = rows.filter((g) => !done.has(g.id));
+    for (const g of got) this.applyGift(g.gift);
+    this.s.giftsDone = [...this.s.giftsDone, ...got.map((g) => g.id)].slice(-300);
+    this.emit();
+    this.persistLocal();
+    this.pushCloud(true);
+    await supabase.rpc("adventure_gift_ack" as never, { p_ids: rows.map((g) => g.id) } as never);
+    return got;
+  }
+  private applyGift(g: Gift) {
+    const s = this.s;
+    const n = Math.max(0, Math.floor(Number(g.amount ?? 0)));
+    if (g.kind === "gold") s.gold += n;
+    else if (g.kind === "potions") s.potions += n;
+    else if (g.kind === "tickets") s.pets.tickets += n;
+    else if (g.kind === "protect") s.protect += n;
+    else if (g.kind === "mat" && g.mat && g.mat in CRAFT_MATS) s.mats[g.mat] += n;
+    else if (g.kind === "chest" && g.chest && g.chest in CHESTS) s.chests[g.chest] += n;
+    else if (g.kind === "pet" && petById(g.pet)) s.pets.owned[g.pet!] = Math.max(s.pets.owned[g.pet!] ?? 0, 1);
+    else if (g.kind === "item" && g.item && RARITIES[g.item.r] && SLOTS.some((x) => x.id === g.item!.slot)) {
+      const i = g.item;
+      // entra mesmo com a mochila cheia, para o presente não se perder
+      s.inv.unshift(this.gmItem({ slot: i.slot, r: i.r, lvl: i.lvl || s.best, cls: i.cls, plus: i.plus ?? 0, trade: false, ex: i.r > NORMAL_MAX_R }));
+      if (i.r > s.stats2.bestR) s.stats2.bestR = i.r;
+    }
+  }
   toggleParty(h: HeroId) {
     const s = this.s;
     if (!s.heroes[h].owned) return false;
@@ -1752,7 +1871,14 @@ export class AdvStore {
     s.gold -= cost;
     const sameSlot = items.every((x) => x.slot === items[0].slot) ? items[0].slot : undefined;
     const sameCls = sameSlot === "weapon" && items.every((x) => x.cls === items[0].cls) ? items[0].cls : undefined;
-    const lucky = Math.random() < 0.08 && r + 2 <= NORMAL_MAX_R;
+    if (Math.random() * 100 >= cubeChance(r)) {
+      // falhou: perde só o pior dos 3 (e as moedas); os outros dois voltam
+      const worst = [...items].sort((a, b) => itemScore(a) - itemScore(b))[0];
+      s.inv = s.inv.filter((x) => x.id !== worst.id);
+      this.emit();
+      return { fail: worst } as const;
+    }
+    const lucky = Math.random() < 0.05 && r < 4;
     const nr = r + (lucky ? 2 : 1);
     const lvl = Math.max(...items.map((x) => x.lvl));
     let out = makeItem(lvl, { slot: sameSlot, cls: sameCls, classes: this.owned, minR: nr });
@@ -1781,6 +1907,60 @@ export class AdvStore {
       }
     }
     return made;
+  }
+
+  /* ---------- Oficina ---------- */
+  /** materiais que o monstro deixa cair */
+  dropMats(m: Monster): CraftBag {
+    const o: CraftBag = { ore: 0, crystal: 0, ember: 0 };
+    if (m.mapBoss) { o.ore = 6; o.crystal = 3; o.ember = Math.random() < 0.35 ? 1 : 0; }
+    else if (m.boss) { o.ore = 3; o.crystal = Math.random() < 0.5 ? 1 : 0; }
+    else if (m.elite) { o.ore = 2; o.crystal = Math.random() < 0.25 ? 1 : 0; }
+    else if (Math.random() < 0.15) o.ore = 1;
+    for (const k of Object.keys(o) as CraftMat[]) this.s.mats[k] += o[k];
+    return o;
+  }
+  /** desmonta itens da mochila em materiais (os protegidos ficam) */
+  salvage(ids: string[]) {
+    const set = new Set(ids);
+    const got: CraftBag = { ore: 0, crystal: 0, ember: 0 };
+    let n = 0;
+    this.s.inv = this.s.inv.filter((it) => {
+      if (!set.has(it.id) || it.lock) return true;
+      const g = salvageOf(it);
+      for (const k of Object.keys(got) as CraftMat[]) got[k] += g[k];
+      n++;
+      return false;
+    });
+    for (const k of Object.keys(got) as CraftMat[]) this.s.mats[k] += got[k];
+    if (n) this.emit();
+    return { n, got };
+  }
+  /** itens até essa raridade que são piores que os equipados e não têm aprimoramento nem cadeado */
+  weakIds(maxR: number) {
+    return this.s.inv.filter((x) => x.r <= maxR && !x.lock && x.plus === 0 && itemScore(x) <= this.worstEquippedPublic(x)).map((x) => x.id);
+  }
+  canCraftItem(r: number) {
+    const rc = CRAFT_RECIPES.find((x) => x.r === r);
+    if (!rc) return false;
+    return this.s.gold >= craftGold(rc.gold, this.s.best) && (Object.keys(rc.need) as CraftMat[]).every((k) => this.s.mats[k] >= rc.need[k]);
+  }
+  /** fabrica um item da peça e raridade escolhidas, no nível da fase recorde. Sai sempre negociável. */
+  craftItem(slot: Slot, r: number, cls?: HeroId) {
+    const s = this.s;
+    const rc = CRAFT_RECIPES.find((x) => x.r === r);
+    if (!rc) return { err: "Receita não encontrada" } as const;
+    if (s.inv.length >= this.bagMax) return { err: "Mochila cheia" } as const;
+    if (!this.canCraftItem(r)) return { err: "Faltam materiais ou ouro" } as const;
+    s.gold -= craftGold(rc.gold, s.best);
+    for (const k of Object.keys(rc.need) as CraftMat[]) s.mats[k] -= rc.need[k];
+    const it = this.gmItem({ slot, r, lvl: s.best, cls: slot === "weapon" ? cls : undefined, plus: 0, trade: true, ex: false });
+    s.inv.unshift(it);
+    if (it.r > s.stats2.bestR) s.stats2.bestR = it.r;
+    this.tickDaily({ crafts: 1 });
+    this.announce("item", it.r, it.name, "oficina", it.slot);
+    this.emit();
+    return { item: it } as const;
   }
 
   sell(id: string) {
@@ -2110,9 +2290,11 @@ export class AdvStore {
 
   /* ---------- ferramentas do desenvolvedor (dono / GM) ---------- */
   gmItem(o: { slot: Slot; r: number; lvl: number; cls?: HeroId; plus: number; trade: boolean; ex: boolean }) {
-    const it = o.ex || o.r > NORMAL_MAX_R
+    const mk = () => o.ex || o.r > NORMAL_MAX_R
       ? makeExploreItem(o.lvl, { slot: o.slot, cls: o.cls, classes: this.owned, minR: o.r, maxR: o.r, luck: 999 })
       : makeItem(o.lvl, { slot: o.slot, cls: o.cls, classes: this.owned, minR: o.r });
+    let it = mk();
+    for (let i = 0; i < 20 && it.r !== o.r; i++) it = mk();
     if (it.r !== o.r) {
       const k = RARITIES[o.r].mult / RARITIES[it.r].mult;
       it.atk *= k; it.hp *= k; it.def *= k; it.r = o.r;
@@ -2182,8 +2364,8 @@ export class AdvStore {
       const own = this.owned;
       const items: Item[] = [];
       // uma arma para cada herói + equipamentos variados
-      for (const h of own.slice(0, 4)) items.push(makeItem(s.best, { slot: "weapon", cls: h, luck: 1.8 }));
-      while (items.length < SHOP_SIZE) items.push(makeItem(s.best, { luck: 1.8, classes: own }));
+      for (const h of own.slice(0, 4)) items.push(makeItem(s.best, { slot: "weapon", cls: h, luck: 1.3 }));
+      while (items.length < SHOP_SIZE) items.push(makeItem(s.best, { luck: 1.3, classes: own }));
       s.shop = { items, at: Date.now() };
       this.emit();
     }
@@ -2251,7 +2433,7 @@ export class AdvStore {
     s.chests[k]--;
     this.tickDaily({ chests: 1 });
     const c = CHESTS[k];
-    const it = makeItem(s.best, { minR: c.minR, luck: c.luck, classes: this.owned });
+    const it = rollTrade(makeItem(s.best, { minR: c.minR, luck: c.luck, classes: this.owned }));
     s.inv.unshift(it);
     s.stats2.chests++;
     this.announce("item", it.r, it.name, "bau", it.slot);

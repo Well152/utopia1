@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Backpack, Coins, FlaskConical, Map as MapIcon, Pause, Play, Store, Swords, X, Sparkles, Trophy, Users, Volume2, VolumeX, Repeat, Repeat1, Hammer, Music, Box, PawPrint, ScrollText, Megaphone } from "lucide-react";
+import { Backpack, Coins, FlaskConical, Map as MapIcon, Pause, Play, Store, Swords, X, Sparkles, Trophy, Users, Volume2, VolumeX, Repeat, Repeat1, Hammer, Music, Box, PawPrint, Anvil, Scale, Shield, ScrollText, Megaphone } from "lucide-react";
 import { sfx, isMuted, setMuted, onMuteChange, unlockAudio, isMusicOn, setMusic, setMusicMood } from "@/game/sfx";
 import type { LissPose } from "@/components/LissCharacter";
 import { useLissCtx, useUtaBrain } from "@/components/MascotAssistant";
@@ -9,7 +9,7 @@ import { LissAdventurePanel, type AdvTab } from "@/components/LissAdventurePanel
 import { SOURCE_LABEL, shiftFeedQueue, useFeed, type FeedRow } from "@/game/feed";
 import { isVoiceOn, onVoiceChange, openVoicePicker, speak, voiceStyleInfo } from "@/game/voice";
 import {
-  HEROES, HERO_IDS, KILLS_PER_STAGE, RARITIES, fmt, pointsLeft, recPower, heroStats, monsterFor, scenarioFor, scenarioIndex, useAdvStore, xpReq,
+  CRAFT_MATS, giftLabel, type CraftMat, type GiftRow, HEROES, HERO_IDS, KILLS_PER_STAGE, RARITIES, fmt, pointsLeft, recPower, heroStats, monsterFor, scenarioFor, scenarioIndex, useAdvStore, xpReq,
   type HeroId, type Monster, type Stats,
 } from "@/game/adventure";
 import { MonsterSprite, decoTile, groundTile } from "@/game/sprites";
@@ -82,6 +82,11 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
     petRevived: false,
     mHits: 0,
     lunge: 0,
+    warn: false, // o golpe em área do Chefe do Mapa vem no próximo ataque
+    guard: false, // o jogador apertou Defender a tempo
+    combo: 0,
+    comboT: 0,
+    lastTap: 0,
     hero: {} as Partial<Record<HeroId, HeroRt>>,
   });
   const rt = (h: HeroId): HeroRt => {
@@ -204,6 +209,21 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
     return () => ro.disconnect();
   }, []);
 
+  // presentes do dono
+  useEffect(() => {
+    const on = (e: Event) => {
+      const list = (e as CustomEvent<GiftRow[]>).detail ?? [];
+      if (!list.length) return;
+      sfx("legend");
+      toast.success(list.length === 1 ? "Você recebeu um presente do dono! 🎁" : `Você recebeu ${list.length} presentes do dono! 🎁`, {
+        description: list.slice(0, 4).map((g) => giftLabel(g.gift) + (g.note ? ` — “${g.note}”` : "")).join(" · ") + (list.length > 4 ? "…" : ""),
+        duration: 9000,
+      });
+    };
+    window.addEventListener("adv-gifts", on);
+    return () => window.removeEventListener("adv-gifts", on);
+  }, []);
+
   // ganhos offline + salvar
   useEffect(() => {
     let alive = true;
@@ -273,6 +293,41 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
     }
   }, [scIdx, sc.emoji, sc.title, s.stage, showBanner]);
 
+  /** toque no monstro: golpe extra do jogador. Combo de até 2x; no máximo 8 golpes por segundo. */
+  const tap = useCallback(() => {
+    const cc = c.current, now = performance.now(), m = cc.m;
+    if (pausedRef.current || cc.phase !== "fight" || !m || m.hp <= 0 || now - cc.lastTap < 125) return;
+    cc.lastTap = now;
+    cc.combo = Math.min(50, cc.combo + 1);
+    cc.comboT = 1.5;
+    const atk = lineupRef.current.filter((h) => store.s.heroes[h].hp > 0).reduce((a, h) => a + statsRef.current[h].atk, 0);
+    const dmg = Math.max(1, Math.round(atk * 0.06 * (1 + cc.combo / 50)));
+    m.hp -= dmg;
+    cc.hitFlash = now + 90;
+    float(cc.mx + 4 + Math.random() * 24, 34 + Math.random() * 14, `👊${fmt(dmg)}`, "adv-f-tap");
+    sfx("hit");
+  }, [store, float]);
+  const guard = useCallback(() => {
+    const cc = c.current;
+    if (!cc.warn || cc.guard || pausedRef.current) return;
+    cc.guard = true;
+    sfx("shield");
+  }, []);
+  // teclado: espaço ataca (ou defende, na hora do golpe em área)
+  useEffect(() => {
+    if (!big) return;
+    const on = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input,textarea,select,button,a,[contenteditable],[role=dialog]")) return;
+      e.preventDefault();
+      if (c.current.warn && !c.current.guard) guard();
+      else tap();
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [big, tap, guard]);
+
   // ---------- motor ----------
   useEffect(() => {
     let raf = 0;
@@ -292,6 +347,8 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
       const elite = !boss && Math.random() < 0.08;
       cc.m = monsterFor(store.s.stage, boss, elite);
       cc.mHits = 0;
+      cc.warn = false;
+      cc.guard = false;
       cc.curse = 0;
       cc.nineUsed = false;
       cc.rage = false;
@@ -375,6 +432,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
         } else if (cc.phase === "fight" && cc.m) {
           const m = cc.m;
           const mxC = cc.mx + 14;
+          if (cc.combo && (cc.comboT -= dt) <= 0) cc.combo = 0;
 
           for (const h of alive) {
             if (m.hp <= 0) break;
@@ -593,6 +651,8 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
 
           if (m.hp <= 0) {
             m.hp = 0;
+            cc.warn = false;
+            cc.guard = false;
             cc.phase = "dying";
             cc.timer = now + 520;
             const r = store.kill(m);
@@ -609,6 +669,8 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
             if (r.drop) nd.push({ id: ++fid.current, kind: "item", x: cc.mx + 22, it: r.drop, dx: 44 });
             if (r.chest) nd.push({ id: ++fid.current, kind: "chest", x: cc.mx + 36, chest: r.chest, big: m.mapBoss, dx: 60 });
             drops.current.push(...nd);
+            const mt = (Object.keys(r.mats) as CraftMat[]).filter((k) => r.mats[k] > 0).map((k) => `+${r.mats[k]}${CRAFT_MATS[k].icon}`).join(" ");
+            if (mt) float(cc.mx - 6, 44, mt, "adv-f-gold");
             setDropList([...drops.current]);
             if (r.up) float(g.front - 20, 4, `NÍVEL ${store.s.lvl}!`, "adv-f-lvl");
             for (const h of team) {
@@ -642,15 +704,23 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
               cc.mAcc -= 1;
               cc.mHits++;
               cc.lunge = now + 260;
+              if (m.mapBoss && cc.mHits % 4 === 3) {
+                cc.warn = true;
+                cc.guard = false;
+              }
               if (m.mapBoss && cc.mHits % 4 === 3) effect("warn", g.front - (team.length - 1) * GAP - 24, 50, 1300, (team.length - 1) * GAP + 100);
               // Chefe do Mapa: a cada 4 ataques, golpe em área no grupo todo
               if (m.mapBoss && cc.mHits % 4 === 0) {
                 effect("quake", g.front - (team.length - 1) * GAP - 20, 60, 700, (team.length - 1) * GAP + 90);
                 setShake(true);
                 setTimeout(() => setShake(false), 400);
+                const guarded = cc.guard;
+                cc.warn = false;
+                cc.guard = false;
                 float(cc.mx - 10, 4, "💥 Golpe em área!", "adv-f-hurt");
+                if (guarded) float(g.front - 30, 0, "🛡️ Defendido!", "adv-f-lvl");
                 for (const o of alive) {
-                  const d = Math.max(1, Math.round(m.atk * 0.6 * (60 / (60 + st[o].def))));
+                  const d = Math.max(1, Math.round(m.atk * 0.6 * (guarded ? 0.25 : 1) * (60 / (60 + st[o].def))));
                   sv.heroes[o].hp -= d;
                   float(xOf(o) + 12, 22, `-${fmt(d)}`, "adv-f-hurt");
                   if (sv.heroes[o].hp <= 0) {
@@ -892,7 +962,7 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
       </div>
 
       {m && (
-        <div ref={monEl} className={`adv-mon ${m.boss ? "is-boss" : ""} ${m.mapBoss ? "is-mapboss" : ""} ${m.elite ? "is-elite" : ""}`}>
+        <div ref={monEl} onPointerDown={tap} title="Toque para atacar" className={`adv-mon ${m.boss ? "is-boss" : ""} ${m.mapBoss ? "is-mapboss" : ""} ${m.elite ? "is-elite" : ""}`}>
           <div className="adv-bar adv-bar-mon">
             <span style={{ width: `${(m.hp / m.max) * 100}%` }} />
           </div>
@@ -901,6 +971,13 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
           <span className="adv-stun">💫</span>
         </div>
       )}
+
+      {c.current.warn && !paused && (
+        <button className={`adv-guard ${c.current.guard ? "is-ok" : ""}`} style={{ left: front + 6 }} onPointerDown={guard} onClick={guard}>
+          <Shield className="h-3 w-3" /> {c.current.guard ? "Pronto!" : "Defender!"}
+        </button>
+      )}
+      {c.current.combo >= 5 && c.current.phase === "fight" && <span className="adv-combo" key={c.current.combo}>{c.current.combo} golpes</span>}
 
       {[...lineup].reverse().map((h) => {
         const i = lineup.indexOf(h);
@@ -1048,6 +1125,8 @@ function AdventureInner({ className, big }: { className: string; big: boolean })
     { t: "summon", label: "Invocar", icon: Sparkles },
     { t: "daily", label: "Missões", icon: ScrollText, dot: store.dailyReady + store.achReady || undefined },
     { t: "shop", label: "Loja", icon: Store },
+    { t: "market", label: "Mercado", icon: Scale },
+    { t: "craft", label: "Oficina", icon: Anvil },
     { t: "cube", label: "Cubo", icon: Box },
     { t: "upgrades", label: "Forja", icon: Hammer },
     { t: "feed", label: "Mural", icon: Megaphone },
