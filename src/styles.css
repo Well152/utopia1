@@ -2853,3 +2853,6 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 .own-tw th:first-child, .own-tw td:first-child { text-align: left; }
 .own-danger { border-color: rgb(239 68 68 / .45); }
 @media (max-width: 640px) { .mhud-bar .mhud-menu { display: grid; grid-template-columns: repeat(6, 1fr); } }
+/* os baús têm linha própria: com 12 botões no menu não cabe tudo lado a lado */
+.mhud-bar .mhud-chests { order: 3; flex: 1 0 100%; flex-wrap: wrap; }
+.mhud-mode { white-space: nowrap; }
