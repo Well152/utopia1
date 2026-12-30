@@ -7,6 +7,7 @@ import { ProIcon, type ProIconName } from "@/components/ProIcon";
 import { useBosses } from "@/hooks/use-bosses";
 import { useRegion } from "@/hooks/use-region";
 import { useSpawnAlerts } from "@/hooks/use-spawn-alerts";
+import { useVigiaMoeda } from "@/hooks/use-alerta-moeda";
 import { LissProvider, LissStage } from "@/components/MascotAssistant";
 import { SiteEffects } from "@/components/SiteEffects";
 import { VoicePicker } from "@/components/VoicePicker";
@@ -78,6 +79,7 @@ function AppLayout() {
   const { region } = useRegion();
   const { bosses } = useBosses(region);
   const alerts = useSpawnAlerts(bosses, region);
+  useVigiaMoeda();
   const pathname = useRouterState({ select: (st) => st.location.pathname });
 
 

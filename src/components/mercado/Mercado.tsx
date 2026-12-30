@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Coins, Info, Minus, Trophy } from "lucide-react";
+import { ArrowDown, ArrowUp, Bell, Coins, Info, Minus, Trophy } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -12,6 +12,8 @@ import {
   YAxis,
 } from "recharts";
 import { PageHeader } from "@/components/PageHeader";
+import { Switch } from "@/components/ui/switch";
+import { PASSOS, permissao, useAlertaMoeda, type MoedaAlerta } from "@/hooks/use-alerta-moeda";
 import {
   buscarAno,
   buscarDraco,
@@ -435,6 +437,71 @@ function Historico({ ano, recorde }: { ano: Ponto[]; recorde: { v: number; t: nu
   );
 }
 
+function AvisoDeAlta() {
+  const { alerta, alternar, mudarPct, alternarMoeda } = useAlertaMoeda();
+  const opcao = (ativo: boolean) =>
+    `inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${ativo ? "border-primary/50 bg-primary/20 text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`;
+  return (
+    <section className="command-panel mb-5 p-5">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <Bell className="h-4 w-4 text-primary" aria-hidden /> Avisar quando subir
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Receba uma notificação quando a moeda subir. Funciona com o site aberto, em qualquer
+            página.
+          </p>
+        </div>
+        <Switch
+          checked={alerta.ligado}
+          onCheckedChange={() => void alternar()}
+          aria-label="Avisar quando a moeda subir"
+        />
+      </div>
+      {alerta.ligado && (
+        <div className="mt-4 flex flex-wrap gap-x-8 gap-y-4 border-t border-border/60 pt-4">
+          <div>
+            <p className="mb-2 text-xs text-muted-foreground">Moedas</p>
+            <div className="flex gap-2">
+              {(["WEMIX", "DRACO"] as MoedaAlerta[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => alternarMoeda(m)}
+                  aria-pressed={alerta.moedas[m]}
+                  className={opcao(alerta.moedas[m])}
+                >
+                  <Logo moeda={m} className="h-5 w-5" /> {m}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-2 text-xs text-muted-foreground">Avisar quando subir</p>
+            <div className="flex gap-2">
+              {PASSOS.map((n) => (
+                <button
+                  key={n}
+                  onClick={() => mudarPct(n)}
+                  aria-pressed={alerta.pct === n}
+                  className={opcao(alerta.pct === n)}
+                >
+                  {n}%
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="w-full text-[11px] text-muted-foreground">
+            A subida conta a partir do menor preço visto desde que você ligou o aviso.
+            {permissao() !== "granted" &&
+              " Seu navegador não liberou notificações, então o aviso aparece só dentro do site."}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Conversor({ precos }: { precos: Partial<Record<MoedaId, number>> }) {
   const [texto, setTexto] = useState("1000");
   const [de, setDe] = useState<MoedaId>("WEMIX");
@@ -604,6 +671,8 @@ export function Mercado() {
           </Aviso>
         </section>
       )}
+
+      <AvisoDeAlta />
 
       <Conversor
         precos={{ WEMIX: p?.WEMIX.usd, DRACO: draco?.usd, USDT: p?.USDT.usd, BRL: p?.BRL.usd }}

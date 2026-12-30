@@ -18,7 +18,7 @@ function readPrefs(): AlertPrefs {
   return { enabled: false, minutes: 5 };
 }
 
-function beep() {
+export function beep() {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx();
