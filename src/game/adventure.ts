@@ -1238,7 +1238,7 @@ export class AdvStore {
         .then((f) => { if (f.length && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("adv-gifts", { detail: f })); })
         .catch(() => undefined);
     run();
-    if (!this.grantT) this.grantT = setInterval(run, 60000);
+    if (!this.grantT) this.grantT = setInterval(() => { if (!document.hidden) run(); }, 60000);
   }
   /** assume o jogo nesta aba (quando ele estava aberto em outro lugar) */
   async takeOver() {

@@ -118,7 +118,7 @@ export function useRegion() {
     // garantia extra: ao voltar para a aba, relê os fusos (caso o realtime tenha caído)
     const onVis = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onVis);
-    const every = setInterval(load, 5 * 60_000);
+    const every = setInterval(load, 30 * 60_000);
     return () => {
       alive = false;
       document.removeEventListener("visibilitychange", onVis);

@@ -86,7 +86,7 @@ function start() {
     const recent = rows.filter((r) => Date.now() - new Date(r.created_at).getTime() < 120_000).reverse().slice(-4);
     set({ list: rows, loaded: true, queue: [...state.queue, ...recent.filter((r) => !state.queue.some((q) => q.id === r.id))].slice(-8) });
   })();
-  // reserva: se o tempo real cair, busca os novos a cada 20s
+  // reserva: se o tempo real cair, busca os novos a cada minuto
   poll = setInterval(async () => {
     if (typeof document !== "undefined" && document.hidden) return;
     const maxId = state.list.reduce((m, r) => Math.max(m, r.id), 0);
@@ -97,7 +97,7 @@ function start() {
       .order("id", { ascending: true })
       .limit(10);
     if (data?.length) void addRows((data as unknown) as FeedRow[]);
-  }, 20_000);
+  }, 60_000);
   channel = supabase
     .channel(`adv-feed-${Math.random().toString(36).slice(2)}`)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "adventure_feed" }, async (p) => {
