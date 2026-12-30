@@ -3,12 +3,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { Download, FileText, ImageIcon, Loader2 } from "lucide-react";
 
 const cache = new Map<string, string>();
+const perdidos = new Set<string>();
 
 export function useSignedUrl(path: string | null | undefined) {
   const [url, setUrl] = useState<string | null>(() => (path ? cache.get(path) ?? null : null));
+  const [falhou, setFalhou] = useState(() => !!path && perdidos.has(path));
 
   useEffect(() => {
-    if (!path) return;
+    if (!path || perdidos.has(path)) return;
     const cached = cache.get(path);
     if (cached) {
       setUrl(cached);
@@ -18,8 +20,14 @@ export function useSignedUrl(path: string | null | undefined) {
     supabase.storage
       .from("chat-uploads")
       .createSignedUrl(path, 60 * 60 * 12)
-      .then(({ data }) => {
-        if (!active || !data?.signedUrl) return;
+      .then(({ data, error }) => {
+        if (!data?.signedUrl) {
+          // arquivo que não existe mais no armazenamento
+          if (error) perdidos.add(path);
+          if (active) setFalhou(true);
+          return;
+        }
+        if (!active) return;
         cache.set(path, data.signedUrl);
         setUrl(data.signedUrl);
       });
@@ -28,7 +36,7 @@ export function useSignedUrl(path: string | null | undefined) {
     };
   }, [path]);
 
-  return url;
+  return { url, falhou };
 }
 
 function prettySize(bytes: number | null) {
@@ -49,8 +57,15 @@ export function ChatAttachment({
   type: string | null;
   size: number | null;
 }) {
-  const url = useSignedUrl(path);
+  const { url, falhou } = useSignedUrl(path);
   const isImage = (type ?? "").startsWith("image/");
+
+  if (falhou)
+    return (
+      <span className="flex items-center gap-2 py-0.5 text-[13px] opacity-70">
+        <FileText className="h-4 w-4 shrink-0" /> Anexo não está mais disponível
+      </span>
+    );
 
   if (!url) {
     return (

@@ -2856,3 +2856,18 @@ a.special-way:hover { border-color: #fb7185; background: rgb(244 63 94 / .14); }
 /* os baús têm linha própria: com 12 botões no menu não cabe tudo lado a lado */
 .mhud-bar .mhud-chests { order: 3; flex: 1 0 100%; flex-wrap: wrap; }
 .mhud-mode { white-space: nowrap; }
+
+/* ---------- Chat em balões ---------- */
+.chat-balao {
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 1.1rem;
+  padding: .5rem .8rem .45rem;
+  font-size: .9rem;
+  line-height: 1.4;
+}
+.chat-balao-meu { background: color-mix(in oklab, var(--color-primary) 82%, black); color: #fff; }
+.chat-balao-outro { background: color-mix(in oklab, var(--color-foreground) 9%, var(--color-card)); color: var(--color-foreground); }
+.chat-balao-meu.chat-balao-ponta { border-bottom-right-radius: .3rem; }
+.chat-balao-outro.chat-balao-ponta { border-bottom-left-radius: .3rem; }
+.chat-hora { float: right; margin: .4rem 0 0 .7rem; font-size: .66rem; line-height: 1; opacity: .7; font-variant-numeric: tabular-nums; }

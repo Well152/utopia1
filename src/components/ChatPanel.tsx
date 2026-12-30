@@ -398,20 +398,23 @@ export function ChatPanel() {
     }
   }
 
-  function Row({
+  /** Uma mensagem em balão: as minhas à direita, as dos outros à esquerda com foto e nome. */
+  function mensagem({
     id,
     userId,
     content,
     createdAt,
     attachment,
-    grouped,
+    primeira,
+    ultima,
   }: {
     id: string;
     userId: string;
     content: string | null;
     createdAt: string;
     attachment: Attachment;
-    grouped: boolean;
+    primeira: boolean;
+    ultima: boolean;
   }) {
     const p = profiles[userId];
     const mine = userId === user?.id;
@@ -420,35 +423,22 @@ export function ChatPanel() {
       minute: "2-digit",
     });
     return (
-      <div
-        className={`group relative flex gap-3 rounded-lg px-2 py-0.5 transition hover:bg-secondary/40 ${
-          grouped ? "" : "mt-2"
-        }`}
-      >
-        <div className="w-9 shrink-0 pt-0.5">
-          {grouped ? (
-            <span className="hidden text-[10px] text-muted-foreground group-hover:block">
-              {time}
-            </span>
-          ) : (
-            <button onClick={() => setViewProfile(userId)} title="Ver perfil">
-              <Avatar
-                url={p?.avatar_url}
-                nome={p?.nome ?? "?"}
-                className="h-9 w-9 ring-1 ring-border/60"
-                textClass="text-[11px]"
-              />
-            </button>
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          {!grouped && (
-            <div className="flex flex-wrap items-center gap-1.5">
+      <div className={`group flex items-end gap-2 px-2 ${mine ? "justify-end" : ""} ${primeira ? "mt-3" : "mt-[3px]"}`}>
+        {!mine && (
+          <div className="w-8 shrink-0">
+            {ultima && (
+              <button onClick={() => setViewProfile(userId)} title="Ver perfil" className="block">
+                <Avatar url={p?.avatar_url} nome={p?.nome ?? "?"} className="h-8 w-8" textClass="text-[10px]" />
+              </button>
+            )}
+          </div>
+        )}
+        <div className={`flex min-w-0 max-w-[78%] flex-col ${mine ? "items-end" : "items-start"}`}>
+          {primeira && !mine && (
+            <div className="mb-1 flex max-w-full items-center gap-1.5 pl-1">
               <button
                 onClick={() => setViewProfile(userId)}
-                className={`text-sm font-bold hover:underline ${
-                  mine ? "text-primary" : "text-foreground"
-                }`}
+                className="truncate text-xs font-semibold text-foreground/80 hover:text-foreground hover:underline"
               >
                 {p?.nome ?? "Jogador"}
               </button>
@@ -456,40 +446,39 @@ export function ChatPanel() {
               {rolesOf(userId).map((cr) => (
                 <CustomRoleBadge key={cr.id} role={cr} compact />
               ))}
-              <span className="text-[10px] text-muted-foreground">{time}</span>
             </div>
           )}
-          {content && (
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90">
-              {content}
-            </p>
-          )}
-          {attachment.attachment_path && (
-            <ChatAttachment
-              path={attachment.attachment_path}
-              name={attachment.attachment_name}
-              type={attachment.attachment_type}
-              size={attachment.attachment_size}
-            />
-          )}
-          {translations[id] && (
-            <div className="mt-1 rounded-lg border-l-2 border-primary/60 bg-primary/5 px-3 py-1.5 text-xs italic text-foreground/90">
-              {translations[id]}
-            </div>
-          )}
-          {content && (
-            <button
-              onClick={() => doTranslate(id, content)}
-              className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:text-primary"
+          <div className={`flex max-w-full items-center gap-1 ${mine ? "flex-row-reverse" : ""}`}>
+            <div
+              className={`chat-balao ${mine ? "chat-balao-meu" : "chat-balao-outro"} ${ultima ? "chat-balao-ponta" : ""}`}
             >
-              {translating === id ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <Languages className="h-3 w-3" />
+              {attachment.attachment_path && (
+                <ChatAttachment
+                  path={attachment.attachment_path}
+                  name={attachment.attachment_name}
+                  type={attachment.attachment_type}
+                  size={attachment.attachment_size}
+                />
               )}
-              {translations[id] ? "ocultar tradução" : "traduzir"}
-            </button>
-          )}
+              {content && <span className="whitespace-pre-wrap break-words">{content}</span>}
+              {translations[id] && (
+                <span className="mt-1.5 block border-t border-current/20 pt-1.5 text-[13px] italic opacity-90">
+                  {translations[id]}
+                </span>
+              )}
+              <time className="chat-hora">{time}</time>
+            </div>
+            {content && !mine && (
+              <button
+                onClick={() => doTranslate(id, content)}
+                title={translations[id] ? "Ocultar tradução" : "Traduzir"}
+                aria-label={translations[id] ? "Ocultar tradução" : "Traduzir"}
+                className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-primary focus-visible:opacity-100 group-hover:opacity-100 ${translations[id] ? "text-primary" : "lg:opacity-0"}`}
+              >
+                {translating === id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Languages className="h-3.5 w-3.5" />}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -574,8 +563,8 @@ export function ChatPanel() {
             {(
               [
                 ["chat", "Global", MessageCircle],
-                ["online", `${online.length}`, Users2],
-                ["offline", `${offlineProfiles.length}`, UserX],
+                ["online", `Online ${online.length}`, Users2],
+                ["offline", `Fora ${offlineProfiles.length}`, UserX],
                 ["dms", "Privado", MessagesSquare],
               ] as const
             ).map(([key, label, Icon]) => (
@@ -776,6 +765,11 @@ export function ChatPanel() {
               )}
               <div
                 ref={scrollRef}
+                onLoadCapture={() => {
+                  // imagem que carrega depois empurra a conversa: volta para o fim se já estava perto dele
+                  const el = scrollRef.current;
+                  if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 400) el.scrollTop = el.scrollHeight;
+                }}
                 onDragOver={(e) => {
                   e.preventDefault();
                   setDragOver(true);
@@ -797,34 +791,23 @@ export function ChatPanel() {
                   </p>
                 )}
                 {list.map((m, i) => {
+                  const junto = (x: typeof m | undefined, y: typeof m | undefined) =>
+                    !!x &&
+                    !!y &&
+                    x.userId === y.userId &&
+                    dayLabel(x.createdAt) === dayLabel(y.createdAt) &&
+                    new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime() < 5 * 60_000;
                   const prev = list[i - 1];
-                  const newDay =
-                    !prev || dayLabel(prev.createdAt) !== dayLabel(m.createdAt);
-                  const grouped =
-                    !newDay &&
-                    !!prev &&
-                    prev.userId === m.userId &&
-                    new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() <
-                      5 * 60_000;
                   return (
                     <div key={m.id}>
-                      {newDay && (
-                        <div className="my-3 flex items-center gap-2 px-2">
-                          <span className="h-px flex-1 bg-border/70" />
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      {(!prev || dayLabel(prev.createdAt) !== dayLabel(m.createdAt)) && (
+                        <div className="mb-1 mt-4 flex justify-center">
+                          <span className="rounded-full bg-secondary px-3 py-1 text-[11px] font-medium text-muted-foreground">
                             {dayLabel(m.createdAt)}
                           </span>
-                          <span className="h-px flex-1 bg-border/70" />
                         </div>
                       )}
-                      <Row
-                        id={m.id}
-                        userId={m.userId}
-                        content={m.content}
-                        createdAt={m.createdAt}
-                        attachment={m.attachment}
-                        grouped={grouped}
-                      />
+                      {mensagem({ ...m, primeira: !junto(prev, m), ultima: !junto(m, list[i + 1]) })}
                     </div>
                   );
                 })}
@@ -870,7 +853,7 @@ export function ChatPanel() {
                   e.preventDefault();
                   send();
                 }}
-                className="relative m-2 flex items-end gap-1 rounded-xl border border-border/70 bg-input/70 px-2 py-1.5 focus-within:border-primary/70"
+                className="relative m-3 flex items-end gap-1 rounded-3xl border border-border/70 bg-input/70 px-2 py-1.5 focus-within:border-primary/70"
               >
                 <input
                   ref={fileRef}
@@ -927,7 +910,7 @@ export function ChatPanel() {
                 <button
                   type="submit"
                   disabled={(!input.trim() && !file) || uploading}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-40"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-40"
                 >
                   {uploading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
