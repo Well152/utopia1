@@ -60,29 +60,72 @@ const hora = (t: number) =>
     minute: "2-digit",
   });
 
+const VERDE = "color-mix(in oklab, var(--color-success) 80%, white)";
+const VERMELHO = "color-mix(in oklab, var(--color-destructive) 78%, white)";
+const parado = (v: number) => Math.abs(v) < 0.05;
+const corDe = (v: number) =>
+  parado(v) ? "var(--color-muted-foreground)" : v > 0 ? VERDE : VERMELHO;
+
+/** Subiu = verde, caiu = vermelho, sempre com seta e sinal. */
 function Variacao({ v, sufixo }: { v: number | null; sufixo?: string }) {
   if (v === null) return <span className="text-xs text-muted-foreground">—</span>;
-  const parado = Math.abs(v) < 0.05;
-  const Icone = parado ? Minus : v > 0 ? ArrowUp : ArrowDown;
+  const cor = corDe(v);
+  const Icone = parado(v) ? Minus : v > 0 ? ArrowUp : ArrowDown;
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-foreground">
-      <Icone
-        className={`h-3.5 w-3.5 ${parado ? "text-muted-foreground" : v > 0 ? "text-success" : "text-destructive"}`}
-        aria-hidden
-      />
-      {parado ? "estável" : porcento(v)}
-      {sufixo && <span className="font-normal text-muted-foreground">{sufixo}</span>}
+    <span className="inline-flex items-center gap-2 text-xs">
+      <span
+        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-bold tabular-nums"
+        style={{ color: cor, background: `color-mix(in oklab, ${cor} 16%, transparent)` }}
+      >
+        <Icone className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+        {parado(v) ? "estável" : porcento(v)}
+      </span>
+      {sufixo && <span className="text-muted-foreground">{sufixo}</span>}
     </span>
   );
 }
 
+/** Logos oficiais, servidos pela CoinGecko e pela WeMade. O real não tem logo: usa o símbolo. */
+const LOGOS: Partial<Record<MoedaId, string>> = {
+  WEMIX:
+    "https://coin-images.coingecko.com/coins/images/12998/large/wemixcoin_color_200.png?1696512788",
+  DRACO: "https://file.mir4global.com/xdraco/dist/img/token/draco.webp",
+  USDT: "https://coin-images.coingecko.com/coins/images/325/large/Tether.png?1696501661",
+};
+
+function Logo({ moeda, className = "h-9 w-9" }: { moeda: MoedaId; className?: string }) {
+  const [falhou, setFalhou] = useState(false);
+  const src = LOGOS[moeda];
+  if (!src || falhou)
+    return (
+      <span
+        className={`grid shrink-0 place-items-center rounded-full text-[11px] font-bold ${moeda === "BRL" ? "bg-[#0b7a3b] text-white" : "bg-primary/20 text-foreground"} ${className}`}
+        aria-hidden
+      >
+        {moeda === "BRL" ? "R$" : moeda[0]}
+      </span>
+    );
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFalhou(true)}
+      className={`shrink-0 rounded-full object-contain ${className}`}
+    />
+  );
+}
+
 function Cartao({
+  moeda,
   sigla,
   nome,
   valor,
   apoio,
   cotacao,
 }: {
+  moeda: MoedaId;
   sigla: string;
   nome: string;
   valor: string;
@@ -91,9 +134,12 @@ function Cartao({
 }) {
   return (
     <div className="command-metric p-4 sm:p-5">
-      <div className="mb-3 flex items-baseline justify-between gap-2">
-        <p className="text-sm font-bold text-foreground">{sigla}</p>
-        <p className="truncate text-[11px] text-muted-foreground">{nome}</p>
+      <div className="mb-3 flex items-center gap-2.5">
+        <Logo moeda={moeda} />
+        <div className="min-w-0 leading-tight">
+          <p className="text-sm font-bold text-foreground">{sigla}</p>
+          <p className="truncate text-[11px] text-muted-foreground">{nome}</p>
+        </div>
       </div>
       <p className="text-xl font-semibold tabular-nums text-foreground sm:text-2xl">{valor}</p>
       <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">{apoio}</p>
@@ -146,6 +192,7 @@ function Grafico({ ano, dolar }: { ano: Ponto[]; dolar: number | null }) {
   const topo = maior(pontos);
   const fundo = menor(pontos);
   const atual = pontos[pontos.length - 1].v;
+  const cor = corDe(variacao(pontos[0].v, atual));
   const folga = (topo.v - fundo.v) * 0.18 || topo.v * 0.05;
   const base = Math.max(0, fundo.v - folga);
   const teto = topo.v + folga;
@@ -155,7 +202,9 @@ function Grafico({ ano, dolar }: { ano: Ponto[]; dolar: number | null }) {
     <section className="command-panel p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-foreground">Andamento do WEMIX</h2>
+          <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <Logo moeda="WEMIX" className="h-6 w-6" /> Andamento do WEMIX
+          </h2>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="text-2xl font-semibold tabular-nums text-foreground">
               {usd(atual)}
@@ -193,8 +242,8 @@ function Grafico({ ano, dolar }: { ano: Ponto[]; dolar: number | null }) {
           <AreaChart data={pontos} margin={{ left: 0, right: 12, top: 8, bottom: 0 }}>
             <defs>
               <linearGradient id="mercadoArea" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-primary)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--color-primary)" stopOpacity={0} />
+                <stop offset="0%" stopColor={cor} stopOpacity={0.35} />
+                <stop offset="100%" stopColor={cor} stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke="var(--color-border)" strokeOpacity={0.5} />
@@ -226,7 +275,7 @@ function Grafico({ ano, dolar }: { ano: Ponto[]; dolar: number | null }) {
             <Area
               dataKey="v"
               type="linear"
-              stroke="var(--color-primary)"
+              stroke={cor}
               strokeWidth={2}
               fill="url(#mercadoArea)"
               isAnimationActive={false}
@@ -243,7 +292,7 @@ function Grafico({ ano, dolar }: { ano: Ponto[]; dolar: number | null }) {
                   x={p.t}
                   y={p.v}
                   r={4}
-                  fill="var(--color-primary)"
+                  fill={cor}
                   stroke="var(--color-card)"
                   strokeWidth={2}
                   label={{
@@ -307,7 +356,7 @@ function Venda({ ano }: { ano: Ponto[] }) {
             </div>
             <div className="shrink-0 text-right">
               <p className="text-sm font-semibold tabular-nums text-foreground">{c.valor}</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] font-semibold" style={{ color: corDe(c.voto) }}>
                 {c.voto > 0 ? "a favor" : c.voto < 0 ? "contra" : "neutro"}
               </p>
             </div>
@@ -340,7 +389,7 @@ function Historico({ ano, recorde }: { ano: Ponto[]; recorde: { v: number; t: nu
       </h2>
       {alta ? (
         <div className="rounded-lg border border-border bg-background/40 p-4">
-          <p className="text-2xl font-semibold tabular-nums text-foreground">
+          <p className="text-2xl font-semibold tabular-nums" style={{ color: VERDE }}>
             {porcento(variacao(alta.inicio.v, alta.topo.v))}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -372,7 +421,10 @@ function Historico({ ano, recorde }: { ano: Ponto[]; recorde: { v: number; t: nu
               <td className="whitespace-nowrap py-2.5 text-right font-semibold text-foreground">
                 {usd(l.v)}
               </td>
-              <td className="whitespace-nowrap py-2.5 text-right text-muted-foreground">
+              <td
+                className="whitespace-nowrap py-2.5 text-right font-semibold"
+                style={{ color: corDe(variacao(l.v, atual)) }}
+              >
                 {porcento(variacao(l.v, atual))}
               </td>
             </tr>
@@ -423,8 +475,8 @@ function Conversor({ precos }: { precos: Partial<Record<MoedaId, number>> }) {
             const v = base && alvo && Number.isFinite(qtd) && qtd >= 0 ? (qtd * base) / alvo : null;
             return (
               <li key={m} className="rounded-lg border border-border bg-background/40 p-3">
-                <p className="text-[11px] text-muted-foreground">
-                  {m === "BRL" ? "Em reais" : `Em ${m}`}
+                <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <Logo moeda={m} className="h-5 w-5" /> {m === "BRL" ? "Em reais" : `Em ${m}`}
                 </p>
                 <p className="mt-0.5 truncate font-semibold tabular-nums text-foreground">
                   {v === null ? "—" : m === "BRL" ? `R$ ${num(v, 2)}` : num(v, 2)}
@@ -502,6 +554,7 @@ export function Mercado() {
 
       <section className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Cartao
+          moeda="WEMIX"
           sigla="WEMIX"
           nome="WeMade"
           valor={p ? usd(p.WEMIX.usd) : espera(precos)}
@@ -509,6 +562,7 @@ export function Mercado() {
           cotacao={p?.WEMIX ?? null}
         />
         <Cartao
+          moeda="DRACO"
           sigla="DRACO"
           nome="WeMade"
           valor={draco ? usd(draco.usd) : espera(dracoQ)}
@@ -516,6 +570,7 @@ export function Mercado() {
           cotacao={draco}
         />
         <Cartao
+          moeda="USDT"
           sigla="USDT"
           nome="Dólar digital"
           valor={p ? brl(p.dolarEmReais) : espera(precos)}
@@ -523,6 +578,7 @@ export function Mercado() {
           cotacao={p ? { usd: p.USDT.usd, var24h: p.varDolar } : null}
         />
         <Cartao
+          moeda="BRL"
           sigla="Real"
           nome="Moeda brasileira"
           valor={p ? usd(p.BRL.usd) : espera(precos)}
