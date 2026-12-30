@@ -151,7 +151,6 @@ function AppLayout() {
         ...(meIsStaff
           ? [
               { to: "/gold", label: "Painel Gold", short: "Gold", icon: "crown" as ProIconName },
-              { to: "/war", label: "Painel War", short: "War", icon: "swords" as ProIconName },
               { to: "/sorteio", label: "Sorteio", short: "Sorteio", icon: "sparkles" as ProIconName },
               { to: "/formularios", label: "Formulários", short: "Forms", icon: "check" as ProIconName },
             ]
