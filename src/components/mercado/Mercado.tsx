@@ -297,13 +297,21 @@ function Grafico({ ano, dolar }: { ano: Ponto[]; dolar: number | null }) {
                   fill={cor}
                   stroke="var(--color-card)"
                   strokeWidth={2}
-                  label={{
-                    value: `${nome}: ${num(p.v, 4)}`,
-                    position: lado,
-                    fontSize: 11,
-                    fill: "var(--color-foreground)",
-                    textAnchor: x < 0.12 ? "start" : x > 0.88 ? "end" : "middle",
-                  }}
+                  label={({
+                    viewBox: b,
+                  }: {
+                    viewBox: { x: number; y: number; width: number; height: number };
+                  }) => (
+                    <text
+                      x={b.x + b.width / 2}
+                      y={lado === "top" ? b.y - 7 : b.y + b.height + 15}
+                      textAnchor={x < 0.12 ? "start" : x > 0.88 ? "end" : "middle"}
+                      fontSize={11}
+                      fill="var(--color-foreground)"
+                    >
+                      {`${nome}: ${num(p.v, 4)}`}
+                    </text>
+                  )}
                 />
               );
             })}
