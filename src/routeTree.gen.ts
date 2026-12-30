@@ -17,7 +17,6 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppPerfilRouteImport } from './routes/_app/perfil'
 import { Route as AppRankingRouteImport } from './routes/_app/ranking'
 import { Route as AppGoldRouteImport } from './routes/_app/gold'
-import { Route as AppSorteioRouteImport } from './routes/_app/sorteio'
 import { Route as AppFormulariosRouteImport } from './routes/_app/formularios'
 import { Route as AppArenaRouteImport } from './routes/_app/arena'
 import { Route as AppAventuraRouteImport } from './routes/_app/aventura'
@@ -86,11 +85,6 @@ const AppRankingRoute = AppRankingRouteImport.update({
 const AppGoldRoute = AppGoldRouteImport.update({
   id: '/gold',
   path: '/gold',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppSorteioRoute = AppSorteioRouteImport.update({
-  id: '/sorteio',
-  path: '/sorteio',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFormulariosRoute = AppFormulariosRouteImport.update({
@@ -168,7 +162,6 @@ export interface FileRoutesByFullPath {
   '/perfil': typeof AppPerfilRoute
   '/ranking': typeof AppRankingRoute
   '/gold': typeof AppGoldRoute
-  '/sorteio': typeof AppSorteioRoute
   '/formularios': typeof AppFormulariosRoute
   '/arena': typeof AppArenaRoute
   '/aventura': typeof AppAventuraRoute
@@ -193,7 +186,6 @@ export interface FileRoutesByTo {
   '/perfil': typeof AppPerfilRoute
   '/ranking': typeof AppRankingRoute
   '/gold': typeof AppGoldRoute
-  '/sorteio': typeof AppSorteioRoute
   '/formularios': typeof AppFormulariosRoute
   '/arena': typeof AppArenaRoute
   '/aventura': typeof AppAventuraRoute
@@ -220,7 +212,6 @@ export interface FileRoutesById {
   '/_app/perfil': typeof AppPerfilRoute
   '/_app/ranking': typeof AppRankingRoute
   '/_app/gold': typeof AppGoldRoute
-  '/_app/sorteio': typeof AppSorteioRoute
   '/_app/formularios': typeof AppFormulariosRoute
   '/_app/arena': typeof AppArenaRoute
   '/_app/aventura': typeof AppAventuraRoute
@@ -247,7 +238,6 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/ranking'
     | '/gold'
-    | '/sorteio'
     | '/formularios'
     | '/arena'
     | '/aventura'
@@ -272,7 +262,6 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/ranking'
     | '/gold'
-    | '/sorteio'
     | '/formularios'
     | '/arena'
     | '/aventura'
@@ -298,7 +287,6 @@ export interface FileRouteTypes {
     | '/_app/perfil'
     | '/_app/ranking'
     | '/_app/gold'
-    | '/_app/sorteio'
     | '/_app/formularios'
     | '/_app/arena'
     | '/_app/aventura'
@@ -399,13 +387,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGoldRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/sorteio': {
-      id: '/_app/sorteio'
-      path: '/sorteio'
-      fullPath: '/sorteio'
-      preLoaderRoute: typeof AppSorteioRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/formularios': {
       id: '/_app/formularios'
       path: '/formularios'
@@ -503,7 +484,6 @@ interface AppRouteChildren {
   AppPerfilRoute: typeof AppPerfilRoute
   AppRankingRoute: typeof AppRankingRoute
   AppGoldRoute: typeof AppGoldRoute
-  AppSorteioRoute: typeof AppSorteioRoute
   AppFormulariosRoute: typeof AppFormulariosRoute
   AppArenaRoute: typeof AppArenaRoute
   AppAventuraRoute: typeof AppAventuraRoute
@@ -523,7 +503,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppPerfilRoute: AppPerfilRoute,
   AppRankingRoute: AppRankingRoute,
   AppGoldRoute: AppGoldRoute,
-  AppSorteioRoute: AppSorteioRoute,
   AppFormulariosRoute: AppFormulariosRoute,
   AppArenaRoute: AppArenaRoute,
   AppAventuraRoute: AppAventuraRoute,

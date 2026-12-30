@@ -28,7 +28,7 @@ const NOMES: Record<string, string> = {
   arena_invites: "Convites da Arena",
   market_listings: "Mercado do jogo",
   painel_config: "Aparência dos painéis",
-  gold_painel: "Gold, Sorteio e Formulários",
+  gold_painel: "Gold e Formulários",
   chat_messages: "Chat",
   direct_messages: "Mensagens privadas",
   neutropia_messages: "Mensagens da Neutropia",
@@ -389,7 +389,7 @@ function Ajustes({ inicial }: { inicial: ConsumoConfig }) {
           [1, 3, 5, 10],
         )}
         {linha(
-          "Gold, Sorteio e Formulários",
+          "Gold e Formulários",
           "Conferência de reserva. As mudanças ao vivo continuam na hora.",
           "painel_min",
           [3, 10, 30],
