@@ -7,11 +7,17 @@ import type { CSSProperties, ReactNode, SVGProps } from "react";
 export type ProIconName =
   | "dashboard" | "trophy" | "gamepad" | "swords" | "users" | "chart" | "sparkles"
   | "search" | "gem" | "shield" | "bell" | "bellOff" | "logout" | "eraser"
-  | "compass" | "skull" | "check" | "alert" | "activity" | "clock" | "pin" | "user" | "chat" | "crown" | "heart";
+  | "compass" | "skull" | "check" | "alert" | "activity" | "clock" | "pin" | "user" | "chat" | "crown" | "heart" | "coins";
 
 const F = { fill: "currentColor", fillOpacity: 0.22, stroke: "none" } as const;
 
 const P: Record<ProIconName, ReactNode> = {
+  coins: (<>
+    <circle cx="9" cy="9" r="5.5" {...F} />
+    <circle cx="9" cy="9" r="5.5" />
+    <path d="M9 6.5v5M7.5 8h2.2a1 1 0 0 1 0 2H8.3" />
+    <path d="M16.8 9.7a5.5 5.5 0 1 1-7.1 7.1" />
+  </>),
   dashboard: (<>
     <rect x="3.5" y="3.5" width="7" height="9" rx="2" {...F} />
     <rect x="13.5" y="11.5" width="7" height="9" rx="2" {...F} />

@@ -25,6 +25,7 @@ import { Route as AppAventuraRouteImport } from './routes/_app/aventura'
 import { Route as AppApoiarRouteImport } from './routes/_app/apoiar'
 import { Route as AppExploracaoRouteImport } from './routes/_app/exploracao'
 import { Route as AppMembrosRouteImport } from './routes/_app/membros'
+import { Route as AppMercadoRouteImport } from './routes/_app/mercado'
 import { Route as AppEstatisticasRouteImport } from './routes/_app/estatisticas'
 import { Route as AppPainelRouteImport } from './routes/_app/painel'
 import { Route as AppNickRouteImport } from './routes/_app/nick'
@@ -114,6 +115,11 @@ const AppMembrosRoute = AppMembrosRouteImport.update({
   path: '/membros',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMercadoRoute = AppMercadoRouteImport.update({
+  id: '/mercado',
+  path: '/mercado',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppEstatisticasRoute = AppEstatisticasRouteImport.update({
   id: '/estatisticas',
   path: '/estatisticas',
@@ -182,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/apoiar': typeof AppApoiarRoute
   '/exploracao': typeof AppExploracaoRoute
   '/membros': typeof AppMembrosRoute
+  '/mercado': typeof AppMercadoRoute
   '/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/livepix': typeof ApiPublicLivepixRoute
@@ -208,6 +215,7 @@ export interface FileRoutesByTo {
   '/apoiar': typeof AppApoiarRoute
   '/exploracao': typeof AppExploracaoRoute
   '/membros': typeof AppMembrosRoute
+  '/mercado': typeof AppMercadoRoute
   '/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/livepix': typeof ApiPublicLivepixRoute
@@ -236,6 +244,7 @@ export interface FileRoutesById {
   '/_app/apoiar': typeof AppApoiarRoute
   '/_app/exploracao': typeof AppExploracaoRoute
   '/_app/membros': typeof AppMembrosRoute
+  '/_app/mercado': typeof AppMercadoRoute
   '/_app/estatisticas': typeof AppEstatisticasRoute
   '/api/public/img': typeof ApiPublicImgRoute
   '/api/public/livepix': typeof ApiPublicLivepixRoute
@@ -264,6 +273,7 @@ export interface FileRouteTypes {
     | '/apoiar'
     | '/exploracao'
     | '/membros'
+    | '/mercado'
     | '/estatisticas'
     | '/api/public/img'
     | '/api/public/livepix'
@@ -290,6 +300,7 @@ export interface FileRouteTypes {
     | '/apoiar'
     | '/exploracao'
     | '/membros'
+    | '/mercado'
     | '/estatisticas'
     | '/api/public/img'
     | '/api/public/livepix'
@@ -317,6 +328,7 @@ export interface FileRouteTypes {
     | '/_app/apoiar'
     | '/_app/exploracao'
     | '/_app/membros'
+    | '/_app/mercado'
     | '/_app/estatisticas'
     | '/api/public/img'
     | '/api/public/livepix'
@@ -446,6 +458,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMembrosRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/mercado': {
+      id: '/_app/mercado'
+      path: '/mercado'
+      fullPath: '/mercado'
+      preLoaderRoute: typeof AppMercadoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/estatisticas': {
       id: '/_app/estatisticas'
       path: '/estatisticas'
@@ -530,6 +549,7 @@ interface AppRouteChildren {
   AppApoiarRoute: typeof AppApoiarRoute
   AppExploracaoRoute: typeof AppExploracaoRoute
   AppMembrosRoute: typeof AppMembrosRoute
+  AppMercadoRoute: typeof AppMercadoRoute
   AppEstatisticasRoute: typeof AppEstatisticasRoute
 }
 
@@ -551,6 +571,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppApoiarRoute: AppApoiarRoute,
   AppExploracaoRoute: AppExploracaoRoute,
   AppMembrosRoute: AppMembrosRoute,
+  AppMercadoRoute: AppMercadoRoute,
   AppEstatisticasRoute: AppEstatisticasRoute,
 }
 

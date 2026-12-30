@@ -170,6 +170,7 @@ function AppLayout() {
         { to: "/nick", label: t("nav.searchNick"), short: "Nick", icon: "search" },
         { to: "/neutropia", label: "Neutropia", short: "Neutropia", icon: "chat" },
         ...(settings.show_nft ? [{ to: "/nft", label: t("nav.nft"), short: "NFT", icon: "gem" }] : []),
+        { to: "/mercado", label: "Mercado", short: "Mercado", icon: "coins" },
         ...(meIsAdmin ? [{ to: "/admin", label: t("nav.admin"), short: "Admin", icon: "shield" }] : []),
       ],
     },
