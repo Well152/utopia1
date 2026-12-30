@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { carregarPerfis, juntarPerfil, type Perfil } from "@/lib/perfis";
 
 export type GuildKill = {
   id: string;
@@ -29,12 +30,12 @@ export function useGuildData() {
     let alive = true;
     Promise.all([
       supabase.from("boss_kills").select("id,boss_key,spawn_time,kill_date,user_id,created_at"),
-      supabase.from("profiles").select("id,nome,avatar_url,classe,last_seen_at,created_at"),
+      carregarPerfis(),
     ]).then(([k, p]) => {
       if (!alive) return;
       setKills((k.data as GuildKill[]) ?? []);
       const map: Record<string, GuildProfile> = {};
-      for (const row of (p.data as GuildProfile[]) ?? []) map[row.id] = row;
+      for (const row of p) map[row.id] = row;
       setProfiles(map);
       setLoaded(true);
     });
@@ -47,9 +48,12 @@ export function useGuildData() {
           return prev;
         });
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (payload) => {
-        const row = payload.new as GuildProfile;
-        if (row?.id) setProfiles((prev) => ({ ...prev, [row.id]: { ...prev[row.id], ...row, avatar_url: row.avatar_url || prev[row.id]?.avatar_url || null } }));
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, async (payload) => {
+        const row = payload.new as Partial<GuildProfile>;
+        if (!row?.id) return;
+        const id = row.id;
+        const pronto = await juntarPerfil<GuildProfile>(undefined, row);
+        if (alive) setProfiles((prev) => ({ ...prev, [id]: { ...prev[id], ...pronto, avatar_url: pronto.avatar_url ?? ((row as Partial<Perfil>).avatar_hash === null ? null : (prev[id]?.avatar_url ?? null)) } }));
       })
       .subscribe();
     return () => {

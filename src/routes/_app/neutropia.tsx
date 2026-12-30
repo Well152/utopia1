@@ -5,6 +5,8 @@ import { renderMessage, mentionsMe, EMOJIS } from "@/lib/neutropia-format";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { janelaOnline, useConsumo } from "@/hooks/use-consumo";
+import { carregarPerfis } from "@/lib/perfis";
 import { voiceOccupants, presenceKey, TAB_ID, type VoicePresence } from "@/lib/voice-presence";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
@@ -38,6 +40,7 @@ type VoiceUser = { id: string; voice: string | null; nome: string; avatar_url: s
 function Neutropia() {
   const { user } = useAuth();
   const { meIsAdmin, topRole } = useRoles();
+  const consumo = useConsumo();
   const [channelsLoading, setChannelsLoading] = useState(true);
   const [channelsError, setChannelsError] = useState(false);
   const [lobbyStatus, setLobbyStatus] = useState("CONNECTING");
@@ -89,8 +92,8 @@ function Neutropia() {
   useEffect(() => {
     if (!user) return;
     loadChannels();
-    supabase.from("profiles").select("id,nome,avatar_url,last_seen_at,classe").then(({ data }) => {
-      setProfiles(Object.fromEntries(((data as Profile[]) ?? []).map((p) => [p.id, p])));
+    carregarPerfis().then((lista) => {
+      setProfiles(Object.fromEntries(lista.map((p) => [p.id, p])));
     });
     const ch = supabase
       .channel(`neutropia-channels-${Math.random().toString(36).slice(2)}`)
@@ -213,10 +216,11 @@ function Neutropia() {
   const here = useMemo(() => new Set(lobby.map((u) => u.id)), [lobby]);
   const members = useMemo(() => {
     const list = Object.values(profiles).sort((a, b) => a.nome.localeCompare(b.nome));
-    const isOn = (p: Profile) => here.has(p.id) || (!!p.last_seen_at && now - new Date(p.last_seen_at).getTime() < 5 * 60_000);
+    const janela = janelaOnline(consumo);
+    const isOn = (p: Profile) => here.has(p.id) || (!!p.last_seen_at && now - new Date(p.last_seen_at).getTime() < janela);
     return { on: list.filter(isOn), off: list.filter((p) => !isOn(p)) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profiles, here]);
+  }, [profiles, here, consumo]);
   const names = useMemo(() => Object.values(profiles).map((p) => p.nome).filter(Boolean), [profiles]);
   const typingHere = Object.entries(typing).filter(([uid, v]) => v.channel === active && uid !== user?.id).map(([, v]) => v.nome);
   // autocompletar @menção

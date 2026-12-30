@@ -23,7 +23,6 @@ import { Route as AppFormulariosRouteImport } from './routes/_app/formularios'
 import { Route as AppArenaRouteImport } from './routes/_app/arena'
 import { Route as AppAventuraRouteImport } from './routes/_app/aventura'
 import { Route as AppApoiarRouteImport } from './routes/_app/apoiar'
-import { Route as AppExploracaoRouteImport } from './routes/_app/exploracao'
 import { Route as AppMembrosRouteImport } from './routes/_app/membros'
 import { Route as AppMercadoRouteImport } from './routes/_app/mercado'
 import { Route as AppEstatisticasRouteImport } from './routes/_app/estatisticas'
@@ -73,11 +72,6 @@ const AppAventuraRoute = AppAventuraRouteImport.update({
 const AppApoiarRoute = AppApoiarRouteImport.update({
   id: '/apoiar',
   path: '/apoiar',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppExploracaoRoute = AppExploracaoRouteImport.update({
-  id: '/exploracao',
-  path: '/exploracao',
   getParentRoute: () => AppRoute,
 } as any)
 const AppArenaRoute = AppArenaRouteImport.update({
@@ -186,7 +180,6 @@ export interface FileRoutesByFullPath {
   '/arena': typeof AppArenaRoute
   '/aventura': typeof AppAventuraRoute
   '/apoiar': typeof AppApoiarRoute
-  '/exploracao': typeof AppExploracaoRoute
   '/membros': typeof AppMembrosRoute
   '/mercado': typeof AppMercadoRoute
   '/estatisticas': typeof AppEstatisticasRoute
@@ -213,7 +206,6 @@ export interface FileRoutesByTo {
   '/arena': typeof AppArenaRoute
   '/aventura': typeof AppAventuraRoute
   '/apoiar': typeof AppApoiarRoute
-  '/exploracao': typeof AppExploracaoRoute
   '/membros': typeof AppMembrosRoute
   '/mercado': typeof AppMercadoRoute
   '/estatisticas': typeof AppEstatisticasRoute
@@ -242,7 +234,6 @@ export interface FileRoutesById {
   '/_app/arena': typeof AppArenaRoute
   '/_app/aventura': typeof AppAventuraRoute
   '/_app/apoiar': typeof AppApoiarRoute
-  '/_app/exploracao': typeof AppExploracaoRoute
   '/_app/membros': typeof AppMembrosRoute
   '/_app/mercado': typeof AppMercadoRoute
   '/_app/estatisticas': typeof AppEstatisticasRoute
@@ -271,7 +262,6 @@ export interface FileRouteTypes {
     | '/arena'
     | '/aventura'
     | '/apoiar'
-    | '/exploracao'
     | '/membros'
     | '/mercado'
     | '/estatisticas'
@@ -298,7 +288,6 @@ export interface FileRouteTypes {
     | '/arena'
     | '/aventura'
     | '/apoiar'
-    | '/exploracao'
     | '/membros'
     | '/mercado'
     | '/estatisticas'
@@ -326,7 +315,6 @@ export interface FileRouteTypes {
     | '/_app/arena'
     | '/_app/aventura'
     | '/_app/apoiar'
-    | '/_app/exploracao'
     | '/_app/membros'
     | '/_app/mercado'
     | '/_app/estatisticas'
@@ -400,13 +388,6 @@ declare module '@tanstack/react-router' {
       path: '/apoiar'
       fullPath: '/apoiar'
       preLoaderRoute: typeof AppApoiarRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/exploracao': {
-      id: '/_app/exploracao'
-      path: '/exploracao'
-      fullPath: '/exploracao'
-      preLoaderRoute: typeof AppExploracaoRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/arena': {
@@ -547,7 +528,6 @@ interface AppRouteChildren {
   AppArenaRoute: typeof AppArenaRoute
   AppAventuraRoute: typeof AppAventuraRoute
   AppApoiarRoute: typeof AppApoiarRoute
-  AppExploracaoRoute: typeof AppExploracaoRoute
   AppMembrosRoute: typeof AppMembrosRoute
   AppMercadoRoute: typeof AppMercadoRoute
   AppEstatisticasRoute: typeof AppEstatisticasRoute
@@ -569,7 +549,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppArenaRoute: AppArenaRoute,
   AppAventuraRoute: AppAventuraRoute,
   AppApoiarRoute: AppApoiarRoute,
-  AppExploracaoRoute: AppExploracaoRoute,
   AppMembrosRoute: AppMembrosRoute,
   AppMercadoRoute: AppMercadoRoute,
   AppEstatisticasRoute: AppEstatisticasRoute,

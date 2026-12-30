@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Users, Search, Swords, CalendarDays, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useGuildData } from "@/hooks/use-guild-data";
+import { janelaOnline, useConsumo } from "@/hooks/use-consumo";
 import { useRoles, type AppRole } from "@/hooks/use-roles";
 import { useCustomRoles } from "@/hooks/use-custom-roles";
 import { RoleBadge } from "@/components/RoleBadge";
@@ -24,6 +25,7 @@ const ROLE_ORDER: AppRole[] = ["owner", "admin", "gm", "mod", "vip", "member"];
 function MembrosPage() {
   const { kills, profiles, loaded } = useGuildData();
   const { topRole, roles } = useRoles();
+  const janela = janelaOnline(useConsumo());
   const { user } = useAuth();
   // o owner pode clicar na foto de qualquer membro para ver em tamanho grande
   const isOwner = !!user && (roles[user.id] ?? []).includes("owner");
@@ -54,7 +56,7 @@ function MembrosPage() {
   }, [profiles, q, sort, topRole, killCount]);
 
   const onlineNow = Object.values(profiles).filter(
-    (p) => p.last_seen_at && Date.now() - new Date(p.last_seen_at).getTime() < 300_000,
+    (p) => p.last_seen_at && Date.now() - new Date(p.last_seen_at).getTime() < janela,
   ).length;
 
   return (
@@ -100,7 +102,7 @@ function MembrosPage() {
       ) : (
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {list.map((p) => {
-            const online = p.last_seen_at && Date.now() - new Date(p.last_seen_at).getTime() < 300_000;
+            const online = p.last_seen_at && Date.now() - new Date(p.last_seen_at).getTime() < janela;
             return (
               <article
                 key={p.id}

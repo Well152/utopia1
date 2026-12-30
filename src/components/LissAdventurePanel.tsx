@@ -196,7 +196,7 @@ function PetsTab({ store, onTab }: { store: AdvStore; onTab: (t: AdvTab | null) 
       </div>
       <div>
         <p className="mir-sec mb-2">🐎 Montarias</p>
-        <p className="mb-2 text-[11.5px] text-muted-foreground">Conquiste na Exploração (Chefe Mundial e Líderes dos spots). A montaria ativa dá bônus de ataque e vida para todos os heróis, aqui e na Arena.</p>
+        <p className="mb-2 text-[11.5px] text-muted-foreground">A montaria ativa dá bônus de ataque e vida para todos os heróis, aqui e na Arena.</p>
         <MountList store={store} />
       </div>
     </div>
@@ -590,8 +590,7 @@ function CharSheet({ store, hero, sel, onSel }: { store: AdvStore; hero: HeroId;
           <p className="text-center font-bold text-[#fb7185]">💖 Heroína especial — não se libera com ouro</p>
           <div className="special-ways">
             <Link to="/apoiar" className="special-way"><b>1. Apoie o site</b><span>Doe pelo LivePix e ganhe a {def.name} + skin exclusiva + pacote de bônus.</span></Link>
-            <span className="special-way"><b>2. Sala Secreta</b><span>Quando o GM abrir a Sala Secreta na Exploração, o chefe lá dentro tem 5% de chance de dar a Caixa da {def.name}.</span></span>
-            <span className="special-way"><b>3. Presente</b><span>O dono da guilda pode enviar a {def.name} de presente.</span></span>
+            <span className="special-way"><b>2. Presente</b><span>O dono da guilda pode enviar a {def.name} de presente.</span></span>
           </div>
         </div>
         ) : (

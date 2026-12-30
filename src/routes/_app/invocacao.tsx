@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Search, Sparkles, Trash2, Users2, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { carregarPerfis } from "@/lib/perfis";
 import { useAuth } from "@/hooks/use-auth";
 import { useRoles } from "@/hooks/use-roles";
 import { useRegion } from "@/hooks/use-region";
@@ -49,9 +50,9 @@ function InvocacaoPage() {
   useEffect(() => {
     let alive = true;
     const loadProfiles = () =>
-      supabase.from("profiles").select("id,nome,avatar_url").then(({ data }) => {
+      carregarPerfis().then((lista) => {
         const map: Record<string, Prof> = {};
-        for (const p of (data as Prof[]) ?? []) map[p.id] = p;
+        for (const p of lista) map[p.id] = p;
         if (alive) setProfiles(map);
       });
     loadProfiles();

@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { AlertTriangle, Download, Search, ShieldAlert, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useConsumo } from "@/hooks/use-consumo";
 import { useAuth } from "@/hooks/use-auth";
 import { APARENCIA_CSS, Cabecalho, usePainelConfig, type Aparencia, type Tema } from "@/components/painel/aparencia";
 import { useRoles, type AppRole } from "@/hooks/use-roles";
@@ -26,17 +27,20 @@ export function iniciais(nome: string) {
 /* ---------- dados ao vivo ---------- */
 export function usePainel<T>(id: string, ativo: boolean) {
   const [dados, setDados] = useState<T | null>(null);
+  const { painel_min: painelMin } = useConsumo();
   const [recebidoEm, setRecebidoEm] = useState("");
   const [carregado, setCarregado] = useState(false);
   useEffect(() => {
     if (!ativo) return;
     let vivo = true;
+    let visto = "";
     const ler = async () => {
       const { data } = await supabase.from("gold_painel" as never).select("dados,atualizado_em").eq("id", id).maybeSingle();
       if (!vivo) return;
       const linha = data as { dados: T; atualizado_em: string } | null;
       setDados(linha?.dados ?? null);
-      setRecebidoEm(linha?.atualizado_em ?? "");
+      visto = linha?.atualizado_em ?? "";
+      setRecebidoEm(visto);
       setCarregado(true);
     };
     ler();
@@ -44,13 +48,19 @@ export function usePainel<T>(id: string, ativo: boolean) {
       .channel(`painel-${id}-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "gold_painel", filter: `id=eq.${id}` }, () => ler())
       .subscribe();
-    const relogio = setInterval(ler, 3 * 60 * 1000);
+    // reserva do tempo real: pergunta só a hora da última mudança e baixa tudo apenas se mudou
+    const conferir = async () => {
+      const { data } = await supabase.from("gold_painel" as never).select("atualizado_em").eq("id", id).maybeSingle();
+      const quando = (data as { atualizado_em: string } | null)?.atualizado_em;
+      if (vivo && quando && quando !== visto) void ler();
+    };
+    const relogio = setInterval(conferir, painelMin * 60 * 1000);
     return () => {
       vivo = false;
       clearInterval(relogio);
       supabase.removeChannel(canal);
     };
-  }, [id, ativo]);
+  }, [id, ativo, painelMin]);
   return { dados, recebidoEm, carregado };
 }
 

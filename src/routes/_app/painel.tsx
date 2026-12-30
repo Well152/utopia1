@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { carregarPerfis } from "@/lib/perfis";
 import { useAuth } from "@/hooks/use-auth";
 import { useBosses } from "@/hooks/use-bosses";
 import { toast } from "sonner";
@@ -137,16 +138,12 @@ function PainelPage() {
       .from("boss_kills")
       .select("*")
       .then(({ data }) => data && setKills(data as Kill[]));
-    supabase
-      .from("profiles")
-      .select("id,nome,avatar_url")
-      .then(({ data }) => {
-        if (data) {
-          const map: Record<string, Profile> = {};
-          for (const p of data as Profile[]) map[p.id] = p;
-          setProfiles(map);
-        }
-      });
+    carregarPerfis().then((lista) => {
+      if (!lista.length) return;
+      const map: Record<string, Profile> = {};
+      for (const p of lista) map[p.id] = p;
+      setProfiles(map);
+    });
 
     const ch = supabase
       .channel("kills-live")

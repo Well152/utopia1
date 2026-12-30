@@ -159,7 +159,6 @@ function AppLayout() {
         { to: "/ranking", label: "Ranking", short: "Ranking", icon: "trophy" },
         { to: "/aventura", label: "Aventura", short: "Jogo", icon: "gamepad" },
         { to: "/arena", label: "Arena", short: "Arena", icon: "swords" },
-        { to: "/exploracao", label: "Exploração", short: "Explorar", icon: "compass" },
         { to: "/membros", label: "Membros", short: "Membros", icon: "users" },
         { to: "/estatisticas", label: "Estatísticas", short: "Stats", icon: "chart" },
         { to: "/apoiar", label: "Apoiar o site", short: "Apoiar", icon: "heart" },

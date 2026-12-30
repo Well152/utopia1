@@ -28,6 +28,8 @@ import { CustomRoleBadge } from "@/components/CustomRoleBadge";
 import { translateMessage } from "@/lib/translate.functions";
 import { useI18n } from "@/lib/i18n";
 import { ChatAttachment } from "@/components/ChatAttachment";
+import { carregarPerfis, juntarPerfil, type Perfil } from "@/lib/perfis";
+import { useConsumo } from "@/hooks/use-consumo";
 
 type Profile = {
   id: string;
@@ -110,6 +112,7 @@ export function ChatPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
   const typingChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lastTypingSent = useRef(0);
+  const { online_min: onlineMin } = useConsumo();
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 2000);
@@ -120,18 +123,27 @@ export function ChatPanel() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const { data } = await supabase
-        .from("profiles")
-        .select("id,nome,avatar_url,classe,bio,last_seen_at");
-      if (!active || !data) return;
+      const lista = await carregarPerfis();
+      if (!active || !lista.length) return;
       const map: Record<string, Profile> = {};
-      for (const p of data as Profile[]) map[p.id] = p;
+      for (const p of lista) map[p.id] = p;
       setProfiles(map);
     }
     load();
     const ch = supabase
       .channel(`chat-profiles-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, () => load());
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, async (payload) => {
+        // só a pessoa que mudou; baixar todo mundo aqui estourava o tráfego do banco
+        const row = payload.new as Partial<Profile>;
+        if (!row?.id) return;
+        const id = row.id;
+        const pronto = await juntarPerfil<Profile>(undefined, row);
+        if (active)
+          setProfiles((prev) => ({
+            ...prev,
+            [id]: { ...prev[id], ...pronto, avatar_url: pronto.avatar_url ?? ((row as Partial<Perfil>).avatar_hash === null ? null : (prev[id]?.avatar_url ?? null)) },
+          }));
+      });
     ch.subscribe();
     return () => {
       active = false;
@@ -172,9 +184,9 @@ export function ChatPanel() {
         .then(() => undefined);
     };
     ping();
-    const id = window.setInterval(ping, 60_000);
+    const id = window.setInterval(ping, onlineMin * 60_000);
     return () => window.clearInterval(id);
-  }, [user]);
+  }, [user, onlineMin]);
 
   // global messages
   useEffect(() => {

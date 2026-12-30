@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Copy, ExternalLink, Gift, HeartHandshake, KeyRound, Search, Sparkles } from "lucide-react";
@@ -86,8 +86,7 @@ function ApoiarPage() {
         </div>
         <div className="sup-card">
           <h3><Gift className="h-4 w-4" /> Outras formas de ter a Samy</h3>
-          <p><b>Sala Secreta:</b> de vez em quando o GM abre uma Sala Secreta na <Link to="/exploracao" className="text-primary underline">Exploração</Link>. Um portal aparece no acampamento; lá dentro tem um chefe. Quem ajudar a derrotar ganha um sorteio com <b>5% de chance</b> da <b>Caixa da Samy</b>.</p>
-          <p className="mt-2"><b>Presente:</b> o dono da guilda pode enviar a Samy de presente para qualquer membro.</p>
+          <p><b>Presente:</b> o dono da guilda pode enviar a Samy de presente para qualquer membro.</p>
         </div>
       </section>
 

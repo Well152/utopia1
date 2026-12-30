@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { carregarPerfisDe } from "@/lib/perfis";
 
 /** Mural da guilda (estilo MIR4): drops raros de todo mundo, ao vivo. */
 export type FeedRow = {
@@ -63,8 +64,8 @@ const set = (p: Partial<State>) => {
 async function withNames(rows: FeedRow[]) {
   const miss = [...new Set(rows.map((r) => r.user_id).filter((id) => !names.has(id)))];
   if (miss.length) {
-    const { data } = await supabase.from("profiles").select("id,nome,avatar_url").in("id", miss);
-    for (const p of (data ?? []) as { id: string; nome: string | null; avatar_url: string | null }[]) {
+    const data = await carregarPerfisDe(miss);
+    for (const p of data) {
       names.set(p.id, { nome: p.nome || "Membro", avatar: p.avatar_url });
     }
   }

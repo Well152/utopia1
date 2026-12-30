@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { Check, Coins, Search, ShoppingCart, Tag, Trash2, UserMinus, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { carregarPerfisDe } from "@/lib/perfis";
 import {
   HEROES, RARITIES, SLOTS, fmt, heroStats, normalizeSave, petById, sellPrice, setInfo, type HeroId, type Item, type Save, type Slot,
 } from "@/game/adventure";
@@ -19,8 +20,8 @@ const names = new Map<string, { nome: string; avatar: string | null }>();
 export async function loadProfiles(ids: string[]) {
   const miss = [...new Set(ids)].filter((i) => i && !names.has(i));
   if (!miss.length) return;
-  const { data } = await supabase.from("profiles").select("id,nome,avatar_url").in("id", miss);
-  for (const p of (data ?? []) as { id: string; nome: string | null; avatar_url: string | null }[]) names.set(p.id, { nome: p.nome || "Membro", avatar: p.avatar_url });
+  const data = await carregarPerfisDe(miss);
+  for (const p of data) names.set(p.id, { nome: p.nome || "Membro", avatar: p.avatar_url });
 }
 export const profileName = (id: string) => names.get(id)?.nome ?? "Membro";
 export const profileAvatar = (id: string) => names.get(id)?.avatar ?? null;

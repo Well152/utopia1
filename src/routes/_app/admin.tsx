@@ -1,12 +1,13 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { carregarPerfis } from "@/lib/perfis";
 import { useAuth } from "@/hooks/use-auth";
 import { useRoles, type AppRole } from "@/hooks/use-roles";
 import { RoleBadge } from "@/components/RoleBadge";
 import { Avatar } from "@/components/Avatar";
 import { toast } from "sonner";
-import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser, Palette, Save, Upload, Tags, LayoutDashboard, Globe2, Swords, Database, Sparkles, Users2 } from "lucide-react";
+import { ArrowLeft, ShieldAlert, Trash2, Loader2, Plus, X, Eraser, Palette, Save, Upload, Tags, LayoutDashboard, Globe2, Swords, Database, Sparkles, Users2, Gauge } from "lucide-react";
 import { useSiteSettings, DEFAULT_SETTINGS, type SiteSettings } from "@/hooks/use-site-settings";
 import { fileToAvatarDataUrl } from "@/lib/image";
 import { useCustomRoles, type CustomRole } from "@/hooks/use-custom-roles";
@@ -14,6 +15,7 @@ import { CustomRoleBadge, ROLE_ICONS } from "@/components/CustomRoleBadge";
 import { BossSchedules } from "@/components/admin/BossSchedules";
 import { BossImages } from "@/components/admin/BossImages";
 import { RegionsEditor } from "@/components/admin/RegionsEditor";
+import { Consumo } from "@/components/admin/Consumo";
 import { AppearanceEditor } from "@/components/admin/AppearanceEditor";
 
 export const Route = createFileRoute("/_app/admin")({
@@ -47,7 +49,7 @@ function AdminPage() {
   const [clearing, setClearing] = useState(false);
   const [filter, setFilter] = useState("");
   const [tab, setTab] = useState<
-    "overview" | "look" | "regions" | "bosses" | "roles" | "data"
+    "overview" | "look" | "regions" | "bosses" | "roles" | "data" | "usage"
   >("overview");
   const [stats, setStats] = useState({ kills: 0, invocations: 0, messages: 0, reactions: 0 });
 
@@ -77,14 +79,10 @@ function AdminPage() {
   }, [authLoading, rolesLoaded, user, meIsAdmin, navigate]);
 
   useEffect(() => {
-    supabase
-      .from("profiles")
-      .select("id,nome,avatar_url")
-      .order("nome")
-      .then(({ data }) => {
-        setProfiles((data as Profile[]) ?? []);
-        setLoading(false);
-      });
+    carregarPerfis().then((lista) => {
+      setProfiles([...lista].sort((a, b) => a.nome.localeCompare(b.nome)));
+      setLoading(false);
+    });
   }, []);
 
   async function clearAllToday() {
@@ -208,6 +206,7 @@ function AdminPage() {
             ["bosses", "Bosses", Swords],
             ["roles", "Cargos", Tags],
             ["data", "Dados", Database],
+            ["usage", "Consumo", Gauge],
           ] as const
         ).map(([key, label, Icon]) => (
           <button key={key} onClick={() => setTab(key)} className={tab === key ? "admin-tab admin-tab-active" : "admin-tab"}>
@@ -235,6 +234,8 @@ function AdminPage() {
       {tab === "bosses" && (<><BossImages /><BossSchedules /></>)}
 
       {tab === "roles" && <CustomRolesManager profiles={profiles} />}
+
+      {tab === "usage" && meIsAdmin && <Consumo />}
 
       {tab === "data" && (
         <section className="panel p-4 mb-6">
