@@ -242,7 +242,7 @@ export function ChatPanel() {
     if (!open) return;
     if (tab === "chat") setUnread(0);
     requestAnimationFrame(() => {
-      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+      scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
     });
   }, [open, tab, messages, dms, dmWith]);
 
